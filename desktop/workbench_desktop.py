@@ -18,10 +18,11 @@ TITLE = "Astrodynamics Workbench"
 @contextmanager
 def local_service(web_root):
     import uvicorn
-    from api.main import app
     from astropy.utils.data import conf
     from starlette.middleware.trustedhost import TrustedHostMiddleware
     from starlette.staticfiles import StaticFiles
+
+    from api.main import app
 
     app.mount("/", StaticFiles(directory=web_root, html=True), name="desktop-ui")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
