@@ -1,0 +1,52 @@
+# Astrodynamics Workbench — release scope
+
+## Product
+
+A transparent orbital-mechanics laboratory for undergraduate students and preliminary engineering
+studies. The current release contains six completed tools; their equations, units, frames,
+assumptions and step-by-step educational explanations remain inspectable.
+
+## Completed laboratories
+
+1. **Orbital elements.** Bidirectional Cartesian/classical conversion, two-body invariants,
+   circular/equatorial singular conventions, open conics, real-scale body sphere, interactive
+   3D geometry and geometric playback. Sun, Moon, eight planets and custom μ/radius presets.
+2. **Earth–Mars transfers.** UTC departure/TOF grids, consistent TDB dynamics, built-in approximate
+   ephemerides, zero-revolution Lambert, departure C3/v∞ and arrival v∞, porkchop controls,
+   metric-specific ranking, selected trajectories and time-based transfer animation.
+3. **Maneuver analysis.** Circular Hohmann/bi-elliptic transfers, finite plane changes, combined
+   plane-change optimization, burn direction conventions, Δv/coast-time comparisons and geometry.
+
+4. **Orbit propagation.** Independent elliptic Kepler reference, DOP853 integration, relative
+   tolerance control, physical-time playback and energy/angular-momentum diagnostics.
+5. **Perturbations.** Selectable J₂, illustrative co-rotating exponential drag, approximate
+   Sun/Moon tidal gravity, osculating element histories and average nodal precession comparison.
+6. **Ground tracks & visibility.** WGS84 geodetic world map, IAU 2006/2000A Earth rotation with
+   declared EOP approximations, station elevation/azimuth/range, refined and boundary-clipped
+   access windows independent of plot resolution.
+
+## Completed release work — 2026-09-05
+
+- Direct working-surface home, graphite/lime design, light mode, readable responsive controls.
+- Consistent body snapshots, stale-input notices, result-driven animations and ranking.
+- Scientific boundary and precision corrections documented in docs/SCIENTIFIC_REVIEW.md.
+- Ninety-five scientific/API tests, including the unchanged 2033 full-grid reference.
+- ESLint, TypeScript, production build and dependency audit.
+- Same-origin runtime calculation proxy, one-step macOS launcher and Docker production recipe.
+- No invented portfolio entries or unavailable tool cards.
+
+## Deployment requirement
+
+The complete release runs locally. A Python-capable server and domain must be provisioned before
+remote publication. Sites' JavaScript Worker/static hosting cannot execute the retained scientific
+Python stack. The Docker recipe is supplied; it has not been executed in this Docker-less host.
+
+## Later research — outside the current release
+
+Selected JPL SPK kernels, higher-degree gravity, empirical atmospheric density, measured Earth
+orientation, perturbed ground tracks, phasing/rendezvous, general interplanetary constraints,
+continuous thrust and CR3BP. Each requires its own scientific contract and validation.
+
+## Desktop distribution — 2026-12-04
+
+The desktop release targets Apple Silicon macOS and x64 Windows. Its archives include the runtime, offline data and six laboratories. GitHub Actions checks the two native applications before publishing versioned downloads. Hosted web deployment is a separate future decision.

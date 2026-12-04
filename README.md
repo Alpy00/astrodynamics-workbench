@@ -1,0 +1,163 @@
+# Astrodynamics Workbench
+
+Astrodynamics Workbench contains six completed educational laboratories: orbital elements,
+Earth–Mars transfer searches, impulsive maneuver comparison, orbit propagation, selectable
+perturbations, and ground tracks with station visibility. The home page opens directly
+on the orbital workspace. Each tool includes equations, scientific conventions, assumptions,
+and a bachelor-level calculation walkthrough.
+
+## Download the desktop application
+
+Download the ZIP for your system from [GitHub Releases](https://github.com/Alpy00/astrodynamics-workbench/releases/latest) and extract the entire archive.
+
+| Platform | Open after extraction |
+| --- | --- |
+| macOS 14 or later on Apple Silicon (M-series) | Move **Astrodynamics Workbench.app** to Applications and double-click it. |
+| Windows 10 or 11 x64 | Open **Astrodynamics Workbench.exe** inside the extracted folder. Keep the runtime and web folders beside it. |
+
+Both packages include Python, the scientific libraries and all six laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
+
+## Run the source checkout on macOS
+
+Double-click **Workbench Başlat.command** in this folder. The launcher checks dependencies,
+starts both services, and opens http://localhost:3000. Keep its terminal open while working;
+Ctrl+C stops the services it started. The first launch builds the interface. After
+editing source, rebuild with `cd frontend && npm run build` before using this launcher again.
+
+Prerequisites for a fresh installation: Node.js 20.9+ and Python 3.12 via uv. The launcher uses
+`uv sync --frozen` and `npm ci` so installations retain the checked dependency versions.
+
+See [the scientific review](docs/SCIENTIFIC_REVIEW.md) and
+[the final verification record](docs/FINAL_VERIFICATION.md) for corrections and model limits.
+
+## Architecture at a glance
+
+```text
+browser / Next.js App Router
+        │ same-origin JSON through a runtime proxy
+        ▼
+FastAPI request/response layer
+        │ validated Python values
+        ▼
+framework-independent astrodynamics package
+        ├── Astropy built-in ephemeris
+        ├── lamberthub Izzo 2015
+        ├── SciPy two-body propagation
+        ├── Cartesian / classical orbital-element conversion
+        ├── Impulsive transfer and plane-change analysis
+        ├── Independent elliptic Kepler and DOP853 Earth-orbit propagation
+        ├── J₂, illustrative drag, differential Sun/Moon gravity
+        └── ERFA Earth orientation, WGS84 subpoints and station access
+```
+
+Internal scientific units are km, km/s, s, rad, km³/s², and km²/s² for C3. Earth and Mars
+states are Sun-centered with axes parallel to ICRS. Input dates are UTC civil midnights; the
+ephemeris is evaluated at corresponding TDB instants. Orbital-state inputs use a user-supplied
+central-body-centered inertial Cartesian frame and gravitational parameter.
+
+The three Earth-orbit labs share fixed mean equator/equinox axes of the initial epoch. Their
+altitude inputs are radial offsets from the WGS84 equatorial radius; ground-map output is geodetic.
+Elapsed time is TT SI seconds and displayed dates are UTC. Ground tracks approximate UT1 as UTC
+and set polar motion to zero. Drag uses user-adjustable illustrative density, not an atmospheric
+forecast. See [the Earth laboratory contracts](docs/EARTH_LABS.md) for limits and examples.
+
+## Run with Docker (development)
+
+Prerequisite: Docker Desktop or Docker Engine with Compose.
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Open `http://localhost:3000`. FastAPI documentation is at `http://localhost:8000/docs`, and
+the backend health endpoint is at `http://localhost:8000/health`.
+
+## Run without Docker
+
+Prerequisites: Node.js 20.9 or newer, npm, Python 3.12, and [uv](https://docs.astral.sh/uv/).
+
+Terminal 1:
+
+```bash
+cd backend
+uv sync
+uv run uvicorn api.main:app --reload --port 8000
+```
+
+Terminal 2:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+## Quality checks
+
+```bash
+cd backend
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest
+
+cd ../frontend
+npm run lint
+npm run typecheck
+npm run build
+```
+
+The 2033 full-grid regression intentionally uses tolerances rather than exact floating-point
+equality. Astropy ephemeris data, time-scale tables, solver tolerances, and grid conventions can
+produce small differences while preserving the validated launch-window region.
+
+## API
+
+- `GET /health`
+- `POST /api/v1/missions/earth-mars/search`
+- `POST /api/v1/missions/earth-mars/trajectory`
+- `POST /api/v1/orbital-elements/state-to-elements`
+- `POST /api/v1/orbital-elements/elements-to-state`
+- `POST /api/v1/maneuvers/analyze`
+- `POST /api/v1/propagation/analyze`
+- `POST /api/v1/perturbations/analyze`
+- `POST /api/v1/ground-tracks/analyze`
+- Interactive OpenAPI documentation: `/docs`
+
+See [ARCHITECTURE.md](ARCHITECTURE.md), [PROJECT_PLAN.md](PROJECT_PLAN.md), and
+[TASKS.md](TASKS.md) before extending the project. The commands and verification outcomes from
+the initial build are preserved in [docs/EXECUTION_REPORT.md](docs/EXECUTION_REPORT.md).
+Milestone 2 implementation and verification are recorded in
+[docs/MILESTONE_2_REPORT.md](docs/MILESTONE_2_REPORT.md).
+The maneuver-analysis contract and verification are in
+[docs/MANEUVER_ANALYSIS_API.md](docs/MANEUVER_ANALYSIS_API.md) and
+[docs/MILESTONE_3_REPORT.md](docs/MILESTONE_3_REPORT.md).
+
+## Hosting / production
+
+The frontend is Next.js; calculations require a separate Python process with NumPy, SciPy,
+Astropy and lamberthub. A static-only host or a JavaScript-only Worker cannot run this core.
+The desktop downloads run the backend locally. Hosting the browser version requires a Python-capable server.
+
+For a server with Docker, use `docker compose -f docker-compose.production.yml up --build -d`.
+The production file keeps the API private inside Docker and exposes the frontend on
+127.0.0.1:3000 for a TLS reverse proxy. Supply your trusted SITE_URL in the root .env file.
+The frontend reads API_URL at runtime (http://backend:8000 inside Docker); the browser uses
+same-origin /api/v1 endpoints. Authentication, a domain and TLS configuration depend on the
+selected hosting environment and are not provisioned here.
+
+For local development, `frontend/.env.local` can override API_URL and SITE_URL; normally the
+built-in localhost defaults are sufficient. NEXT_PUBLIC_API_URL is an optional legacy override
+for direct browser-to-API calls; leave it unset for the same-origin proxy.
+
+
+## Build a desktop release
+
+Install Node.js 22, Python 3.12 and uv. From the repository root on macOS or in a Bash shell on Windows, run:
+
+```bash
+(cd frontend && npm ci && WORKBENCH_DESKTOP=1 NEXT_PUBLIC_API_URL= npm run build)
+python desktop/build.py --target macOS-arm64     # or Windows-x64
+```
+
+The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify that the native window renders the default orbital calculation. The GitHub **Desktop applications** workflow runs both operating systems. Pushing a tag that matches the backend version (for example `v0.3.2`) publishes both verified archives to Releases.

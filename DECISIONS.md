@@ -1,0 +1,158 @@
+# Architecture decision log
+
+## 2026-07-11 — Separate scientific core from FastAPI
+
+- **Decision:** Put all numerical work in `backend/src/astrodynamics`; keep routes thin.
+- **Reason:** Calculations must be independently testable and reusable outside HTTP.
+- **Alternatives considered:** Equations in route services; a separate repository/package.
+- **Consequences:** More explicit mapping at the API boundary; stable scientific ownership.
+
+## 2026-07-11 — Use Astropy built-in ephemeris for the first milestone
+
+- **Decision:** Use deterministic offline built-in states and expose the ephemeris in diagnostics.
+- **Reason:** Local and Docker development require no kernel download or license/availability step.
+- **Alternatives considered:** JPL DE432s/DE440s through jplephem; approximate mean elements.
+- **Consequences:** Adequate preliminary fidelity and a matching 2033 reference; lower fidelity than
+  selected JPL kernels, documented in the methodology.
+
+## 2026-07-11 — Define the heliocentric frame by state subtraction
+
+- **Decision:** Subtract the Sun barycentric ICRS state from planet barycentric ICRS states at the
+  same TDB instant; retain ICRS-parallel axes.
+- **Reason:** The origin and axes are unambiguous and all endpoint vectors share one frame.
+- **Alternatives considered:** Ecliptic J2000 rotation; Astropy HeliocentricMeanEcliptic transforms.
+- **Consequences:** Plots are not in the ecliptic plane by definition; every response documents axes.
+
+## 2026-07-11 — Use lamberthub Izzo 2015, M=0 prograde low path
+
+- **Decision:** Wrap a single named branch behind a domain-specific function.
+- **Reason:** It matches the initial scope and gives a maintained solver without equations in routes.
+- **Alternatives considered:** Custom universal-variable Lambert solver; Gooding 1990.
+- **Consequences:** Branch selection is fixed but easy to extend; lamberthub is pinned to 1.0.0.
+
+## 2026-07-11 — Return trajectory arrays instead of rendered video
+
+- **Decision:** Recompute one selected candidate, return sampled planet/spacecraft positions, and
+  animate markers in Plotly.
+- **Reason:** Browser rendering is interactive, cheap to replay, and avoids server video jobs.
+- **Alternatives considered:** Pre-rendered MP4/GIF; returning every trajectory in the grid response.
+- **Consequences:** Selection makes a small second request; no media storage is required.
+
+## 2026-07-11 — Bound synchronous grids at 10,000 cells
+
+- **Decision:** Reject larger requests in domain validation.
+- **Reason:** Milestone 1 has no worker queue, cancellation, or shared cache.
+- **Alternatives considered:** Unlimited synchronous requests; background task infrastructure.
+- **Consequences:** Predictable local resource use; dense production searches are deferred.
+
+## 2026-07-11 — Use deterministic classical-element singularity conventions
+
+- **Decision:** For circular inclined orbits set ω=0 and store argument of latitude in ν; for
+  eccentric equatorial orbits set Ω=0 and store longitude of periapsis in ω; for circular
+  equatorial orbits set Ω=ω=0 and store true longitude in ν.
+- **Reason:** Classical angles are mathematically undefined at these singularities, but a repeatable
+  round-trip and readable UI require an explicit convention.
+- **Alternatives considered:** Return null angles; switch automatically to equinoctial elements;
+  retain numerically unstable near-zero angles.
+- **Consequences:** Responses remain six-element compatible and always include a convention note;
+  future nonsingular elements should be a separate representation rather than silently changing COE.
+
+## 2026-07-11 — Support open-conic analysis but reject finite-a parabolic input
+
+- **Decision:** Analyze elliptic, parabolic, and hyperbolic Cartesian states; accept finite-a COE
+  input for elliptic/hyperbolic cases; reject exactly parabolic reverse input because finite `a`
+  cannot represent it.
+- **Reason:** This preserves dimensional and physical correctness without adding a second p-based
+  input schema inside the first UI.
+- **Alternatives considered:** Use infinity/NaN for a; approximate e=1; require semi-latus rectum for
+  every reverse conversion.
+- **Consequences:** Parabolic state analysis returns null semi-major axis/period/apoapsis and a clear
+  error explains why exact parabolic COE-to-state input needs a future p-based contract.
+
+## 2026-07-11 — Treat the orbital animation as a geometry sketch
+
+- **Decision:** Return core-generated conic samples and animate the browser marker uniformly in true
+  anomaly, explicitly labeling it as non-time-accurate.
+- **Reason:** The requested sketch should explain geometry without duplicating Kepler time-of-flight
+  logic before the propagation milestone.
+- **Alternatives considered:** Time-uniform Kepler propagation now; CSS-only orbit art; server video.
+- **Consequences:** The visualization is interactive and scientifically honest; time propagation is
+  deferred to Milestone 3.
+
+## 2026-07-11 — Render preset central bodies at mean-radius scale
+
+- **Decision:** Add mean body radius to the orbital-state contract, render a coordinate-scaled sphere,
+  and flag periapsis below that radius. Earth, Mars, and Sun presets use rounded NASA fact-sheet
+  volumetric mean radii; custom bodies require an explicit radius.
+- **Reason:** A pixel-sized marker obscures the physical relationship between surface, periapsis,
+  apoapsis, and orbit size.
+- **Alternatives considered:** Fixed-pixel markers; exaggerated radii; ellipsoidal bodies with
+  flattening and terrain.
+- **Consequences:** The plot communicates clearance honestly and can show surface-intersecting input;
+  the sphere is still a mean-radius approximation without oblateness or topography.
+
+## 2026-07-11 — Use procedural representative body textures and an in-scene star shell
+
+- **Decision:** Give the Sun, Moon, and eight planets deterministic procedural surface colors; add
+  representative Saturn rings; render 220 non-interactive stars as a surrounding Plotly 3D shell.
+- **Reason:** CSS stars remain behind the WebGL canvas and do not read as part of the 3D scene, while
+  externally hosted photographic texture maps add licensing, availability, and runtime dependencies.
+- **Alternatives considered:** CSS-only backdrop; NASA raster maps with a separate Three.js renderer;
+  generated bitmap textures; plain solid-color spheres.
+- **Consequences:** Space remains visible inside the rotatable plot and every preset is recognizable
+  without network access. Surface patterns and rings are explicitly representative, not exact
+  cartography, body orientation, or scientific albedo products.
+
+## 2026-07-11 — Scope the first maneuver tool to circular impulsive studies
+
+- **Decision:** Model Hohmann and bi-elliptic transfers between circular orbits, pure inclination
+  changes, and an optimized inclination split across the two Hohmann burns.
+- **Reason:** These studies form a coherent, independently verifiable educational tool without
+  silently implying rendezvous phasing, finite-burn, or mass-performance fidelity.
+- **Alternatives considered:** Add phasing and rendezvous immediately; accept arbitrary elliptical
+  boundary orbits; perform scalar addition for combined maneuvers.
+- **Consequences:** Inputs are central radii and the combined study uses vector differences plus a
+  bounded scalar optimization. Phasing, RAAN constraints, finite burns, mass depletion, and
+  perturbations remain explicit future work.
+
+## 2026-09-05 — Complete the existing three laboratories
+
+- Preserve the Python scientific core and all three implemented capabilities; no speculative
+  low-thrust/CR3BP replacement or invented portfolio information.
+- Make the first screen a usable orbital workspace with a lime-on-graphite theme, responsive
+  panels, larger labels, shared lab navigation, and supported light mode.
+- Use consistent endpoint TDB duration instead of civil days multiplied by 86400.
+- Keep the built-in approximate ephemeris and disclose its fidelity; do not replace it with
+  fabricated precision or claim solver closure proves physical ephemeris accuracy.
+- Classify finite burn direction relative to preburn velocity and +h. The arrival apsis in
+  the current +X-rotated geometry has a negative normal component.
+- Preserve singular angle conventions, while improving near-equatorial atan2 precision.
+- Introduce a runtime same-origin proxy and a production/local launcher. A Python-capable
+  remote service is required before full publication; none is available in this session.
+
+
+## 2026-09-05 — Add the first three proposed Earth laboratories
+
+- **Scope:** Orbit propagation, perturbations, and ground tracks/station visibility as three new
+  working laboratories. Existing tools and their equations remain available.
+- **Frame:** Use the initial epoch's mean equator/equinox held inertially fixed; preserve km,
+  km/s and SI seconds. J₂/atmosphere rotate around the fixed initial mean pole. UI angles use degrees.
+- **Independent reference:** Solve elliptic Kepler without time stepping and compare with DOP853.
+  A numerical two-body error and a selected-force physical separation are labelled differently.
+- **Perturbations:** Include unnormalized WGS84 J₂, user-adjustable illustrative exponential
+  density with a co-rotating atmosphere, and differential Sun/Moon gravity. Built-in ephemerides
+  are interpolated at <=30-minute spacing. Do not imply empirical density or flight precision.
+- **Ground geometry:** WGS84 ellipsoid; ERFA IAU 2006/2000A rotations through GCRS/ITRS. Use UT1≈UTC
+  and zero polar motion, with explicit disclosure. No EOP downloads, mutable IERS settings,
+  terrain, refraction, radio-link model, or perturbations in this first ground-track version.
+- **Bounds:** 150–100000 km ordered radial apsis altitudes, 0.1–168 hours for dynamics (72 hours
+  for ground tracks), 121–1441 display samples; stop integration at 120 km radial altitude.
+- **Events:** Refine local elevation maxima and rise/set roots independently of plot samples.
+  Clip and mark access intervals that intersect study boundaries.
+- **Presentation:** Reuse the established theme, show physical scale and time playback, provide
+  preset experiments and complete calculation walkthroughs. Local public-domain Natural Earth
+  line data avoids an external map service. Remote hosting requirements remain unchanged.
+
+## 2026-12-04 — Distribute self-contained desktop applications
+
+Ship portable ZIPs for Apple Silicon macOS and x64 Windows. Package the existing educational UI, scientific package and API with Python 3.12. The system webview renders the exported pages, so end users can run the laboratories offline. Use unsigned builds until a signing identity is available. Publish native-tested archives as GitHub Release assets.

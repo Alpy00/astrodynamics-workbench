@@ -1,0 +1,40 @@
+"""Thin Earth-Mars mission-design HTTP routes."""
+
+from fastapi import APIRouter
+
+from api.models import (
+    MissionSearchRequest,
+    MissionSearchResponse,
+    TrajectoryRequest,
+    TrajectoryResponse,
+)
+from astrodynamics.porkchop import evaluate_earth_mars_grid
+from astrodynamics.trajectory import build_earth_mars_trajectory
+
+router = APIRouter(prefix="/api/v1/missions/earth-mars", tags=["Earth-Mars mission design"])
+
+
+@router.post("/search", response_model=MissionSearchResponse)
+def search_mission(request: MissionSearchRequest) -> object:
+    """Validate a request and delegate the complete grid calculation to the core."""
+
+    return evaluate_earth_mars_grid(
+        departure_start=request.departure_start_date,
+        departure_end=request.departure_end_date,
+        minimum_tof_days=request.minimum_tof_days,
+        maximum_tof_days=request.maximum_tof_days,
+        departure_step_days=request.departure_step_days,
+        tof_step_days=request.tof_step_days,
+        optimization_metric=request.optimization_metric,
+    )
+
+
+@router.post("/trajectory", response_model=TrajectoryResponse)
+def candidate_trajectory(request: TrajectoryRequest) -> object:
+    """Validate candidate identity and delegate sampling to the scientific core."""
+
+    return build_earth_mars_trajectory(
+        departure=request.departure_date,
+        tof_days=request.tof_days,
+        samples=request.samples,
+    )

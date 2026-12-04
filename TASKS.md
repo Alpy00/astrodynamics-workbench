@@ -1,0 +1,31 @@
+# Workbench tasks
+
+## Completed — 2026-09-05
+
+- Six operational laboratories with preserved educational walkthroughs.
+- Workbench home, responsive dark/light design, readable inputs, scientific references.
+- Correct metric ranking, body snapshots, stale-input notices and animation reset behavior.
+- TDB-consistent mission timing, valid date range, immutable ephemerides, per-cell failures.
+- Stable near-singular elements, finite plane-change vectors and close-radius maneuvers.
+- Independent Kepler/DOP853 propagation with error and conservation plots.
+- Selectable J₂, illustrative drag and Sun/Moon perturbations with element histories.
+- WGS84 ground tracks, station geometry and refined access windows.
+- Ninety-five scientific/API tests, static checks and production build.
+- One-step macOS startup and Docker production configuration.
+- Dependency security maintenance using the retained package manager and lockfile.
+
+## External requirement
+
+- Choose a Python-capable server and domain to publish the complete application. No remote
+  calculation service was supplied; do not publish a frontend with broken calculations.
+
+## Later research (outside this release)
+
+- Selected JPL SPK kernels and higher-fidelity ephemerides.
+- Higher-degree gravity, empirical density/EOP data, perturbed ground tracks, low-thrust
+  dynamics, CR3BP and operational mission validation.
+
+## Completed — 2026-12-04
+
+- Package the six laboratories with a portable Python runtime for macOS and Windows.
+- Add native-window calculation checks and a tagged GitHub Releases workflow.

@@ -1,0 +1,12 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+export const metadata: Metadata = { title: "Technical notes" };
+const studies = [
+ ["01", "State vectors → orbital geometry", "Recover the orbit’s size, shape, and orientation from one position and velocity. Inspect singular angle conventions and compare the reconstructed Cartesian state.", "/tools/orbital-elements", "Two-body invariants · Conic geometry"],
+ ["02", "The 2033 Earth–Mars window", "Evaluate a departure-date and time-of-flight grid. Compare departure C3 with arrival hyperbolic-excess speed, then inspect a selected heliocentric transfer.", "/tools/earth-mars", "Astropy ephemerides · Izzo Lambert solver"],
+ ["03", "Circular-orbit transfer trade-offs", "Compare a two-burn Hohmann transfer with a three-burn bi-elliptic transfer. Study the cost of plane changes and how splitting them between burns affects total Δv.", "/tools/maneuver-analysis", "Vis-viva equation · Finite vector plane changes"],
+ ["04", "Kepler versus numerical integration", "Compare independently computed trajectories, inspect position error, and monitor energy and angular momentum over time.", "/tools/orbit-propagation", "Elliptic Kepler equation · DOP853"],
+ ["05", "Beyond the two-body orbit", "Switch individual forces on and off. Compare nodal precession with the first-order J₂ estimate and explore atmospheric sensitivity.", "/tools/perturbations", "J₂ · Drag · Third-body gravity"],
+ ["06", "From orbit to ground contact", "Transform the orbit to an Earth-fixed frame, follow its ground track, and refine station access times independently of display resolution.", "/tools/ground-tracks", "IAU 2006/2000A · WGS84 · Geometric access"],
+];
+export default function ProjectsPage() { return <div className="page-shell"><header className="page-intro"><p className="eyebrow">Technical notes</p><h1>Six studies. Traceable results.</h1><p className="lead">Explore the implemented models and follow the calculation walkthrough at the bottom of each laboratory.</p></header><section className="section"><div className="project-grid">{studies.map(([n,title,description,href,method]) => <Link className="project-card module-card available" href={href} key={n}><span className="card-index">{n} / STUDY</span><h3>{title}</h3><p>{description}</p><p className="card-status">{method}</p><p className="card-status">Open study ↗</p></Link>)}</div></section></div>; }

@@ -1,0 +1,129 @@
+"""Open the exported workbench and its scientific API in one native window."""
+
+import ctypes
+import os
+import socket
+import subprocess
+import sys
+import time
+import traceback
+from concurrent.futures import Future
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from pathlib import Path
+from threading import Thread
+
+TITLE = "Astrodynamics Workbench"
+
+
+@contextmanager
+def local_service(web_root):
+    import uvicorn
+    from api.main import app
+    from astropy.utils.data import conf
+    from starlette.middleware.trustedhost import TrustedHostMiddleware
+    from starlette.staticfiles import StaticFiles
+
+    app.mount("/", StaticFiles(directory=web_root, html=True), name="desktop-ui")
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
+    config = uvicorn.Config(app, log_config=None, access_log=False, timeout_graceful_shutdown=3)
+    server = uvicorn.Server(config)
+    with socket.socket() as sock, conf.set_temp("allow_internet", False):
+        sock.bind(("127.0.0.1", 0))
+        thread = Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 30
+            while not server.started:
+                if not thread.is_alive() or time.monotonic() > deadline:
+                    raise RuntimeError("The local calculation service could not start.")
+                time.sleep(0.05)
+            yield f"http://127.0.0.1:{sock.getsockname()[1]}"
+        finally:
+            server.should_exit = True
+            thread.join(timeout=5)
+
+
+def check_window(window, completed):
+    """Check the default example after React fetches and renders the scientific result."""
+    try:
+        if not window.events.loaded.wait(50):
+            raise RuntimeError("The native window did not load the home page.")
+        if TITLE not in window.evaluate_js("document.title"):
+            raise RuntimeError("Unexpected home page title.")
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            value = window.evaluate_js("""
+                Array.from(document.querySelectorAll(".coe-summary > div"))
+                    .find(el => el.querySelector("span").textContent === "Eccentricity")
+                    ?.querySelector("strong").textContent ?? "";
+            """)
+            if value:
+                if abs(float(value.replace(",", ".")) - 0.110454) > 0.000001:
+                    raise RuntimeError(f"Unexpected example eccentricity: {value}")
+                completed.set_result(True)
+                return
+            time.sleep(0.2)
+        raise RuntimeError("The native window did not render the default orbital calculation.")
+    except Exception as exc:
+        completed.set_exception(exc)
+    finally:
+        window.destroy()
+
+
+def open_workbench():
+    import webview
+
+    resources = Path(sys.base_prefix).parent
+    with local_service(resources / "web") as origin:
+        window = webview.create_window(
+            TITLE, origin, width=1280, height=840, min_size=(720, 480), background_color="#0d100f"
+        )
+        gui = "edgechromium" if sys.platform == "win32" else "cocoa"
+        if "--smoke-test" in sys.argv:
+            completed = Future()
+            webview.start(check_window, args=(window, completed), gui=gui)
+            completed.result(timeout=1)
+        else:
+            webview.start(gui=gui)
+
+
+def main():
+    # pythonw has no console. Keep startup errors readable when launched from Explorer or Finder.
+    log_dir = (
+        Path(os.environ["LOCALAPPDATA"]) / TITLE
+        if sys.platform == "win32"
+        else Path.home() / "Library" / "Logs" / TITLE
+    )
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / "desktop.log"
+    with (
+        log_path.open("w", encoding="utf-8", buffering=1) as log,
+        redirect_stdout(log),
+        redirect_stderr(log),
+    ):
+        try:
+            open_workbench()
+        except Exception:
+            traceback.print_exc()
+            if "--smoke-test" not in sys.argv:
+                message = f"Could not open the workbench. See {log_path} for details."
+                if sys.platform == "win32":
+                    ctypes.windll.user32.MessageBoxW(0, message, TITLE, 16)
+                else:
+                    subprocess.run(
+                        [
+                            "osascript",
+                            "-e",
+                            "on run argv\n display alert (item 1 of argv) "
+                            "message (item 2 of argv) as critical\nend run",
+                            TITLE,
+                            message,
+                        ],
+                        check=False,
+                    )
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

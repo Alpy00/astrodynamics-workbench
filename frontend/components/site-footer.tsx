@@ -1,0 +1,2 @@
+import Link from "next/link";
+export function SiteFooter() { return <footer className="site-footer"><div><p className="footer-title">Astrodynamics Workbench</p><p>Orbital mechanics · Understand the model behind the result.</p></div><div className="footer-links"><Link href="/tools">Laboratories</Link><Link href="/about">Models & references</Link><Link href="/projects">Technical notes</Link><span>Educational analysis · Two-body models</span></div></footer>; }

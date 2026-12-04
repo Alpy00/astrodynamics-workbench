@@ -1,0 +1,286 @@
+export type OptimizationMetric = "c3" | "departure_v_inf" | "arrival_v_inf";
+
+export interface MissionSearchRequest {
+  departure_start_date: string;
+  departure_end_date: string;
+  minimum_tof_days: number;
+  maximum_tof_days: number;
+  departure_step_days: number;
+  tof_step_days: number;
+  optimization_metric: OptimizationMetric;
+}
+
+export interface Candidate {
+  candidate_id: string;
+  departure_date: string;
+  arrival_date: string;
+  tof_days: number;
+  c3_km2_s2: number;
+  departure_v_inf_km_s: number;
+  arrival_v_inf_km_s: number;
+}
+
+export interface GridData {
+  departure_dates: string[];
+  tof_days: number[];
+  arrival_dates: string[][];
+  c3_km2_s2: (number | null)[][];
+  departure_v_inf_km_s: (number | null)[][];
+  arrival_v_inf_km_s: (number | null)[][];
+}
+
+export interface MissionSearchResult {
+  attempted_solution_count: number;
+  successful_solution_count: number;
+  failed_solution_count: number;
+  candidates: Candidate[];
+  grid: GridData;
+  best_candidate: Candidate | null;
+  optimization_metric: OptimizationMetric;
+  diagnostics: Record<string, string>;
+  warnings: string[];
+}
+
+export interface TrajectorySeries {
+  name: string;
+  positions_km: number[][];
+}
+
+export interface TrajectoryData {
+  departure_date: string;
+  arrival_date: string;
+  tof_days: number;
+  elapsed_days: number[];
+  spacecraft: TrajectorySeries;
+  earth: TrajectorySeries;
+  mars: TrajectorySeries;
+  c3_km2_s2: number;
+  departure_v_inf_km_s: number;
+  arrival_v_inf_km_s: number;
+  frame: string;
+  assumptions: string[];
+}
+
+export interface CartesianState {
+  position_km: number[];
+  velocity_km_s: number[];
+}
+
+export interface ClassicalElements {
+  semi_major_axis_km: number | null;
+  semi_latus_rectum_km: number;
+  eccentricity: number;
+  inclination_rad: number;
+  raan_rad: number;
+  argument_of_periapsis_rad: number;
+  true_anomaly_rad: number;
+  inclination_deg: number;
+  raan_deg: number;
+  argument_of_periapsis_deg: number;
+  true_anomaly_deg: number;
+  specific_orbital_energy_km2_s2: number;
+  specific_angular_momentum_km2_s: number[];
+  specific_angular_momentum_magnitude_km2_s: number;
+  eccentricity_vector: number[];
+  periapsis_radius_km: number;
+  apoapsis_radius_km: number | null;
+  orbital_period_s: number | null;
+  orbit_type: "circular" | "elliptic" | "parabolic" | "hyperbolic";
+  singularity_convention: string;
+}
+
+export interface OrbitSample {
+  true_anomaly_deg: number[];
+  positions_km: number[][];
+  closed: boolean;
+}
+
+export interface OrbitalElementsAnalysis {
+  state: CartesianState;
+  elements: ClassicalElements;
+  orbit: OrbitSample;
+  gravitational_parameter_km3_s2: number;
+  central_body_radius_km: number | null;
+  surface_intersection: boolean | null;
+  frame: string;
+  assumptions: string[];
+}
+
+export interface StateToElementsRequest {
+  position_km: number[];
+  velocity_km_s: number[];
+  gravitational_parameter_km3_s2: number;
+  central_body_radius_km: number | null;
+  samples: number;
+}
+
+export interface ElementsToStateRequest {
+  semi_major_axis_km: number;
+  eccentricity: number;
+  inclination_deg: number;
+  raan_deg: number;
+  argument_of_periapsis_deg: number;
+  true_anomaly_deg: number;
+  gravitational_parameter_km3_s2: number;
+  central_body_radius_km: number | null;
+  samples: number;
+}
+
+export interface ManeuverAnalysisRequest {
+  initial_orbit_radius_km: number;
+  final_orbit_radius_km: number;
+  intermediate_apoapsis_km: number;
+  inclination_change_deg: number;
+  gravitational_parameter_km3_s2: number;
+  central_body_radius_km: number | null;
+  samples: number;
+}
+
+export interface TransferManeuver {
+  burns_km_s: number[];
+  total_delta_v_km_s: number;
+  transfer_time_s: number;
+  burn_events: BurnEvent[];
+}
+
+export interface BurnEvent {
+  label: string;
+  delta_v_km_s: number;
+  direction: string;
+  plane_change_deg: number;
+}
+
+export interface ManeuverGeometry {
+  initial_orbit_positions_km: number[][];
+  final_orbit_positions_km: number[][];
+  hohmann_positions_km: number[][];
+  bielliptic_first_positions_km: number[][];
+  bielliptic_second_positions_km: number[][];
+  plane_change_initial_positions_km: number[][];
+  plane_change_final_positions_km: number[][];
+  combined_transfer_positions_km: number[][];
+  combined_final_orbit_positions_km: number[][];
+}
+
+export interface ManeuverAnalysis {
+  hohmann: TransferManeuver;
+  bielliptic: TransferManeuver;
+  plane_change: {
+    at_initial_orbit_km_s: number;
+    at_final_orbit_km_s: number;
+    at_hohmann_slowest_apsis_km_s: number;
+    animation_radius_km: number;
+    animation_burn_event: BurnEvent;
+  };
+  combined: {
+    first_burn_plane_change_deg: number;
+    second_burn_plane_change_deg: number;
+    burns_km_s: number[];
+    total_delta_v_km_s: number;
+    separate_maneuvers_delta_v_km_s: number;
+    savings_km_s: number;
+    burn_events: BurnEvent[];
+  };
+  comparison: {
+    lower_delta_v_transfer: "hohmann" | "bielliptic";
+    delta_v_difference_km_s: number;
+    bielliptic_time_ratio: number;
+  };
+  geometry: ManeuverGeometry;
+  gravitational_parameter_km3_s2: number;
+  central_body_radius_km: number | null;
+  frame: string;
+  assumptions: string[];
+}
+
+async function requestApi(url: string, options: RequestInit): Promise<Response> {
+  try {
+    const response = await fetch(url, { ...options, signal: AbortSignal.timeout(180000) });
+    if (response.status === 502 || response.status === 503) throw new Error("unavailable");
+    return response;
+  } catch {
+    throw new Error("The calculation service is unavailable or timed out. Start the workbench and try again; for a large mission search, use a coarser grid.");
+  }
+}
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
+
+async function parseResponse<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
+    const detail = typeof body?.detail === "string"
+      ? body.detail
+      : Array.isArray(body?.detail)
+        ? body.detail
+            .map((item) =>
+              typeof item === "object" && item !== null && "msg" in item
+                ? String(item.msg)
+                : String(item),
+            )
+            .join("; ")
+        : `Request failed (${response.status}).`;
+    throw new Error(detail);
+  }
+  return response.json() as Promise<T>;
+}
+
+export async function searchEarthMars(request: MissionSearchRequest): Promise<MissionSearchResult> {
+  const response = await requestApi(`${API_URL}/api/v1/missions/earth-mars/search`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  return parseResponse<MissionSearchResult>(response);
+}
+
+export async function fetchTrajectory(candidate: Candidate): Promise<TrajectoryData> {
+  const response = await requestApi(`${API_URL}/api/v1/missions/earth-mars/trajectory`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      departure_date: candidate.departure_date,
+      tof_days: candidate.tof_days,
+      samples: 121,
+    }),
+  });
+  return parseResponse<TrajectoryData>(response);
+}
+
+export async function convertStateToElements(
+  request: StateToElementsRequest,
+): Promise<OrbitalElementsAnalysis> {
+  const response = await requestApi(`${API_URL}/api/v1/orbital-elements/state-to-elements`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  return parseResponse<OrbitalElementsAnalysis>(response);
+}
+
+export async function convertElementsToState(
+  request: ElementsToStateRequest,
+): Promise<OrbitalElementsAnalysis> {
+  const response = await requestApi(`${API_URL}/api/v1/orbital-elements/elements-to-state`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  return parseResponse<OrbitalElementsAnalysis>(response);
+}
+
+export async function analyzeManeuvers(
+  request: ManeuverAnalysisRequest,
+): Promise<ManeuverAnalysis> {
+  const response = await requestApi(`${API_URL}/api/v1/maneuvers/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  return parseResponse<ManeuverAnalysis>(response);
+}
+
+export async function requestEarthLab<T>(lab: "propagation" | "perturbations" | "ground-tracks", payload: unknown): Promise<T> {
+  return parseResponse<T>(await requestApi(`${API_URL}/api/v1/${lab}/analyze`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  }));
+}

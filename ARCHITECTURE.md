@@ -1,0 +1,167 @@
+# Architecture
+
+## System boundaries
+
+The monorepo contains three logical layers. `frontend` is a Next.js App Router application and
+owns navigation, accessible controls, display formatting, Plotly charts, and browser animation.
+`backend/src/api` owns HTTP transport, Pydantic contracts, CORS, OpenAPI, and error mapping.
+`backend/src/astrodynamics` is a framework-independent package that owns all physical models and
+can be tested or used from Python without starting a web server.
+
+Dependencies point inward: frontend → HTTP API → scientific core. The scientific core imports
+NumPy, SciPy, Astropy, and lamberthub, but never FastAPI or TypeScript.
+
+## Earth–Mars data flow
+
+1. The browser submits an inclusive UTC departure range and time-of-flight grid.
+2. Pydantic validates basic shape and bounds; domain validation enforces ordering and cell limits.
+3. The core caches Earth departure and Mars arrival ephemeris states for the request.
+4. Astropy barycentric ICRS body and Sun states are differenced at the same TDB instant.
+5. Each grid cell independently solves the Izzo zero-revolution, prograde, low-path branch.
+6. One canonical metrics module calculates departure v∞, C3, and arrival v∞.
+7. Failures become null grid cells and warning counts; successful candidates remain usable.
+8. The API returns candidates plus rectangular plot data and diagnostics.
+9. Plotly reshapes the departure/TOF grid for either departure/arrival or departure/TOF views.
+10. Selecting a candidate requests fresh trajectory samples; the browser animates returned states.
+
+## Orbital-elements data flow
+
+1. The browser submits either one Cartesian state or six classical elements plus central-body μ.
+2. Pydantic validates vector lengths, finite ranges, angle bounds, sample count, and positive μ.
+3. The scientific core calculates angular momentum, node and eccentricity vectors, specific energy,
+   conic classification, orbital geometry, and the deterministic singular-case convention.
+4. Reverse conversion forms position and velocity in perifocal coordinates and rotates them into
+   the user-supplied inertial axes with Ω, i, and ω.
+5. The core samples the same osculating conic: 0..2π for closed orbits and a finite physical branch
+   inside the asymptotes for open conics.
+6. Both endpoints return the same analysis schema, so the frontend renders results without formulas.
+7. Plotly draws the supplied samples and moves a marker uniformly in true anomaly; the UI explicitly
+   labels this as representative geometry rather than time-accurate propagation.
+8. Preset bodies add a documented mean radius. The core flags conics whose periapsis intersects that
+   sphere; Plotly renders the sphere in km at the same coordinate scale as the orbit.
+
+## Maneuver-analysis data flow
+
+1. The browser supplies circular initial/final radii, a bi-elliptic intermediate radius, a total
+   inclination change, central-body μ, mean radius, and plot sample count.
+2. Pydantic validates public bounds; the scientific core enforces distinct, above-surface circular
+   radii and an intermediate radius larger than both boundary orbits.
+3. The core applies circular speed and vis-viva to calculate Hohmann and bi-elliptic burn magnitudes
+   and two-body half-period coast times.
+4. Pure plane-change costs are evaluated at the initial circular orbit, final circular orbit, and
+   the slowest Hohmann apsis using vector geometry.
+5. SciPy bounded scalar minimization splits the requested inclination change across both Hohmann
+   burns and compares the vector-combined result with a separate-maneuver baseline.
+6. The core returns focus-centred transfer and inclined-circle samples. Plotly only renders those
+   physical arrays; it does not reproduce the maneuver equations in TypeScript.
+7. Each maneuver includes ordered burn events with direction and Δv. The browser associates those
+   events with core-generated path endpoints, pauses the representative animation, and displays
+   current and cumulative impulse without recalculating maneuver physics.
+
+## Frame and time convention
+
+Milestone 1 uses an instantaneous Sun origin with axes parallel to ICRS. This is formed by
+subtracting the Astropy Sun barycentric state from a planet's barycentric ICRS state. Position
+and velocity use the same epoch and axes. Civil input dates mean 00:00:00 UTC; Astropy evaluates
+the corresponding TDB instant. This convention is repeated in docstrings, API diagnostics, and
+the UI methodology.
+
+Orbital-state conversion has no built-in epoch or named frame. Position and velocity must already
+share one central-body-centered inertial Cartesian frame. The API repeats that frame contract and
+the supplied gravitational parameter in every response.
+
+## Plotting strategy
+
+The API returns physical data, not images or videos. Plotly renders heatmap/contour, table-linked
+selection, and 3D traces in the browser. The arrival-date plot transforms the departure/TOF
+parallelogram into a rectangular sparse grid. High-value masking is display-only. Animation moves
+markers along sampled arrays and never asks the server to render a video.
+
+The orbital-elements sketch follows the same rule: the core returns physical conic samples and the
+browser only renders and scrubs them. The animation is uniform in true anomaly and is deliberately
+not presented as a propagation clock. The central-body sphere uses the supplied mean radius rather
+than a pixel marker; closed conics also receive distinct periapsis and apoapsis markers. A CSS star
+field is supplemented by a deterministic Plotly star shell inside the WebGL scene, so stars rotate
+and depth-occlude with the body. Representative procedural surface colors provide immediate visual
+identity without network requests or third-party texture licensing; they are not cartographic maps.
+Saturn alone adds a representative ring surface in the plot XY plane.
+
+The maneuver sketch uses the same WebGL presentation. The core supplies Hohmann, connected
+bi-elliptic, and initial/final plane samples; the browser switches traces and renders the selected
+mean-radius central body with the existing representative texture system.
+The maneuver animation advances uniformly through returned samples and is explicitly labeled as
+geometric rather than time-accurate. Hohmann, bi-elliptic, plane-change, and combined views pause at
+instantaneous burns and show an ignition marker plus burn-event telemetry.
+
+## Testing strategy
+
+The backend suite covers units, barycentric-to-heliocentric frame conversion, Lambert endpoint
+closure, canonical v∞/C3 metrics, inclusive grid generation, two-body energy/angular-momentum
+conservation, health, API integration, and the full 2033 regression. Frontend validation uses
+strict TypeScript, ESLint, and a production build. Orbital-state coverage adds a published reference
+case, bidirectional round trip, circular/equatorial convention, hyperbolic branch, parabolic state,
+invalid radial state, sampling, and both API directions. Future critical UI behavior should gain browser
+component tests when a stable testing harness is selected.
+Maneuver coverage adds a LEO-to-GEO Hohmann reference, a high-radius bi-elliptic crossover,
+zero-angle reduction, plane-change vector geometry, combined-burn savings, validation failures,
+plot sampling, and an API integration case.
+
+## Scaling and future deployment
+
+The first API is synchronous and bounded to 10,000 grid cells. A future service may move dense
+searches to a worker and cache results without changing the scientific package. Docker images can
+run behind a reverse proxy on a Linux VPS. Production should add HTTPS, explicit image tags,
+resource limits, structured logs, and automated deploy/rollback; no database is currently needed.
+
+## 2026-09-05 final laboratory pass
+
+The root route now shares the orbital-elements laboratory. Shared navigation exposes the six
+implemented laboratories; placeholder portfolio cards are removed. The existing scientific
+boundaries and all calculation walkthroughs are retained.
+
+Browser requests use same-origin `/api/v1/...` by default. A Next.js Node route allows only the
+eight supported calculation endpoints and forwards JSON to runtime `API_URL`; this avoids exposing
+container hostnames and removes the previous localhost/CORS coupling. Scientific formulas stay
+in Python. `SITE_URL` is an explicitly trusted metadata origin, never an untrusted Host header.
+
+Mission dates are modern UTC civil midnights (1972–2099); elapsed dynamics and sampled planet
+positions use common TDB instants. Cached ephemeris buffers are immutable. Per-epoch ephemeris
+failures are retained as per-cell diagnostics rather than aborting an otherwise valid grid.
+
+Result displays snapshot their central body, label stale inputs, and reset animations when the
+completed result changes. Mission summaries and ranking use the response optimization metric.
+The local launcher supervises the API and production frontend; Docker production wiring is
+included separately. No remote deployment is configured.
+
+
+## Earth laboratory data flow — 2026-09-05
+
+1. Three page routes share `EarthLabPage`, `EarthLab`, and mode-specific transport types. The form
+   serializes only that mode's supported fields through the existing same-origin allowlist.
+2. Thin Pydantic routes in `api/routes/earth_labs.py` validate requests and call the scientific core.
+3. `kepler.py` advances elliptic elements by mean anomaly and Newton iteration without time stepping.
+   `earth_labs.py` separately integrates Cartesian states with adaptive DOP853 and optional J₂,
+   co-rotating exponential drag, and direct-minus-indirect solar/lunar accelerations.
+4. Earth axes are the fixed mean equator/equinox of the input epoch. ERFA `pmat06` defines the
+   GCRS-to-mean rotation. Approximate built-in geocentric ephemerides use this same fixed basis.
+5. `ground_tracks.py` independently propagates two-body states, transforms mean-of-epoch to GCRS
+   to ITRS with `c2t06a`, then produces WGS84 subpoints and local east/north/up station geometry.
+   It advances TT SI seconds, uses UTC as an explicitly approximate UT1, and sets polar motion zero.
+6. Access detection has its own <=20-second grid, refined local maxima and bracketed roots. It is
+   independent of plot resolution; already-active study boundaries are explicitly flagged.
+7. Responses carry physical arrays, diagnostics, frame labels, UTC epoch and model notices. React
+   renders orbit/map plots, element histories and access tables; playback indexes uniform time
+   samples. Body sphere geometry and map seam splitting are display work only.
+8. The map uses local public-domain Natural Earth 1:110m land outlines, with no runtime map service
+   or Plotly geographic CDN dependency. The production launcher copies the local asset normally.
+
+Scientific tests add analytical orbit closure, independent Kepler/DOP853 agreement, the J₂
+potential gradient and conserved total energy/axial momentum, secular nodal trends, drag unit
+conversion, third-body tidal limits, ephemeris interpolation, frame/geodetic round trips, near-GEO
+longitude stability, access crossings/clipping/grazing and all three HTTP contracts.
+
+## Desktop distribution
+
+The desktop build exports the Next.js pages as local HTML and assets. The native window uses WebKit on macOS and WebView2 on Windows. A bundled CPython runs the existing FastAPI app in the same process on an OS-assigned IPv4 loopback port. API routes take precedence over the static UI mount. Requests from the interface use the same origin, and closing the window shuts down the server. The standalone web build continues to use its Next.js runtime proxy.
+
+The packages contain the uv-managed interpreter and platform-specific libraries resolved by `backend/uv.lock`. The desktop dependency group supplies the window implementation. GitHub Actions extracts each ZIP on its target OS and checks the result of the initial orbital calculation in the native window before publishing a tagged release.
