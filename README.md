@@ -28,6 +28,12 @@ Open **Mission Builder** in the top navigation. The rehearsal opens on the delay
 
 This is an educational, idealized transfer. The launch stage supplies departure, and the spacecraft reserves all propellant for capture. See the [equations and JPL cross-check](docs/SCIENTIFIC_REVIEW.md#mars-2033-rehearsal).
 
+## Compare gravity models
+
+In **Mission Builder → N-body comparison**, select Position, Velocity or Orbits and play the cruise. The default Mars 2033 comparison begins five days after departure and ends five days before arrival. Switch to ten days at both ends to see how moving those checkpoints affects the result.
+
+The reference uses solar gravity alone. The uncorrected spacecraft starts with the same state and also feels Earth, Moon, Mars, Venus, Jupiter and Saturn. A third curve shows an ideal correction experiment. The [scientific comparison](docs/SCIENTIFIC_REVIEW.md#restricted-n-body-cruise) explains why the separation measures cruise sensitivity and cannot be used as a Mars miss distance. The launch and capture budgets still use the two-body transfer.
+
 ## Run the source checkout on macOS
 
 Double-click **Workbench Başlat.command** in this folder. The launcher checks dependencies,
@@ -127,6 +133,7 @@ produce small differences while preserving the validated launch-window region.
 - `GET /health`
 - `POST /api/v1/missions/earth-mars/search`
 - `POST /api/v1/missions/earth-mars/trajectory`
+- `POST /api/v1/missions/earth-mars/cruise` accepts e.g. `{"departure_date":"2033-05-06","tof_days":271,"buffer_days":5}` and returns 121 common cruise epochs. Choose 5 or 10 days at each end.
 - `POST /api/v1/missions/earth-mars/plan` compares 1–31 daily arrivals and returns budgets and a sampled timeline. Send a null `capture_altitude_km` for an unpowered encounter.
 - `POST /api/v1/orbital-elements/state-to-elements`
 - `POST /api/v1/orbital-elements/elements-to-state`
@@ -172,4 +179,4 @@ Install Node.js 22, Python 3.12 and uv. From the repository root on macOS or in 
 python desktop/build.py --target macOS-arm64     # or Windows-x64
 ```
 
-The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets and timeline arrival in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v0.4.0`) to publish both verified archives.
+The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v0.5.0`) to publish both verified archives.

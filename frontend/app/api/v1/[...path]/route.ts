@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const endpoints = new Set([
+  "missions/earth-mars/cruise",
   "missions/earth-mars/search", "missions/earth-mars/trajectory", "missions/earth-mars/plan",
   "orbital-elements/state-to-elements", "orbital-elements/elements-to-state",
   "maneuvers/analyze", "propagation/analyze", "perturbations/analyze", "ground-tracks/analyze",

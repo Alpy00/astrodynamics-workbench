@@ -41,6 +41,22 @@ integrated endpoint residual. The original trajectory API retains its previous r
 The client projects returned samples onto a canvas, indexes all bodies by the same sample and
 discards superseded responses. Edits mark the previous result stale until applied.
 
+## Restricted N-body comparison
+
+Mission Builder requests `POST /api/v1/missions/earth-mars/cruise` on demand for the
+selected departure, flight duration and symmetric boundary exclusion. The route delegates
+to `astrodynamics.cruise.compare_cruise`. The core reconstructs the same Lambert solution,
+samples the reference coast, builds request-local splines of Sun-relative ephemerides,
+then integrates the free and retargeted spacecraft arcs. An auxiliary integration
+removes Earth's direct and indirect accelerations. The result supplies 121 common epochs,
+positions, speeds, vector difference norms and ideal impulse magnitudes.
+
+The comparison is independent of the daily search and uses its own playback clock.
+The front end plots returned values and projects positions on ICRS X–Y. A change of
+transfer or boundary discards stale responses. A failed retargeting or Earth sensitivity
+run leaves the main comparison available. A failed free coast leaves the mission plan
+available. Desktop smoke tests open the comparison and check its default separation.
+
 ## Orbital-elements data flow
 
 1. The browser submits either one Cartesian state or six classical elements plus central-body μ.

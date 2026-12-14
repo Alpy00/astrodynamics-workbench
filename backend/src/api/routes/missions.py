@@ -3,6 +3,8 @@
 from fastapi import APIRouter
 
 from api.models import (
+    CruiseRequest,
+    CruiseResponse,
     MissionPlanRequest,
     MissionPlanResponse,
     MissionSearchRequest,
@@ -10,11 +12,18 @@ from api.models import (
     TrajectoryRequest,
     TrajectoryResponse,
 )
+from astrodynamics.cruise import compare_cruise
 from astrodynamics.mission import MissionDesign, build_mission_plan
 from astrodynamics.porkchop import evaluate_earth_mars_grid
 from astrodynamics.trajectory import build_earth_mars_trajectory
 
 router = APIRouter(prefix="/api/v1/missions/earth-mars", tags=["Earth-Mars mission design"])
+
+
+@router.post("/cruise", response_model=CruiseResponse)
+def cruise(request: CruiseRequest) -> object:
+    """Compare solar and restricted N-body propagation of the selected transfer."""
+    return compare_cruise(request.departure_date, request.tof_days, request.buffer_days)
 
 
 @router.post("/plan", response_model=MissionPlanResponse)

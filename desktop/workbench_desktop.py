@@ -65,9 +65,22 @@ def check_mission(window):
         if window.evaluate_js("document.querySelector('main time')?.dateTime") == (
             "2034-02-01T00:00:00Z"
         ):
+            break
+        time.sleep(0.2)
+    else:
+        raise RuntimeError("Mission Timeline did not reach the selected arrival.")
+    window.evaluate_js("document.querySelector('[data-compare]').click()")
+    deadline = time.monotonic() + 40
+    while time.monotonic() < deadline:
+        value = window.evaluate_js(
+            "document.querySelector('[data-cruise-gap]')?.dataset.cruiseGap ?? ''"
+        )
+        if value:
+            if abs(float(value) - 8178205) > 20:
+                raise RuntimeError(f"Unexpected N-body separation: {value}")
             return
         time.sleep(0.2)
-    raise RuntimeError("Mission Timeline did not reach the selected arrival.")
+    raise RuntimeError("N-body comparison did not render in the native window.")
 
 
 def check_window(window, completed):

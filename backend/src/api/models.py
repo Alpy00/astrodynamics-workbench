@@ -67,6 +67,39 @@ class MissionSearchResponse(BaseModel):
     warnings: list[str]
 
 
+class CruiseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    departure_date: date
+    tof_days: int = Field(ge=30, le=1500)
+    buffer_days: Literal[5, 10] = 5
+
+
+class CruiseArcResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    positions_km: list[list[float]]
+    speed_km_s: list[float]
+    position_gap_km: list[float]
+    velocity_gap_km_s: list[float]
+
+
+class CruiseResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    frame: str
+    bodies: list[str]
+    buffer_days: int
+    elapsed_days: list[float]
+    epochs_utc: list[str]
+    baseline: CruiseArcResponse
+    uncorrected: CruiseArcResponse
+    without_earth_gap_km: float | None
+    corrected: CruiseArcResponse | None
+    entry_delta_v_km_s: float | None
+    exit_delta_v_km_s: float | None
+
+
 class TrajectoryRequest(BaseModel):
     departure_date: date = Field(examples=["2033-04-26"])
     tof_days: int = Field(ge=30, le=1_500, examples=[275])

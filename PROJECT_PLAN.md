@@ -6,14 +6,21 @@ A transparent orbital-mechanics laboratory for undergraduate students and prelim
 studies. The current release contains six laboratories and Mission Builder. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
 
+## Multi-body cruise — 2026-12-14
+
+Mission Builder now compares the original solar coast with restricted N-body propagation
+and a retargeted arc. It includes an Earth-gravity sensitivity check, selectable exclusion
+intervals, an independent numerical regression and native desktop coverage. A recommended
+next step is to model finite-distance departure and encounter states before relating the
+experimental corrections to spacecraft reserves.
+
 ## Mission planning — 2026-12-14
 
 Mission Builder combines a circular Earth parking orbit, a launcher C₃ limit and a spacecraft
 mass and propulsion model with a daily Mars arrival window. Mission Timeline plays the selected
 trajectory. The Mars 2033 rehearsal compares an on-time and delayed launch. The original transfer
 laboratory can seed a custom plan. The [scientific review](docs/SCIENTIFIC_REVIEW.md#mars-2033-rehearsal)
-documents the two-body scope and cross-checks. The next recommended study is a user-defined
-correction reserve and its effect on acceptable arrivals.
+documents the two-body scope and cross-checks. The budget model currently excludes reserves.
 
 ## Completed laboratories
 

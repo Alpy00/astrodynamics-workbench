@@ -1,5 +1,59 @@
 # Scientific review
 
+## Restricted N-body cruise
+
+Reviewed on 2026-12-14. The reference and free arcs share a single heliocentric position
+and velocity obtained by propagating the original Lambert departure to the entry checkpoint.
+The original endpoint states coincide with the centres of Earth and Mars. Evaluating their
+point-mass accelerations there would be singular. The experiment excludes 5 or 10 TDB days
+at each end. Both the entry state and the exit time change when this setting changes.
+
+With r the spacecraft position and Rᵢ a perturbing body's position, both measured from
+the Sun in km with ICRS-parallel axes, the acceleration in km/s² is
+
+    a = −μSun r / |r|³ + Σ μᵢ [(Rᵢ − r) / |Rᵢ − r|³ − Rᵢ / |Rᵢ|³]
+
+The second term inside the brackets accounts for acceleration of the Sun. See the
+[Tudat third-body formulation](https://docs.tudat.space/en/stable/user-guide/state-propagation/propagation-setup/translational/third-body-acceleration.html).
+The spacecraft is massless. Astropy's built-in ephemerides prescribe Earth, Moon, Mars,
+Venus, Jupiter and Saturn positions on a uniform TDB grid with at most six hours between
+samples. Cubic splines supply intermediate positions. The [NAIF DE440 GM table](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc)
+supplies parameters 399, 301, 499, 299, 5 and 6 respectively. Jupiter and Saturn include
+their satellites. The solar parameter remains 132712440018 km³/s² for both models.
+No JPL ephemeris kernel or network connection is required.
+
+### 6 May 2033 to 1 February 2034
+
+| Exclusion at each end | Compared dates (UTC, rounded) | Exit separation (km) | Velocity difference norm (km/s) | Ideal entry / exit Δv (km/s) |
+| --- | --- | ---: | ---: | ---: |
+| 5 days | 11 May to 27 January | 8,178,205 | 0.94169 | 0.09983 / 0.00528 |
+| 10 days | 16 May to 22 January | 3,331,052 | 0.38595 | 0.04441 / 0.00215 |
+
+Removing only Earth's two acceleration terms at the 5-day setting leaves a separation of
+57,072 km. The initial velocity came from a solar-only trajectory, so including residual
+Earth attraction strongly alters the outbound motion. These magnitudes are nonlinear and
+cannot be added as individual force contributions. The exit separation is relative to the
+two-body spacecraft at a checkpoint before encounter. It cannot predict the distance of
+closest approach to Mars.
+
+The retargeted arc starts with a different velocity. A three-component shooting solve
+adjusts it to recover the reference exit position within 0.1 km. A second ideal impulse
+matches the reference exit velocity. The plotted final state precedes that impulse.
+This is one feasible mathematical match when the solve converges, with no claim of
+optimality. These impulses are separate from the two-body launch and capture budgets.
+Planetary escape, targeting a physical periapsis, radiation pressure, finite burns and
+navigation errors remain outside this experiment.
+
+### Numerical verification
+
+[Cruise tests](../backend/tests/test_cruise.py) check the differential gravity terms,
+the solar limit, energy conservation for the isolated solar orbit and the original
+two-body coast. Energy of the spacecraft alone need not be conserved under time-dependent
+forces. A separate RK45 implementation uses three-hour ephemeris spacing and integrates
+forward and backward. In the 5-day case its maximum deviation from DOP853 across 121
+samples was about 0.0163 km locally. This tests numerical consistency under common input
+data. Ephemeris accuracy and flight performance require separate validation.
+
 ## Mars 2033 rehearsal
 
 Reviewed on 2026-12-14. The example assumes 600 kg dry, 1,200 kg propellant,

@@ -269,6 +269,36 @@ export async function searchEarthMars(request: MissionSearchRequest): Promise<Mi
   return parseResponse<MissionSearchResult>(response);
 }
 
+export interface CruiseArc {
+  positions_km: number[][];
+  speed_km_s: number[];
+  position_gap_km: number[];
+  velocity_gap_km_s: number[];
+}
+
+export interface CruiseComparison {
+  frame: string;
+  bodies: string[];
+  buffer_days: number;
+  elapsed_days: number[];
+  epochs_utc: string[];
+  baseline: CruiseArc;
+  uncorrected: CruiseArc;
+  without_earth_gap_km: number | null;
+  corrected: CruiseArc | null;
+  entry_delta_v_km_s: number | null;
+  exit_delta_v_km_s: number | null;
+}
+
+export async function compareCruise(departure: string, tof: number, buffer: number) {
+  const response = await requestApi(`${API_URL}/api/v1/missions/earth-mars/cruise`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ departure_date: departure, tof_days: tof, buffer_days: buffer }),
+  });
+  return parseResponse<CruiseComparison>(response);
+}
+
 export async function planMission(design: MissionDesign): Promise<MissionPlan> {
   const response = await requestApi(`${API_URL}/api/v1/missions/earth-mars/plan`, {
     method: "POST",

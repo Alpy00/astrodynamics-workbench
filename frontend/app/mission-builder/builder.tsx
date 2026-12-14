@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { type MissionDesign, type MissionPlan, planMission } from "@/lib/api";
 import { MissionTimeline, displayDate } from "./timeline";
+import { CruisePanel } from "./cruise";
 import styles from "./mission.module.css";
 
 const onTime = "2033-04-26";
@@ -39,6 +40,7 @@ function Workspace({ initial }: { initial: MissionDesign }) {
   const [design, setDesign] = useState(initial);
   const [revision, setRevision] = useState(0);
   const [dirty, setDirty] = useState(false);
+  const [compare, setCompare] = useState(false);
   const [result, setResult] = useState<{ request: MissionDesign; plan?: MissionPlan; error?: string }>();
   const pending = design !== result?.request;
   const plan = result?.plan;
@@ -123,7 +125,15 @@ function Workspace({ initial }: { initial: MissionDesign }) {
           {!pending && result?.error && <p className={styles.warning} role="alert">{result.error}</p>}
           {plan && result && (
             <>
-              <MissionTimeline key={revision + JSON.stringify(result.request)} plan={plan} design={result.request} />
+              <div>
+                <div className={styles.mode} role="group" aria-label="Flight model">
+                  <button aria-pressed={!compare} onClick={() => setCompare(false)}>Mission Timeline</button>
+                  <button data-compare="" aria-pressed={compare} onClick={() => setCompare(true)}>N-body comparison</button>
+                </div>
+                {compare
+                  ? <CruisePanel track={plan.trajectory} />
+                  : <MissionTimeline key={revision + JSON.stringify(result.request)} plan={plan} design={result.request} />}
+              </div>
               <Arrivals plan={plan} disabled={dirty || pending}
                 select={(day) => setDesign({ ...design, selected_arrival_date: day })} />
               <Budgets plan={plan} design={result.request} />
@@ -195,7 +205,7 @@ function Arrivals({ plan, disabled, select }: { plan: MissionPlan; disabled: boo
   return (
     <section className={styles.card}>
       <header className={styles.row}>
-        <h2>Arrival window</h2>
+        <h2>Arrival window · Two-body</h2>
         <span>{matches.length} of {plan.options.length} within limits</span>
       </header>
       <div className={styles.days}>

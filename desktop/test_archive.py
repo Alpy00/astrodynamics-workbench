@@ -32,7 +32,7 @@ def main(archive):
         if not (resources / "web/mission-builder/index.html").is_file():
             raise RuntimeError("The archive must contain Mission Builder.")
         try:
-            subprocess.run([command, "--smoke-test"], cwd=destination, check=True, timeout=165)
+            subprocess.run([command, "--smoke-test"], cwd=destination, check=True, timeout=210)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             if log.is_file():
                 print(log.read_text(encoding="utf-8", errors="replace"), file=sys.stderr)

@@ -2,6 +2,10 @@
 
 ## Completed — 2026-12-14
 
+- Add restricted N-body coast comparison, retargeting and an Earth-gravity sensitivity experiment.
+- Verify the Mars 2033 coast against a second integrator and finer ephemeris sampling.
+- Check cruise separation in each native package.
+
 - Build an editable Earth–Mars Mission Builder with a transfer-lab handoff and Mars 2033 delay rehearsal.
 - Compare daily C₃ and capture budgets, including an unpowered flyby.
 - Play the synchronized Mission Timeline and compare it with the earliest arrival trajectory.
@@ -10,7 +14,7 @@
 
 ## Next
 
-- Explore how a specified correction reserve changes the set of usable arrival dates.
+- Model finite-distance departure and encounter states before including correction reserves in the budget.
 
 ## Completed — 2026-09-05
 

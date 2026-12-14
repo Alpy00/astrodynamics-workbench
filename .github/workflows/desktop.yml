@@ -118,6 +118,6 @@ jobs:
           test -s "$mac" && test -s "$win"
           gh release create "$TAG" "$mac" "$win" --repo "$REPO" --target "$GITHUB_SHA" \
             --title "Astrodynamics Workbench ${TAG#v}" \
-            --notes "Open Mission Builder to try the Mars 2033 launch delay, compare arrival budgets and play the Mission Timeline. Earth–Mars transfer results can also open directly in the builder.
+            --notes "In Mission Builder, choose N-body comparison to replay Mars 2033 with moving gravity sources. Compare the original solar coast, uncorrected drift and an ideal two-impulse experiment. Switch between 5 and 10 day exclusions to see how the starting state affects the result. This cruise comparison does not predict a Mars miss distance or change launch and capture budgets.
 
           Extract the archive for your system. Open the .app on Apple Silicon (macOS 14+) or the .exe on Windows x64 with WebView2. Both include the scientific Python runtime. These builds are unsigned. The transfer and capture models are for educational estimates."

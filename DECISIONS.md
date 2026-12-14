@@ -1,5 +1,17 @@
 # Architecture decision log
 
+## 2026-12-14 — Compare restricted N-body dynamics on an interior coast
+
+For v0.5.0, keep the same solar parameter, Astropy ephemerides, Lambert branch and
+UTC-to-TDB treatment as the original mission. The planet-centre endpoints are singular
+for point-mass perturbations. Use two interior checkpoints at equal offsets of 5 or 10
+TDB days. These offsets are sensitivity choices, independent of any sphere of influence.
+
+Use prescribed moving bodies and a massless spacecraft. Include the Sun's acceleration
+in the relative equations. Use a separate shooting calculation for the ideal two-impulse
+comparison. The original C₃ and capture budgets remain unchanged because this experiment
+does not solve the departure and arrival hyperbolas. See the [checks and limitations](docs/SCIENTIFIC_REVIEW.md#restricted-n-body-cruise).
+
 ## 2026-12-14 — Separate launcher and spacecraft budgets in Mission Builder
 
 Model a single Earth departure with a daily Mars arrival window. Use the established zero-revolution
