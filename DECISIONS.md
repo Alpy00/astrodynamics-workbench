@@ -1,5 +1,20 @@
 # Architecture decision log
 
+## 2026-12-14 — Separate launcher and spacecraft budgets in Mission Builder
+
+Model a single Earth departure with a daily Mars arrival window. Use the established zero-revolution
+Lambert branch, Sun-centred ICRS-parallel frame and TDB clock. Keep all states and budget arithmetic
+in the scientific package. The timeline displays a sequence of co-timed samples, with UTC labels
+rounded to the nearest second and exact UTC midnights for the ephemeris endpoints.
+
+The user specifies a C₃ capability for the injected mass. A separate launch stage supplies the ideal
+Earth departure impulse. Only a tangential circular capture consumes spacecraft propellant. A flyby
+ends at encounter without modelling deflection. Keep the existing Earth equatorial radius and
+gravitational parameter, and use the Mars mean radius and NAIF BODY499 value. Use two unrounded
+budget inequalities. An over-limit trajectory remains available for comparison. The [scientific
+review](docs/SCIENTIFIC_REVIEW.md#mars-2033-rehearsal) records equations, limits and the independent
+ephemeris comparison. The rehearsal is an example with editable inputs and no saved user state.
+
 ## 2026-07-11 — Separate scientific core from FastAPI
 
 - **Decision:** Put all numerical work in `backend/src/astrodynamics`; keep routes thin.

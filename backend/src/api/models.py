@@ -97,6 +97,50 @@ class TrajectoryResponse(BaseModel):
     assumptions: list[str]
 
 
+class MissionPlanRequest(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+    departure_date: date
+    arrival_start_date: date
+    arrival_end_date: date
+    selected_arrival_date: date | None = None
+    c3_limit_km2_s2: float
+    parking_altitude_km: float
+    dry_mass_kg: float
+    propellant_kg: float
+    specific_impulse_s: float
+    capture_altitude_km: float | None = Field(description="Circular Mars orbit, null for flyby")
+
+
+class ArrivalOptionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    candidate: CandidateResponse
+    injection_delta_v_km_s: float
+    capture_delta_v_km_s: float
+    propellant_required_kg: float
+    c3_margin_km2_s2: float
+    delta_v_margin_km_s: float
+    fits_budgets: bool
+
+
+class MissionTimelineResponse(TrajectoryResponse):
+    epochs_utc: list[str]
+    spacecraft_speed_km_s: list[float]
+    endpoint_error_km: float
+
+
+class MissionPlanResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    options: list[ArrivalOptionResponse]
+    selected: ArrivalOptionResponse
+    available_delta_v_km_s: float
+    failed_arrivals: list[str]
+    trajectory: MissionTimelineResponse
+    reference_path_km: list[list[float]] | None
+
+
 class StateToElementsRequest(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 

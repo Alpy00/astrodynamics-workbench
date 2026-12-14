@@ -32,6 +32,9 @@ class CandidateTrajectoryData:
     arrival_date: str
     tof_days: int
     elapsed_days: list[float]
+    epochs_utc: list[str]
+    spacecraft_speed_km_s: list[float]
+    endpoint_error_km: float
     spacecraft: TrajectorySeries
     earth: TrajectorySeries
     mars: TrajectorySeries
@@ -77,6 +80,10 @@ def build_earth_mars_trajectory(
     sampled_epochs = departure_epoch + TimeDelta(elapsed_s, format="sec", scale="tdb")
     sampled_epochs.precision = 9
     sampled_dates = [epoch + "Z" for epoch in sampled_epochs.utc.isot]
+    # UTC <-> TDB round trips can land a few ns before the intended midnight.
+    sampled_dates[0], sampled_dates[-1] = earth_departure.epoch_utc, mars_arrival.epoch_utc
+    calendar = sampled_epochs.utc.copy()
+    calendar.precision = 0
     earth_positions = [
         get_heliocentric_state("earth", epoch).position_km.tolist() for epoch in sampled_dates
     ]
@@ -94,6 +101,11 @@ def build_earth_mars_trajectory(
         arrival_date=arrival.isoformat(),
         tof_days=tof_days,
         elapsed_days=elapsed_days.tolist(),
+        epochs_utc=[epoch + "Z" for epoch in calendar.isot],
+        spacecraft_speed_km_s=np.linalg.norm(propagated.velocities_km_s, axis=1).tolist(),
+        endpoint_error_km=float(
+            np.linalg.norm(propagated.positions_km[-1] - mars_arrival.position_km)
+        ),
         spacecraft=TrajectorySeries("Spacecraft", propagated.positions_km.tolist()),
         earth=TrajectorySeries("Earth", earth_positions),
         mars=TrajectorySeries("Mars", mars_positions),

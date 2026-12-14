@@ -1,5 +1,17 @@
 # Workbench tasks
 
+## Completed — 2026-12-14
+
+- Build an editable Earth–Mars Mission Builder with a transfer-lab handoff and Mars 2033 delay rehearsal.
+- Compare daily C₃ and capture budgets, including an unpowered flyby.
+- Play the synchronized Mission Timeline and compare it with the earliest arrival trajectory.
+- Cross-check with Gooding, DOP853, conservation laws, rocket-equation inversion and JPL Horizons.
+- Extend both desktop archive checks to exercise the mission UI and arrival time.
+
+## Next
+
+- Explore how a specified correction reserve changes the set of usable arrival dates.
+
 ## Completed — 2026-09-05
 
 - Six operational laboratories with preserved educational walkthroughs.

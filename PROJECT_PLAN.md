@@ -3,8 +3,17 @@
 ## Product
 
 A transparent orbital-mechanics laboratory for undergraduate students and preliminary engineering
-studies. The current release contains six completed tools; their equations, units, frames,
+studies. The current release contains six laboratories and Mission Builder. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
+
+## Mission planning — 2026-12-14
+
+Mission Builder combines a circular Earth parking orbit, a launcher C₃ limit and a spacecraft
+mass and propulsion model with a daily Mars arrival window. Mission Timeline plays the selected
+trajectory. The Mars 2033 rehearsal compares an on-time and delayed launch. The original transfer
+laboratory can seed a custom plan. The [scientific review](docs/SCIENTIFIC_REVIEW.md#mars-2033-rehearsal)
+documents the two-body scope and cross-checks. The next recommended study is a user-defined
+correction reserve and its effect on acceptable arrivals.
 
 ## Completed laboratories
 

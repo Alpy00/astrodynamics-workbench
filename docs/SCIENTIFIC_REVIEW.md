@@ -1,4 +1,35 @@
-# Scientific review — 2026-09-05
+# Scientific review
+
+## Mars 2033 rehearsal
+
+Reviewed on 2026-12-14. The example assumes 600 kg dry, 1,200 kg propellant,
+335 s specific impulse, 300 km circular parking and capture orbits and a launcher
+cap of 8 km²/s² for the injected mass. These are editable teaching assumptions.
+
+### Dynamics and mass accounting
+
+- At UTC midnight, evaluate Sun-centred, ICRS-parallel states in TDB. Solve a zero-revolution prograde low-path Lambert arc. Subtract each planet's velocity from the transfer velocity at the same epoch. C₃ is the squared magnitude of that difference at Earth.
+- At periapsis, conservation of specific orbital energy gives vₚ² = v∞² + 2μ/r. The circular speed is √(μ/r). Tangential injection or capture therefore costs vₚ − √(μ/r), in km/s. See [NASA orbital mechanics](https://science.nasa.gov/learn/basics-of-space-flight/chapter4-1/).
+- Earth uses the existing WGS84 equatorial radius 6,378.137 km and μ = 398,600.4418 km³/s². Mars uses [mean radius 3,389.5 km](https://ssd.jpl.nasa.gov/planets/phys_par.html) and [NAIF BODY499_GM](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc) = 42,828.37362069909 km³/s². Each r is the corresponding radius plus altitude.
+- The launcher supplies the Earth impulse. With no cruise consumption, the spacecraft arrives at wet mass m₀. The [ideal rocket equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/ideal-rocket-equation/) gives available Δv = vₑ ln(m₀/m dry), with vₑ = 0.00980665 km/s² × Isp. Capture requires m₀(1 − exp(−Δv/vₑ)) kg. In an infeasible case this is demand at the specified incoming mass. Changing the load also changes m₀ and may change the assumed launcher capability.
+- The flyby ends at encounter and has no capture burn. The model assumes freely aligned impulsive burns, an unperturbed solar coast and instantaneous endpoint patches. Launch ascent, finite sphere-of-influence travel, aiming, deflection, correction reserves, atmospheric effects and landing are outside scope.
+
+### Independent checks
+
+The tests recompute all 11 delayed arrival dates with Gooding 1990 as a second Lambert algorithm. They compare departure C₃ and arrival v∞ with Izzo, integrate the states with DOP853, check final position within 0.2 km and velocity within 10⁻⁷ km/s, and bound relative specific energy and angular momentum drift at 10⁻⁸. They also invert the ideal rocket equation, check periapsis energies, test leap-second timing and retain the original full-grid regression. Numerical closure measures consistency within the model.
+
+A separate check uses the geometric states in [horizons_mars2033.csv](../backend/tests/horizons_mars2033.csv), retrieved on 2026-12-14 from [JPL Horizons](https://ssd-api.jpl.nasa.gov/doc/horizons.html). To reproduce, request VECTORS, table 2, CENTER=500@10, REF_SYSTEM=ICRF, REF_PLANE=FRAME, VEC_CORR=NONE, OUT_UNITS=KM-S, TIME_TYPE=UT at midnight. Use Earth 399 (DE441) on 26 April and 6 May 2033, and Mars 499 (mar099) daily from 26 January to 5 February 2034. The Sun origin uses DE441. The fixture runs offline in tests. The application continues to use Astropy's built-in ephemeris.
+
+| Departure UTC | Arrival UTC | App C₃ (km²/s²) | Horizons states + Gooding C₃ (km²/s²) | Both limits |
+| --- | --- | ---: | ---: | --- |
+| 26 Apr 2033 | 26 Jan 2034 | 7.74991 | 7.75124 | Pass |
+| 6 May 2033 | 26 Jan 2034 | 28.03310 | 27.65179 | Fail |
+| 6 May 2033 | 31 Jan 2034 | 7.97335 | 7.97286 | Pass |
+| 6 May 2033 | 1 Feb 2034 | 7.97518 | 7.97539 | Pass |
+
+Both sets of states give the same pass/fail decisions for the nominal plan and each delayed arrival. The difference in C₃ depends strongly on the geometry. For 1 February the app gives v∞ at Mars of 4.36228 km/s and a capture impulse of 3.09260 km/s. With Horizons states these become 4.36235 and 3.09265 km/s. This is an ephemeris sensitivity check under the same two-body assumptions. It does not validate operational targeting.
+
+## Original review — 2026-09-05
 
 Scope: the six implemented educational laboratories. This review does not certify flight use.
 

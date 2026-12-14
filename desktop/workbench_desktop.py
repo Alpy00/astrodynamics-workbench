@@ -44,6 +44,32 @@ def local_service(web_root):
             thread.join(timeout=5)
 
 
+def check_mission(window):
+    """Open the exported builder, verify the Mars 2033 response and scrub to arrival."""
+    window.evaluate_js("document.querySelector('a.builder-link').click()")
+    deadline = time.monotonic() + 35
+    while time.monotonic() < deadline:
+        value = window.evaluate_js("""
+            document.querySelector('[data-arrival="2034-02-01"][data-fit="true"]')
+                ? document.querySelector('[data-c3]')?.dataset.c3 : null
+        """)
+        if value:
+            if abs(float(value) - 7.975176) > 0.0001:
+                raise RuntimeError(f"Unexpected Mars 2033 departure C3: {value}")
+            window.evaluate_js("""document.querySelector('[data-phase="2"]').click()""")
+            break
+        time.sleep(0.2)
+    else:
+        raise RuntimeError("Mission Builder did not render the Mars 2033 calculation.")
+    for _ in range(25):
+        if window.evaluate_js("document.querySelector('main time')?.dateTime") == (
+            "2034-02-01T00:00:00Z"
+        ):
+            return
+        time.sleep(0.2)
+    raise RuntimeError("Mission Timeline did not reach the selected arrival.")
+
+
 def check_window(window, completed):
     """Check the default example after React fetches and renders the scientific result."""
     try:
@@ -61,6 +87,7 @@ def check_window(window, completed):
             if value:
                 if abs(float(value.replace(",", ".")) - 0.110454) > 0.000001:
                     raise RuntimeError(f"Unexpected example eccentricity: {value}")
+                check_mission(window)
                 completed.set_result(True)
                 return
             time.sleep(0.2)

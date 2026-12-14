@@ -2,6 +2,7 @@
 
 import { AlertCircle, ArrowDown, CheckCircle2, LoaderCircle, SlidersHorizontal } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 import Plot from "@/components/plot";
 import { TrajectoryView } from "@/components/trajectory-view";
@@ -413,6 +414,11 @@ export function MissionDesigner() {
         </section>
         <section className="results-section panel">
           <div className="panel-heading"><div><p className="eyebrow">Transfer geometry</p><h2>Trajectory & animation</h2></div>{selected ? <p>{selected.departure_date} → {selected.arrival_date} · {selected.tof_days} days</p> : null}</div>
+          {selected && !dirty && !loading && (
+            <Link className="button" href={`/mission-builder?departure=${selected.departure_date}&arrival=${selected.arrival_date}`}>
+              Open in Mission Builder →
+            </Link>
+          )}
           {trajectoryLoading ? <div className="trajectory-loading"><LoaderCircle className="spin" size={20} /> Sampling trajectory…</div> : null}
           {!trajectoryLoading && trajectory ? <TrajectoryView key={`${trajectory.departure_date}-${trajectory.tof_days}`} data={trajectory} /> : null}
         </section>

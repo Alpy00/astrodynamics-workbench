@@ -24,6 +24,23 @@ NumPy, SciPy, Astropy, and lamberthub, but never FastAPI or TypeScript.
 9. Plotly reshapes the departure/TOF grid for either departure/arrival or departure/TOF views.
 10. Selecting a candidate requests fresh trajectory samples; the browser animates returned states.
 
+## Mission Builder and Mission Timeline
+
+The transfer laboratory passes a departure and arrival date to `/mission-builder` in the URL.
+The builder also provides an editable Mars 2033 rehearsal. It sends a submitted snapshot to
+`POST /api/v1/missions/earth-mars/plan`. FastAPI validates the schema and delegates to
+`astrodynamics.mission.build_mission_plan`. The core enforces a single departure and up to
+31 inclusive daily arrivals, uses the existing grid solver and evaluates separate launcher
+and spacecraft limits for every successful cell.
+
+The selected transfer and, when distinct, the earliest arrival use the same trajectory sampler.
+The latter supplies only a comparison path. Failed dates are explicitly reported. If propagation
+fails for the selected date the first usable alternative supplies the displayed date and budget.
+The response carries positions, UTC labels, elapsed TDB days, heliocentric speeds and the
+integrated endpoint residual. The original trajectory API retains its previous response shape.
+The client projects returned samples onto a canvas, indexes all bodies by the same sample and
+discards superseded responses. Edits mark the previous result stale until applied.
+
 ## Orbital-elements data flow
 
 1. The browser submits either one Cartesian state or six classical elements plus central-body μ.
@@ -164,4 +181,4 @@ longitude stability, access crossings/clipping/grazing and all three HTTP contra
 
 The desktop build exports the Next.js pages as local HTML and assets. The native window uses WebKit on macOS and WebView2 on Windows. A bundled CPython runs the existing FastAPI app in the same process on an OS-assigned IPv4 loopback port. API routes take precedence over the static UI mount. Requests from the interface use the same origin, and closing the window shuts down the server. The standalone web build continues to use its Next.js runtime proxy.
 
-The packages contain the uv-managed interpreter and platform-specific libraries resolved by `backend/uv.lock`. The desktop dependency group supplies the window implementation. GitHub Actions extracts each ZIP on its target OS and checks the result of the initial orbital calculation in the native window before publishing a tagged release.
+The packages contain the uv-managed interpreter and platform-specific libraries resolved by `backend/uv.lock`. The desktop dependency group supplies the window implementation. GitHub Actions extracts each ZIP on its target OS, checks the initial orbit, opens Mission Builder, verifies the Mars 2033 C₃ and budget status and advances to the arrival timestamp before publishing a tagged release.

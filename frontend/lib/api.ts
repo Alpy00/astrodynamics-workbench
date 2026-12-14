@@ -61,6 +61,42 @@ export interface TrajectoryData {
   assumptions: string[];
 }
 
+export interface MissionDesign {
+  departure_date: string;
+  arrival_start_date: string;
+  arrival_end_date: string;
+  selected_arrival_date: string | null;
+  c3_limit_km2_s2: number;
+  parking_altitude_km: number;
+  dry_mass_kg: number;
+  propellant_kg: number;
+  specific_impulse_s: number;
+  capture_altitude_km: number | null;
+}
+
+export interface ArrivalOption {
+  candidate: Candidate;
+  injection_delta_v_km_s: number;
+  capture_delta_v_km_s: number;
+  propellant_required_kg: number;
+  c3_margin_km2_s2: number;
+  delta_v_margin_km_s: number;
+  fits_budgets: boolean;
+}
+
+export interface MissionPlan {
+  selected: ArrivalOption;
+  options: ArrivalOption[];
+  available_delta_v_km_s: number;
+  failed_arrivals: string[];
+  reference_path_km: number[][] | null;
+  trajectory: TrajectoryData & {
+    epochs_utc: string[];
+    spacecraft_speed_km_s: number[];
+    endpoint_error_km: number;
+  };
+}
+
 export interface CartesianState {
   position_km: number[];
   velocity_km_s: number[];
@@ -231,6 +267,15 @@ export async function searchEarthMars(request: MissionSearchRequest): Promise<Mi
     body: JSON.stringify(request),
   });
   return parseResponse<MissionSearchResult>(response);
+}
+
+export async function planMission(design: MissionDesign): Promise<MissionPlan> {
+  const response = await requestApi(`${API_URL}/api/v1/missions/earth-mars/plan`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(design),
+  });
+  return parseResponse<MissionPlan>(response);
 }
 
 export async function fetchTrajectory(candidate: Candidate): Promise<TrajectoryData> {

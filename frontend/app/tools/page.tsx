@@ -22,6 +22,7 @@ export default function ToolsPage() {
         <p className="lead">
           Interactive engineering tools with explicit units, frames, assumptions, and methodology.
         </p>
+        <Link href="/mission-builder" className="button">Mission Builder · Mars 2033 <ArrowRight size={16} /></Link>
       </header>
       <section className="section">
         <div className="module-grid">

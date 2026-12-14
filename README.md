@@ -15,7 +15,18 @@ Download the ZIP for your system from [GitHub Releases](https://github.com/Alpy0
 | macOS 14 or later on Apple Silicon (M-series) | Move **Astrodynamics Workbench.app** to Applications and double-click it. |
 | Windows 10 or 11 x64 | Open **Astrodynamics Workbench.exe** inside the extracted folder. Keep the runtime and web folders beside it. |
 
-Both packages include Python, the scientific libraries and all six laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
+Both packages include Python, the scientific libraries, Mission Builder and all six laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
+
+## Try Mars 2033
+
+Open **Mission Builder** in the top navigation. The rehearsal opens on the delayed 6 May 2033 departure and a 1 February 2034 arrival.
+
+1. Choose **26 Apr · On time**, then **6 May · +10 days**. Both start with the original 26 January arrival. Watch how the launcher and capture requirements change.
+2. Pick an arrival or open **Compare all arrivals**. With the example spacecraft, 31 January minimizes departure C₃. Arriving on 1 February costs slightly less capture Δv. Both fit the two limits.
+3. Play **Mission Timeline**, drag the time slider or jump to injection, cruise or arrival. The dashed line uses the same launch and the earliest arrival in the window.
+4. Edit the orbit altitudes, launcher limit, dry mass, propellant and specific impulse. Select a flyby or circular capture and apply the plan. You can also open a selected candidate from the Earth–Mars transfer lab.
+
+This is an educational, idealized transfer. The launch stage supplies departure, and the spacecraft reserves all propellant for capture. See the [equations and JPL cross-check](docs/SCIENTIFIC_REVIEW.md#mars-2033-rehearsal).
 
 ## Run the source checkout on macOS
 
@@ -116,6 +127,7 @@ produce small differences while preserving the validated launch-window region.
 - `GET /health`
 - `POST /api/v1/missions/earth-mars/search`
 - `POST /api/v1/missions/earth-mars/trajectory`
+- `POST /api/v1/missions/earth-mars/plan` compares 1–31 daily arrivals and returns budgets and a sampled timeline. Send a null `capture_altitude_km` for an unpowered encounter.
 - `POST /api/v1/orbital-elements/state-to-elements`
 - `POST /api/v1/orbital-elements/elements-to-state`
 - `POST /api/v1/maneuvers/analyze`
@@ -160,4 +172,4 @@ Install Node.js 22, Python 3.12 and uv. From the repository root on macOS or in 
 python desktop/build.py --target macOS-arm64     # or Windows-x64
 ```
 
-The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify that the native window renders the default orbital calculation. The GitHub **Desktop applications** workflow runs both operating systems. Pushing a tag that matches the backend version (for example `v0.3.2`) publishes both verified archives to Releases.
+The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets and timeline arrival in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v0.4.0`) to publish both verified archives.

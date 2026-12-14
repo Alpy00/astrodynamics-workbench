@@ -118,4 +118,6 @@ jobs:
           test -s "$mac" && test -s "$win"
           gh release create "$TAG" "$mac" "$win" --repo "$REPO" --target "$GITHUB_SHA" \
             --title "Astrodynamics Workbench ${TAG#v}" \
-            --notes "Extract the archive for your system. Open the .app on Apple Silicon (macOS 14+) or the .exe on Windows x64 with WebView2. Both include the scientific Python runtime. These builds are unsigned."
+            --notes "Open Mission Builder to try the Mars 2033 launch delay, compare arrival budgets and play the Mission Timeline. Earth–Mars transfer results can also open directly in the builder.
+
+          Extract the archive for your system. Open the .app on Apple Silicon (macOS 14+) or the .exe on Windows x64 with WebView2. Both include the scientific Python runtime. These builds are unsigned. The transfer and capture models are for educational estimates."

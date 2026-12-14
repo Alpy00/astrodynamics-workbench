@@ -3,15 +3,24 @@
 from fastapi import APIRouter
 
 from api.models import (
+    MissionPlanRequest,
+    MissionPlanResponse,
     MissionSearchRequest,
     MissionSearchResponse,
     TrajectoryRequest,
     TrajectoryResponse,
 )
+from astrodynamics.mission import MissionDesign, build_mission_plan
 from astrodynamics.porkchop import evaluate_earth_mars_grid
 from astrodynamics.trajectory import build_earth_mars_trajectory
 
 router = APIRouter(prefix="/api/v1/missions/earth-mars", tags=["Earth-Mars mission design"])
+
+
+@router.post("/plan", response_model=MissionPlanResponse)
+def mission_plan(request: MissionPlanRequest) -> object:
+    """Compare daily arrival budgets and return the selected mission timeline."""
+    return build_mission_plan(MissionDesign(**request.model_dump()))
 
 
 @router.post("/search", response_model=MissionSearchResponse)

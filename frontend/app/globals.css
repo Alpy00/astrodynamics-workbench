@@ -2053,6 +2053,17 @@ body { font-family: "Helvetica Neue", Arial, sans-serif; }
 .brand-name small { color: var(--muted); font-size: .75rem; font-weight: 400; letter-spacing: .18em; text-transform: uppercase; }
 .nav-links { gap: 28px; font-size: .875rem; }
 .nav-links a[aria-current="page"] { color: var(--blue); }
+.nav-links a.builder-link { display: inline-flex; align-items: center; white-space: nowrap; color: var(--blue); border: 1px solid var(--line-strong); padding: 6px 12px; border-radius: 5px; }
+.nav-links a.builder-link:hover, .nav-links a.builder-link[aria-current] { background: var(--surface-muted); }
+@media (max-width: 920px) { .nav-links a[href="/projects"] { display: none; } }
+@media (max-width: 650px) {
+ .site-header .header-inner { flex-direction: row; align-items: center; }
+ .header-inner .nav-links { width: auto; }
+}
+@media (max-width: 460px) {
+ .header-inner .brand-name { display: none; }
+ .header-inner .nav-links { gap: 10px; }
+}
 .workbench-nav { display: flex; gap: 28px; align-items: center; min-height: 58px; border-top: 1px solid var(--line); padding: 0 max(32px, calc((100vw - 1520px) / 2)); overflow-x: auto; }
 .workbench-nav a { display: inline-flex; gap: 10px; align-items: center; white-space: nowrap; min-height: 58px; color: var(--muted); border-bottom: 2px solid transparent; font-size: .875rem; }
 .workbench-nav a[aria-current="page"] { color: var(--blue); border-color: var(--blue); }
