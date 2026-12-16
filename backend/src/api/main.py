@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from api.config import get_settings
+from api.routes.advanced import router as advanced_router
 from api.routes.earth_labs import router as earth_labs_router
 from api.routes.health import router as health_router
 from api.routes.maneuvers import router as maneuvers_router
@@ -16,7 +17,7 @@ settings = get_settings()
 
 app = FastAPI(
     title="Astrodynamics Workbench API",
-    version="0.5.0",
+    version="0.6.0",
     description=(
         "Documented scientific API. Internal units: km, km/s, s, rad, km^3/s^2; "
         "dates explicitly state their time-scale treatment in response diagnostics."
@@ -44,3 +45,4 @@ app.include_router(orbital_elements_router)
 app.include_router(maneuvers_router)
 
 app.include_router(earth_labs_router)
+app.include_router(advanced_router)

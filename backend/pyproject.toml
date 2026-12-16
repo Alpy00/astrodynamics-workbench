@@ -1,6 +1,6 @@
 [project]
 name = "astrodynamics-workbench-backend"
-version = "0.5.0"
+version = "0.6.0"
 description = "Scientific core and REST API for Astrodynamics Workbench"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"

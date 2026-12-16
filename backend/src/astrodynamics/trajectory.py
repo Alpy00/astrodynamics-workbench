@@ -45,6 +45,22 @@ class CandidateTrajectoryData:
     assumptions: list[str]
 
 
+def sample_planets(
+    departure: date, elapsed_s, names: tuple[str, ...]
+) -> tuple[list[str], dict[str, list[list[float]]]]:
+    """Return UTC stamps and heliocentric planet positions (km) at elapsed TDB seconds."""
+    epochs = Time(departure.isoformat(), scale="utc").tdb + TimeDelta(
+        np.asarray(elapsed_s), format="sec", scale="tdb"
+    )
+    epochs = epochs.utc
+    epochs.precision = 3
+    stamps = [stamp + "Z" for stamp in epochs.isot]
+    return stamps, {
+        name: [get_heliocentric_state(name, stamp).position_km.tolist() for stamp in stamps]
+        for name in names
+    }
+
+
 def build_earth_mars_trajectory(
     departure: date,
     tof_days: int,

@@ -1,5 +1,14 @@
 # Workbench tasks
 
+## Completed — 2026-12-16
+
+- Add Venus gravity assist, low-thrust transfer, Mars arrival with aerobraking, Monte Carlo delivery,
+  orbital rendezvous and eclipse/power laboratories with independent checks.
+- Replace the 3D figures, charts and playback with shared components. Add speed control, scale bars,
+  labels, data tables and keyboard access.
+- Group twelve laboratories in the navigation and add an illustrated index.
+- Accept studies that end inside a leap second.
+
 ## Completed — 2026-12-14
 
 - Add restricted N-body coast comparison, retargeting and an Earth-gravity sensitivity experiment.
@@ -38,8 +47,7 @@
 ## Later research (outside this release)
 
 - Selected JPL SPK kernels and higher-fidelity ephemerides.
-- Higher-degree gravity, empirical density/EOP data, perturbed ground tracks, low-thrust
-  dynamics, CR3BP and operational mission validation.
+- Higher-degree gravity, empirical density/EOP data, perturbed ground tracks, CR3BP and operational mission validation.
 
 ## Completed — 2026-12-04
 

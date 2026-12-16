@@ -1,5 +1,34 @@
 # Architecture decision log
 
+## 2026-12-16 — Add six laboratories as independent scientific modules
+
+- **Decision:** Put gravity assist, low thrust, Mars arrival, delivery dispersion, rendezvous and
+  eclipse/power in separate modules behind one thin route file. Share a batch universal-variable
+  propagator and its transition matrix in `kepler.py`.
+- **Reason:** Each model has its own assumptions and tests. Open and closed conics need one propagator
+  because the optimizer and the Monte Carlo study cross between them.
+- **Conventions:** B-plane T is parallel to Mars's equator and `R = S × T`. Rendezvous axes are radial,
+  along-track and orbit-normal. The low-thrust result is declared a local optimum.
+- **Consequences:** Clohessy-Wiltshire is only a first guess. The flown approach and its clearances use
+  exact two-body motion, because the linear error can exceed a keep-out radius. Details are in
+  [docs/ADVANCED_LABS.md](docs/ADVANCED_LABS.md).
+
+## 2026-12-16 — Replace 3D Plotly figures with one canvas scene
+
+- **Decision:** Draw every orbit with `space-scene.tsx`, every line chart with `line-chart.tsx` and every
+  animation with `playback.tsx`. Keep Plotly only for the porkchop heatmap.
+- **Reason:** One scene gives the same labels, scale bar, controls and keyboard access everywhere, and
+  motion interpolates between samples at display refresh rate.
+- **Alternatives considered:** Restyling Plotly; adding a 3D engine dependency.
+- **Consequences:** The view is orthographic and draws API samples only. It performs no propagation. The
+  Earth map is drawn from the existing Natural Earth coastline and is not turned to the time of day.
+
+## 2026-12-16 — Accept studies that end inside a leap second
+
+- **Decision:** Check the study year from Astropy's UTC fields instead of a Python `datetime`.
+- **Reason:** `datetime` cannot represent second 60, so a valid 24-hour study ending at
+  2016-12-31T23:59:60 returned a server error.
+
 ## 2026-12-14 — Compare restricted N-body dynamics on an interior coast
 
 For v0.5.0, keep the same solar parameter, Astropy ephemerides, Lambert branch and

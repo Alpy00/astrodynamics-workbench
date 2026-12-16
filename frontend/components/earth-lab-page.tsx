@@ -4,7 +4,7 @@ import type { EarthLabKind } from "@/lib/earth-labs";
 
 const content = {
   propagation: {
-    number: "04", title: "Orbit propagation", subtitle: "Follow an orbit through time. Compare numerical integration with Kepler, then inspect the error and conserved quantities.",
+    title: "Orbit propagation", subtitle: "Follow an orbit through time. Compare numerical integration with Kepler, then inspect the error and conserved quantities.",
     scope: [["Dynamics", "Point-mass Earth"], ["Reference", "Elliptic Kepler solution"], ["Integrator", "Adaptive DOP853"], ["Duration", "Up to 7 days"]],
     intro: "One initial orbit, two independent ways to advance it. The comparison measures numerical agreement within the two-body model.",
     steps: [
@@ -16,7 +16,7 @@ const content = {
     ],
   },
   perturbations: {
-    number: "05", title: "Perturbations", subtitle: "See how Earth’s shape, atmospheric drag, and the Sun and Moon change an orbit. Switch forces independently and compare with Kepler.",
+    title: "Perturbations", subtitle: "See how Earth’s shape, atmospheric drag, and the Sun and Moon change an orbit. Switch forces independently and compare with Kepler.",
     scope: [["Gravity", "Central + optional J₂"], ["Atmosphere", "Illustrative exponential"], ["Third bodies", "Optional Sun / Moon"], ["Duration", "Up to 7 days"]],
     intro: "The selected forces act on the same initial orbit as the Kepler reference. Their separation represents a difference between physical models.",
     steps: [
@@ -28,7 +28,7 @@ const content = {
     ],
   },
   "ground-tracks": {
-    number: "06", title: "Ground tracks & visibility", subtitle: "Follow the spacecraft over Earth. Place a ground station, set its elevation mask, and find when the orbit comes into view.",
+    title: "Ground tracks & visibility", subtitle: "Follow the spacecraft over Earth. Place a ground station, set its elevation mask, and find when the orbit comes into view.",
     scope: [["Trajectory", "Two-body Earth orbit"], ["Surface", "WGS84 ellipsoid"], ["Earth orientation", "UT1 ≈ UTC; xp = yp = 0"], ["Access", "Geometric · Up to 72 h"]],
     intro: "Orbit propagation, Earth orientation, and station geometry are separate steps. Each must use a consistent frame and time convention.",
     steps: [
@@ -43,8 +43,8 @@ const content = {
 export function EarthLabPage({ kind }: { kind: EarthLabKind }) {
   const item = content[kind];
   return <div className="page-shell mission-page earth-page">
-    <header className="tool-intro"><div><p className="eyebrow">{item.number} / Earth orbit laboratory</p><h1>{item.title}</h1><p className="lead">{item.subtitle}</p></div>
-      <div className="model-card"><span>MODEL SCOPE</span><dl>{item.scope.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>
+    <header className="tool-intro"><div><h1>{item.title}</h1><p className="lead">{item.subtitle}</p></div>
+      <div className="model-card"><span>Model</span><dl>{item.scope.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>
     </header>
     <EarthLab key={kind} kind={kind}/>
     <section className="methodology section">
@@ -55,7 +55,7 @@ export function EarthLabPage({ kind }: { kind: EarthLabKind }) {
         { symbol: "M, E, ν", meaning: "Mean, eccentric, and true anomalies; radians in the scientific core" },
         { symbol: "UTC / TT / UT1", meaning: "Civil time / uniform dynamical time / Earth-rotation time" },
       ]}/>
-      <section className="limitations panel"><p className="eyebrow">Scientific references</p><h3>Equations, frames, and constants</h3><div className="source-links">
+      <section className="limitations panel"><h3>Equations, frames, and constants</h3><div className="source-links">
         <a href="https://earth-info.nga.mil/?action=wgs84&dir=wgs84" target="_blank" rel="noreferrer">NGA WGS84 ↗</a>
         <a href="https://ocw.mit.edu/courses/16-346-astrodynamics-fall-2008/resources/lec_30/" target="_blank" rel="noreferrer">MIT gravitational perturbations ↗</a>
         <a href="https://github.com/liberfa/erfa/blob/master/src/c2t06a.c" target="_blank" rel="noreferrer">ERFA Earth orientation ↗</a>

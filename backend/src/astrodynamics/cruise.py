@@ -13,7 +13,12 @@ from scipy.interpolate import CubicSpline
 from scipy.optimize import root
 
 from astrodynamics.bodies import SUPPORTED_BODIES
-from astrodynamics.constants import DAY_S, MARS_MU_KM3_S2, SUN_MU_KM3_S2
+from astrodynamics.constants import (
+    DAY_S,
+    MARS_MU_KM3_S2,
+    SUN_MU_KM3_S2,
+    VENUS_MU_KM3_S2,
+)
 from astrodynamics.ephemeris import date_to_utc_iso, get_heliocentric_state, tdb_elapsed_seconds
 from astrodynamics.exceptions import EphemerisError, PropagationError, ValidationError
 from astrodynamics.lambert import solve_zero_revolution_lambert
@@ -26,7 +31,7 @@ _PERTURBERS = (
     ("earth", 398600.43550702266),
     ("moon", 4902.80011845755),
     ("mars", MARS_MU_KM3_S2),
-    ("venus", 324858.592),
+    ("venus", VENUS_MU_KM3_S2),
     ("jupiter", 126712764.1),
     ("saturn", 37940584.8418),
 )

@@ -105,26 +105,25 @@ the supplied gravitational parameter in every response.
 
 ## Plotting strategy
 
-The API returns physical data, not images or videos. Plotly renders heatmap/contour, table-linked
-selection, and 3D traces in the browser. The arrival-date plot transforms the departure/TOF
-parallelogram into a rectangular sparse grid. High-value masking is display-only. Animation moves
-markers along sampled arrays and never asks the server to render a video.
+The API returns physical data, not images or videos. `space-scene.tsx` draws every orbit on a canvas in an
+orthographic view. It sorts paths in front of and behind the central body, lights the globe, places labels
+and adds a scale bar. It interpolates linearly between API samples for smooth motion and never propagates.
+Bodies use their supplied radius at the scale of the orbit. Heliocentric scenes enlarge the Sun and planets
+and say so. Surface maps are illustrative; Earth uses the bundled Natural Earth coastline.
 
-The orbital-elements sketch follows the same rule: the core returns physical conic samples and the
-browser only renders and scrubs them. The animation is uniform in true anomaly and is deliberately
-not presented as a propagation clock. The central-body sphere uses the supplied mean radius rather
-than a pixel marker; closed conics also receive distinct periapsis and apoapsis markers. A CSS star
-field is supplemented by a deterministic Plotly star shell inside the WebGL scene, so stars rotate
-and depth-occlude with the body. Representative procedural surface colors provide immediate visual
-identity without network requests or third-party texture licensing; they are not cartographic maps.
-Saturn alone adds a representative ring surface in the plot XY plane.
+`playback.tsx` drives scenes with animation frames and supports speed, scrubbing, event marks and pauses at
+burns. It respects the reduced-motion setting. `line-chart.tsx` draws lines and histograms with a tooltip,
+reference lines, a playback cursor and a data table. Plotly remains for the Earth–Mars porkchop heatmap.
+High-value masking there is display-only.
 
-The maneuver sketch uses the same WebGL presentation. The core supplies Hohmann, connected
-bi-elliptic, and initial/final plane samples; the browser switches traces and renders the selected
-mean-radius central body with the existing representative texture system.
-The maneuver animation advances uniformly through returned samples and is explicitly labeled as
-geometric rather than time-accurate. Hohmann, bi-elliptic, plane-change, and combined views pause at
-instantaneous burns and show an ignition marker plus burn-event telemetry.
+The orbital-elements animation is uniform in true anomaly and the maneuver animation is uniform along the
+path. Both say that they are not in real time.
+
+## Advanced laboratory data flow — 2026-12-16
+
+`components/labs/*` describe each form and its results. `components/lab.tsx` sends the request, keeps the
+previous result visible while a new one runs, and ignores late responses. Requests pass through the
+same-origin proxy to `api/routes/advanced.py`, which validates ranges and calls one scientific module.
 
 ## Testing strategy
 
@@ -138,6 +137,8 @@ component tests when a stable testing harness is selected.
 Maneuver coverage adds a LEO-to-GEO Hohmann reference, a high-radius bi-elliptic crossover,
 zero-angle reduction, plane-change vector geometry, combined-burn savings, validation failures,
 plot sampling, and an API integration case.
+
+Advanced-laboratory coverage is listed in [docs/ADVANCED_LABS.md](docs/ADVANCED_LABS.md#checks).
 
 ## Scaling and future deployment
 

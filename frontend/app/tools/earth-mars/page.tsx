@@ -11,18 +11,17 @@ export default function EarthMarsPage() {
     <div className="page-shell mission-page">
       <header className="tool-intro">
         <div>
-          <p className="eyebrow">02 / Interplanetary trajectories</p>
           <h1>Earth–Mars transfers</h1>
           <p className="lead">Search launch windows, compare zero-revolution Lambert transfers, and inspect a selected heliocentric trajectory.</p>
         </div>
         <div className="model-card">
-          <span>MODEL SCOPE</span>
+          <span>Model</span>
           <dl><div><dt>Departure</dt><dd>Earth</dd></div><div><dt>Arrival</dt><dd>Mars</dd></div><div><dt>Central body</dt><dd>Sun</dd></div><div><dt>Frame</dt><dd>Heliocentric · ICRS axes</dd></div><div><dt>Ephemeris</dt><dd>Astropy built-in</dd></div><div><dt>Lambert branch</dt><dd>M = 0 · prograde · low path</dd></div></dl>
         </div>
       </header>
       <MissionDesigner />
       <section className="methodology section" id="methodology">
-        <div className="section-heading"><div><p className="eyebrow">Methodology</p><h2>What the analysis computes.</h2></div><p>The model is useful for preliminary design and learning. It is not a high-fidelity operational navigation product.</p></div>
+        <div className="section-heading"><div><h2>What the analysis computes.</h2></div><p>The model is useful for preliminary design and learning. It is not a high-fidelity operational navigation product.</p></div>
         <div className="method-grid">
           <article><span>01</span><h3>Heliocentric ephemeris</h3><p>Earth and Mars barycentric ICRS states are evaluated by Astropy at each TDB instant. The Sun state is subtracted, producing a Sun-centered inertial origin while retaining ICRS-parallel axes.</p></article>
           <article><span>02</span><h3>Lambert’s problem</h3><p>Given departure position r₁, arrival position r₂, flight time Δt, and solar μ, the Izzo solver finds transfer velocities v₁ and v₂ for the zero-revolution, prograde, low-path branch.</p></article>

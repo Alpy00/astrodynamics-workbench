@@ -359,3 +359,10 @@ export async function requestEarthLab<T>(lab: "propagation" | "perturbations" | 
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
   }));
 }
+
+/** Run one of the v0.6.0 laboratories. The path is relative to /api/v1. */
+export async function calculate<T>(path: string, payload: unknown): Promise<T> {
+  return parseResponse<T>(await requestApi(`${API_URL}/api/v1/${path}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  }));
+}

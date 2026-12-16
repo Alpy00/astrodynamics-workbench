@@ -11,18 +11,17 @@ export default function ManeuverAnalysisPage() {
     <div className="page-shell mission-page maneuver-page">
       <header className="tool-intro">
         <div>
-          <p className="eyebrow">03 / Impulsive maneuvers</p>
           <h1>Maneuver analysis</h1>
           <p className="lead">Compare Hohmann and bi-elliptic transfers, quantify plane-change placement, and optimize combined burns.</p>
         </div>
         <div className="model-card">
-          <span>MODEL SCOPE</span>
+          <span>Model</span>
           <dl><div><dt>Dynamics</dt><dd>Point-mass two-body</dd></div><div><dt>Boundary orbits</dt><dd>Circular</dd></div><div><dt>Burn model</dt><dd>Instantaneous impulses</dd></div><div><dt>Distance</dt><dd>km</dd></div><div><dt>Velocity</dt><dd>km/s</dd></div><div><dt>Plane-change split</dt><dd>Bounded optimization</dd></div></dl>
         </div>
       </header>
       <ManeuverAnalysisTool />
       <section className="methodology section">
-        <div className="section-heading"><div><p className="eyebrow">Methodology</p><h2>Trade propellant against time.</h2></div><p>Each study uses vis-viva for coast-arc velocities and ideal vector geometry for impulsive burns.</p></div>
+        <div className="section-heading"><div><h2>Trade propellant against time.</h2></div><p>Each study uses vis-viva for coast-arc velocities and ideal vector geometry for impulsive burns.</p></div>
         <div className="method-grid">
           <article><span>01</span><h3>Hohmann transfer</h3><p>Two tangential burns connect circular orbits through one half-ellipse. It is the baseline minimum-energy two-impulse transfer.</p><div className="equation">v = √(μ(2/r − 1/a))</div></article>
           <article><span>02</span><h3>Bi-elliptic transfer</h3><p>Two half-ellipses and three burns pass through a user-selected high apsis. At large radius ratios it can save Δv, usually at a major time cost.</p></article>

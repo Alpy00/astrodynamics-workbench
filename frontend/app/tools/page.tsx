@@ -2,52 +2,27 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Astrodynamics Tools" };
+import { LabArt } from "@/components/lab-art";
+import { LAB_GROUPS } from "@/lib/labs";
 
-const tools = [
-  ["Interplanetary mission design", "Earth–Mars launch windows, Lambert transfers, porkchop plots, and trajectory animation.", "/tools/earth-mars"],
-  ["Orbital elements", "Convert between Cartesian states and classical orbital elements.", "/tools/orbital-elements"],
-  ["Maneuver analysis", "Compare Hohmann, bi-elliptic, plane-change, and combined maneuvers.", "/tools/maneuver-analysis"],
-  ["Orbit propagation", "Advance an Earth orbit through time. Compare numerical integration with Kepler and inspect conservation errors.", "/tools/orbit-propagation"],
-  ["Perturbations", "Isolate Earth oblateness, atmospheric drag, and lunar or solar gravity. Track their physical effects.", "/tools/perturbations"],
-  ["Ground tracks & visibility", "Follow the spacecraft over Earth and calculate geometric access windows for a ground station.", "/tools/ground-tracks"],
-] as const;
+export const metadata: Metadata = { title: "All laboratories" };
 
 export default function ToolsPage() {
   return (
     <div className="page-shell">
-      <header className="page-intro">
-        <p className="eyebrow">Astrodynamics tools</p>
-        <h1>Choose your laboratory.</h1>
-        <p className="lead">
-          Interactive engineering tools with explicit units, frames, assumptions, and methodology.
-        </p>
-        <Link href="/mission-builder" className="button">Mission Builder · Mars 2033 <ArrowRight size={16} /></Link>
-      </header>
-      <section className="section">
-        <div className="module-grid">
-          {tools.map(([title, description, href], index) => {
-            const available = href !== null;
-            const content = (
-              <>
-                <span className="card-index">0{index + 1}</span>
-                <h3>{title}</h3>
-                <p>{description}</p>
-                <span className={`card-status ${available ? "" : "muted"}`}>
-                  {available ? <>Open tool <ArrowRight size={13} /></> : "Coming soon"}
-                </span>
-              </>
-            );
-            return available ? (
-              <Link className="module-card available" href={href} key={title}>
-                {content}
-              </Link>
-            ) : (
-              <article className="module-card" key={title}>{content}</article>
-            );
-          })}
-        </div>
-      </section>
+      <header className="lab-intro"><h1>All laboratories</h1><p className="lead">Pick a question, change the inputs and watch the answer move. Every page explains its equations, units and limits.</p></header>
+      <Link href="/mission-builder" className="builder-banner">
+        <div><h2>Mission Builder</h2><p>Plan an Earth–Mars flight from start to finish, then replay it on one timeline.</p></div>
+        <span className="button">Open the builder <ArrowRight size={16} /></span>
+      </Link>
+      {LAB_GROUPS.map((group) => (
+        <section className="lab-index" key={group.name}>
+          <h2>{group.name}</h2>
+          <div>{group.labs.map((lab) => (
+            <Link className="lab-card" href={lab.href} key={lab.href}><LabArt href={lab.href} /><h3>{lab.title}</h3><p>{lab.summary}</p></Link>
+          ))}</div>
+        </section>
+      ))}
     </div>
   );
 }

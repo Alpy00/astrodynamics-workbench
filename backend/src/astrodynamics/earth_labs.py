@@ -66,7 +66,8 @@ class EarthOrbit:
         ):
             raise ValidationError("Duration: 0.1-168 hours; plot samples: 121-1441.")
         epoch = parse_epoch(self.epoch_utc)
-        if (epoch + TimeDelta(self.duration_hours * 3600, format="sec")).datetime.year > 2099:
+        # ymdhms accepts an end instant inside a UTC leap second; datetime does not.
+        if (epoch + TimeDelta(self.duration_hours * 3600, format="sec")).ymdhms.year > 2099:
             raise ValidationError("End epoch must remain within 1972-2099.")
         return self
 

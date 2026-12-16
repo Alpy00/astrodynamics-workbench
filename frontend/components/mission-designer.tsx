@@ -402,18 +402,18 @@ export function MissionDesigner() {
           {loading ? <div className="empty-analysis"><LoaderCircle className="spin" size={28} /><h3>Solving the Lambert grid</h3><p>Ephemeris states are cached while candidates are evaluated independently.</p></div> : null}
           {!loading && !result ? <EmptyState /> : null}
           {error ? <div className="error-banner" role="alert"><AlertCircle size={17} /><span>{error}</span></div> : null}
-          {!loading && result ? <div className="live-porkchop"><div className="panel-heading"><div><p className="eyebrow">Launch-window map</p><h2>Earth–Mars porkchop</h2></div></div><PorkchopPlot result={result} selected={selected} onSelect={selectCandidate} /></div> : null}
+          {!loading && result ? <div className="live-porkchop"><div className="panel-heading"><div><h2>Earth–Mars porkchop</h2></div></div><PorkchopPlot result={result} selected={selected} onSelect={selectCandidate} /></div> : null}
         </div>
       </section>
 
       {result ? <>
         <ResultsSummary result={result} />
         <section className="results-section panel">
-          <div className="panel-heading"><div><p className="eyebrow">Candidate trajectories</p><h2>Ranked solutions</h2></div><p>Ranked by the completed search’s optimization metric. Select a candidate to inspect its trajectory.</p></div>
+          <div className="panel-heading"><div><h2>Ranked solutions</h2></div><p>Ranked by the completed search’s optimization metric. Select a candidate to inspect its trajectory.</p></div>
           <CandidateTable metric={result.optimization_metric} candidates={result.candidates} selected={selected} onSelect={selectCandidate} />
         </section>
         <section className="results-section panel">
-          <div className="panel-heading"><div><p className="eyebrow">Transfer geometry</p><h2>Trajectory & animation</h2></div>{selected ? <p>{selected.departure_date} → {selected.arrival_date} · {selected.tof_days} days</p> : null}</div>
+          <div className="panel-heading"><div><h2>Trajectory & animation</h2></div>{selected ? <p>{selected.departure_date} → {selected.arrival_date} · {selected.tof_days} days</p> : null}</div>
           {selected && !dirty && !loading && (
             <Link className="button" href={`/mission-builder?departure=${selected.departure_date}&arrival=${selected.arrival_date}`}>
               Open in Mission Builder →

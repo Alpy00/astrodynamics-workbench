@@ -5,13 +5,12 @@ import {
   ArrowRightLeft,
   CheckCircle2,
   LoaderCircle,
-  Pause,
-  Play,
   Rotate3d,
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
-import Plot from "@/components/plot";
+import { PlaybackBar, usePlayback } from "@/components/playback";
+import { SpaceScene } from "@/components/space-scene";
 import { BODY_PRESETS, getBodyPreset } from "@/lib/body-presets";
 import {
   convertElementsToState,
@@ -19,7 +18,6 @@ import {
   ElementsToStateRequest,
   OrbitalElementsAnalysis,
 } from "@/lib/api";
-import { getRepresentativeTexture } from "@/lib/planet-textures";
 
 type ConversionMode = "state-to-elements" | "elements-to-state";
 
@@ -108,284 +106,38 @@ function OrbitAnimation({ data, bodyName }: { data: OrbitalElementsAnalysis; bod
     });
     return nearestIndex;
   }, [data]);
-  const [frame, setFrame] = useState(initialFrame);
-  const [playing, setPlaying] = useState(false);
-  const lastFrame = data.orbit.positions_km.length - 1;
-
-  useEffect(() => {
-    if (!playing) return undefined;
-    const timer = window.setInterval(() => {
-      setFrame((current) => {
-        if (current >= lastFrame) {
-          if (data.orbit.closed) return 0;
-          setPlaying(false);
-          return lastFrame;
-        }
-        return current + 1;
-      });
-    }, 55);
-    return () => window.clearInterval(timer);
-  }, [data.orbit.closed, lastFrame, playing]);
-
-  const traces = useMemo(() => {
+  const play = usePlayback(data.orbit.positions_km.length, { seconds: 11, loop: data.orbit.closed, start: initialFrame });
+  const scene = useMemo(() => {
     const positions = data.orbit.positions_km;
-    const axis = (axisIndex: number) => positions.map((point) => point[axisIndex]);
-    const animatedPosition = positions[frame];
-    const periapsisIndex = data.orbit.true_anomaly_deg.reduce(
-      (best, anomaly, index) =>
-        Math.abs(anomaly) < Math.abs(data.orbit.true_anomaly_deg[best]) ? index : best,
-      0,
-    );
-    const periapsis = positions[periapsisIndex];
-    const apoapsisIndex = data.orbit.true_anomaly_deg.reduce(
-      (best, anomaly, index) =>
-        Math.abs(anomaly - 180) < Math.abs(data.orbit.true_anomaly_deg[best] - 180)
-          ? index
-          : best,
-      0,
-    );
-    const apoapsis = positions[apoapsisIndex];
-    const bodyRadius = data.central_body_radius_km;
-    const bodyPreset = getBodyPreset(bodyName);
-    const span = Math.max(
-      ...positions.flatMap((position) => position.map((coordinate) => Math.abs(coordinate))),
-      bodyRadius === null ? 0 : bodyRadius * (bodyPreset?.hasRings ? 2.45 : 1.2),
-    );
-    const texture = getRepresentativeTexture(bodyPreset?.texture ?? "custom");
-    const starCount = 220;
-    const starX: number[] = [];
-    const starY: number[] = [];
-    const starZ: number[] = [];
-    const starSizes: number[] = [];
-    const starColors: string[] = [];
-    for (let index = 0; index < starCount; index += 1) {
-      const normalizedZ = 1 - 2 * (index + 0.5) / starCount;
-      const longitude = index * Math.PI * (3 - Math.sqrt(5));
-      const radialFactor = Math.sqrt(1 - normalizedZ**2);
-      const shellRadius = span * (0.9 + 0.08 * ((index * 37) % 11) / 10);
-      starX.push(shellRadius * radialFactor * Math.cos(longitude));
-      starY.push(shellRadius * radialFactor * Math.sin(longitude));
-      starZ.push(shellRadius * normalizedZ);
-      starSizes.push(index % 29 === 0 ? 3 : index % 7 === 0 ? 2 : 1.1);
-      starColors.push(index % 13 === 0 ? "#a9d9ff" : index % 17 === 0 ? "#ffe0a8" : "#e8f4fa");
-    }
-    const traces: Plotly.Data[] = [
-      {
-        type: "scatter3d",
-        mode: "markers",
-        name: "Star field",
-        x: starX,
-        y: starY,
-        z: starZ,
-        marker: { size: starSizes, color: starColors, opacity: 0.78 },
-        hoverinfo: "skip",
-        showlegend: false,
-      },
-      {
-        type: "surface",
-        name: "Reference XY plane",
-        x: [[-span, span], [-span, span]],
-        y: [[-span, -span], [span, span]],
-        z: [[0, 0], [0, 0]],
-        opacity: 0.055,
-        showscale: false,
-        hoverinfo: "skip",
-        colorscale: [[0, "#4f7b8f"], [1, "#4f7b8f"]],
-      } as unknown as Plotly.Data,
-      {
-        type: "scatter3d",
-        mode: "lines",
-        name: data.orbit.closed ? "Osculating orbit" : "Osculating trajectory",
-        x: axis(0),
-        y: axis(1),
-        z: axis(2),
-        line: { color: "#cfec92", width: 6 },
-        hovertemplate: "Osculating conic<extra></extra>",
-      },
-      {
-        type: "scatter3d",
-        mode: "markers",
-        name: "Periapsis",
-        x: [periapsis[0]], y: [periapsis[1]], z: [periapsis[2]],
-        marker: { color: "#ee8e62", size: 5, symbol: "diamond" },
-        hovertemplate: "Periapsis<extra></extra>",
-      },
-      {
-        type: "scatter3d",
-        mode: "markers",
-        name: "Input state",
-        x: [data.state.position_km[0]],
-        y: [data.state.position_km[1]],
-        z: [data.state.position_km[2]],
-        marker: { color: "#edf4f6", size: 5, symbol: "circle-open", line: { width: 2 } },
-        hovertemplate: "Supplied state<extra></extra>",
-      },
-      {
-        type: "scatter3d",
-        mode: "markers",
-        name: "Animated point",
-        x: [animatedPosition[0]], y: [animatedPosition[1]], z: [animatedPosition[2]],
-        marker: { color: "#f5d998", size: 6 },
-        hovertemplate: `ν = ${data.orbit.true_anomaly_deg[frame].toFixed(1)}°<extra></extra>`,
-      },
-    ];
-
-    if (bodyRadius !== null) {
-      const longitudeSteps = 37;
-      const latitudeSteps = 19;
-      const x: number[][] = [];
-      const y: number[][] = [];
-      const z: number[][] = [];
-      const surfaceColor: number[][] = [];
-      for (let latitudeIndex = 0; latitudeIndex < latitudeSteps; latitudeIndex += 1) {
-        const latitude = Math.PI * latitudeIndex / (latitudeSteps - 1);
-        const geographicLatitude = Math.PI / 2 - latitude;
-        const xRow: number[] = [];
-        const yRow: number[] = [];
-        const zRow: number[] = [];
-        const colorRow: number[] = [];
-        for (let longitudeIndex = 0; longitudeIndex < longitudeSteps; longitudeIndex += 1) {
-          const longitude = 2 * Math.PI * longitudeIndex / (longitudeSteps - 1);
-          xRow.push(bodyRadius * Math.sin(latitude) * Math.cos(longitude));
-          yRow.push(bodyRadius * Math.sin(latitude) * Math.sin(longitude));
-          zRow.push(bodyRadius * Math.cos(latitude));
-          colorRow.push(texture.valueAt(geographicLatitude, longitude - Math.PI));
-        }
-        x.push(xRow);
-        y.push(yRow);
-        z.push(zRow);
-        surfaceColor.push(colorRow);
-      }
-      traces.splice(3, 0, {
-        type: "surface",
-        name: `${bodyName} mean-radius sphere`,
-        x,
-        y,
-        z,
-        surfacecolor: surfaceColor,
-        colorscale: texture.colorscale,
-        cmin: 0,
-        cmax: 1,
-        showscale: false,
-        opacity: 1,
-        lighting: { ambient: 0.55, diffuse: 0.9, specular: 0.2, roughness: 0.72 },
-        lightposition: { x: -span, y: -span, z: span * 1.5 },
-        hovertemplate: `${bodyName}<br>Mean radius ${bodyRadius.toLocaleString()} km<extra></extra>`,
-      } as unknown as Plotly.Data);
-      if (bodyPreset?.hasRings) {
-        const ringX: number[][] = [];
-        const ringY: number[][] = [];
-        const ringZ: number[][] = [];
-        const ringColor: number[][] = [];
-        const radialSteps = 12;
-        const angleSteps = 73;
-        for (let radialIndex = 0; radialIndex < radialSteps; radialIndex += 1) {
-          const fraction = radialIndex / (radialSteps - 1);
-          const radius = bodyRadius * (1.25 + 1.05 * fraction);
-          const xRow: number[] = [];
-          const yRow: number[] = [];
-          const zRow: number[] = [];
-          const colorRow: number[] = [];
-          for (let angleIndex = 0; angleIndex < angleSteps; angleIndex += 1) {
-            const angle = 2 * Math.PI * angleIndex / (angleSteps - 1);
-            xRow.push(radius * Math.cos(angle));
-            yRow.push(radius * Math.sin(angle));
-            zRow.push(0);
-            colorRow.push(0.18 + 0.7 * fraction + 0.08 * Math.sin(32 * fraction));
-          }
-          ringX.push(xRow);
-          ringY.push(yRow);
-          ringZ.push(zRow);
-          ringColor.push(colorRow);
-        }
-        traces.splice(4, 0, {
-          type: "surface",
-          name: "Representative rings",
-          x: ringX,
-          y: ringY,
-          z: ringZ,
-          surfacecolor: ringColor,
-          colorscale: [[0, "#554a3d"], [0.3, "#aa9777"], [0.58, "#e3d3ad"], [0.78, "#7b6b57"], [1, "#d8c9a7"]],
-          cmin: 0,
-          cmax: 1,
-          opacity: 0.78,
-          showscale: false,
-          hovertemplate: "Representative Saturn ring plane<extra></extra>",
-        } as unknown as Plotly.Data);
-      }
-    } else {
-      traces.splice(3, 0, {
-        type: "scatter3d",
-        mode: "markers",
-        name: bodyName,
-        x: [0], y: [0], z: [0],
-        marker: { color: "#7bb4c9", size: 10 },
-        hovertemplate: `${bodyName}<extra></extra>`,
-      });
-    }
-
-    if (data.elements.apoapsis_radius_km !== null) {
-      traces.splice(traces.length - 2, 0, {
-        type: "scatter3d",
-        mode: "markers",
-        name: "Apoapsis",
-        x: [apoapsis[0]], y: [apoapsis[1]], z: [apoapsis[2]],
-        marker: { color: "#71b6dd", size: 5, symbol: "diamond" },
-        hovertemplate: `Apoapsis<br>${data.elements.apoapsis_radius_km.toLocaleString()} km<extra></extra>`,
-      });
-    }
-    return traces;
-  }, [bodyName, data, frame]);
-
+    const nearest = (target: number) => positions[data.orbit.true_anomaly_deg.reduce((best, anomaly, index) =>
+      Math.abs(anomaly - target) < Math.abs(data.orbit.true_anomaly_deg[best] - target) ? index : best, 0)];
+    const reach = Math.max(...positions.map((point) => Math.hypot(...point)));
+    const speed = Math.hypot(...data.state.velocity_km_s) || 1;
+    return {
+      tracks: [
+        { name: data.orbit.closed ? "Orbit" : "Open trajectory", points: positions, color: "#cfec92", width: 2.8, trail: true },
+        { name: "Reference plane (XY)", points: Array.from({ length: 97 }, (_, index) => [reach * Math.cos(index * Math.PI / 48), reach * Math.sin(index * Math.PI / 48), 0]), color: "#6f8894", width: 1.2, dash: [3, 6] },
+      ],
+      markers: [
+        { name: "Periapsis", at: nearest(0), color: "#ff9d6e", shape: "diamond" as const },
+        ...(data.elements.apoapsis_radius_km === null ? [] : [{ name: "Apoapsis", at: nearest(180), color: "#6db7ee", shape: "diamond" as const }]),
+        { name: "Your state", at: data.state.position_km, color: "#ffffff", shape: "ring" as const },
+      ],
+      // Display length only. The direction is the API velocity vector.
+      velocity: data.state.position_km.map((value, axis) => value + data.state.velocity_km_s[axis] / speed * reach * 0.32),
+    };
+  }, [data]);
+  const preset = getBodyPreset(bodyName);
+  const radius = data.central_body_radius_km;
+  const anomaly = data.orbit.true_anomaly_deg[play.index];
   return (
     <div className="coe-orbit-view">
-      <div className="animation-bar">
-        <button
-          type="button"
-          className="icon-button"
-          onClick={() => { if (frame >= lastFrame) setFrame(0); setPlaying((current) => !current); }}
-          aria-label={playing ? "Pause orbit sketch" : "Play orbit sketch"}
-        >
-          {playing ? <Pause size={15} /> : <Play size={15} />}
-        </button>
-        <input
-          type="range"
-          aria-label="Representative true anomaly"
-          min={0}
-          max={lastFrame}
-          value={frame}
-          onChange={(event) => {
-            setPlaying(false);
-            setFrame(Number(event.target.value));
-          }}
-        />
-        <span>ν = {data.orbit.true_anomaly_deg[frame].toFixed(1)}°</span>
-      </div>
-      <Plot
-        data={traces}
-        layout={{
-          autosize: true,
-          height: 450,
-          margin: { l: 0, r: 0, b: 0, t: 18 },
-          paper_bgcolor: "#080d0b",
-          plot_bgcolor: "#080d0b",
-          font: { color: "#91a2ab", family: "Inter, sans-serif", size: 13 },
-          legend: { orientation: "h", x: 0, y: 1, bgcolor: "rgba(3,10,17,.52)" },
-          scene: {
-            aspectmode: "data",
-            bgcolor: "#080d0b",
-            xaxis: { title: { text: "X · km" }, gridcolor: "rgba(120,160,180,.14)", showbackground: false, zerolinecolor: "rgba(120,160,180,.22)" },
-            yaxis: { title: { text: "Y · km" }, gridcolor: "rgba(120,160,180,.14)", showbackground: false, zerolinecolor: "rgba(120,160,180,.22)" },
-            zaxis: { title: { text: "Z · km" }, gridcolor: "rgba(120,160,180,.14)", showbackground: false, zerolinecolor: "rgba(120,160,180,.22)" },
-          },
-        }}
-        config={{ responsive: true, displaylogo: false, scrollZoom: true }}
-        style={{ width: "100%" }}
-        useResizeHandler
-      />
-      <p className="chart-note">
-        Central sphere uses the supplied mean radius at the same coordinate scale as the conic. Animation is uniform in true anomaly—not time-accurate propagation.
-      </p>
+      <SpaceScene label={`Orbit around ${bodyName}`} frame={play.frame} tall tracks={scene.tracks} markers={scene.markers}
+        arrows={[{ from: data.state.position_km, to: scene.velocity, color: "#ffd9a6", label: "Velocity" }]}
+        movers={[{ name: "Spacecraft", points: data.orbit.positions_km, color: "#cfec92", ship: true, label: false }]}
+        body={radius === null ? undefined : { name: bodyName, radius, texture: preset?.texture ?? "custom", rings: preset?.hasRings, ...(preset?.texture === "sun" ? { glow: "#ffcc66" } : {}) }}
+        note="The body and orbit share one scale. The animation steps evenly in true anomaly, not in time, and the surface map is illustrative." />
+      <PlaybackBar play={play} name="orbit" label={`ν = ${anomaly.toFixed(1)}°`} />
     </div>
   );
 }
@@ -467,7 +219,7 @@ export function OrbitalElementsTool() {
       <section className="coe-workspace">
         <form className="panel coe-form" onSubmit={submit} onChange={() => setDirty(true)}>
           <fieldset className="tool-fieldset" disabled={loading}>
-          <div className="control-heading"><span>INPUT PARAMETERS</span><span>KM · KM/S</span></div>
+          <div className="control-heading"><span>Inputs</span><span>km, km/s</span></div>
           <div className="conversion-tabs" role="group" aria-label="Conversion direction">
             <button type="button" aria-pressed={mode === "state-to-elements"} className={mode === "state-to-elements" ? "active" : ""} onClick={() => { setMode("state-to-elements"); setDirty(true); }}>State → COE</button>
             <button type="button" aria-pressed={mode === "elements-to-state"} className={mode === "elements-to-state" ? "active" : ""} onClick={() => { setMode("elements-to-state"); setDirty(true); }}>COE → State</button>
@@ -534,7 +286,7 @@ export function OrbitalElementsTool() {
         <div className="panel coe-intro-panel">
           {!result && !error ? <div className="empty-analysis"><Rotate3d size={28} /><h3>One state, one osculating conic</h3><p>Enter vectors or classical elements. The core will return both representations, invariants, geometry, and plot-ready orbit samples.</p></div> : null}
           {error ? <div className="error-banner" role="alert"><AlertCircle size={17} /><span>{error}</span></div> : null}
-          {result ? <><div className="live-orbit-heading"><h2>Orbit visualization</h2><span>{result.elements.orbit_type} · {resultBody}</span></div><OrbitAnimation key={JSON.stringify(result.state)} data={result} bodyName={resultBody} /></> : null}
+          {result ? <><div className="live-orbit-heading"><h2>{result.elements.orbit_type.charAt(0).toUpperCase() + result.elements.orbit_type.slice(1)} orbit around {resultBody}</h2></div><OrbitAnimation key={JSON.stringify(result.state)} data={result} bodyName={resultBody} /></> : null}
         </div>
       </section>
 
@@ -549,7 +301,6 @@ export function OrbitalElementsTool() {
 
         <section className="coe-results-grid">
           <div className="panel coe-result-card">
-            <p className="eyebrow">Classical orbital elements</p>
             <h2>Osculating COE</h2>
             <dl>
               <div><dt>Semi-major axis, a</dt><dd>{elements.semi_major_axis_km === null ? "Not finite" : `${formatNumber(elements.semi_major_axis_km, 5)} km`}</dd></div>
@@ -562,7 +313,6 @@ export function OrbitalElementsTool() {
             </dl>
           </div>
           <div className="panel coe-result-card">
-            <p className="eyebrow">Cartesian state & invariants</p>
             <h2>State diagnostics</h2>
             <dl>
               <div><dt>Position r</dt><dd>[{result.state.position_km.map((value) => formatNumber(value, 5)).join(", ")}] km</dd></div>

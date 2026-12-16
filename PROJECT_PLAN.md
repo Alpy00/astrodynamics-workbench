@@ -3,8 +3,16 @@
 ## Product
 
 A transparent orbital-mechanics laboratory for undergraduate students and preliminary engineering
-studies. The current release contains six laboratories and Mission Builder. Their equations, units, frames,
+studies. The current release contains twelve laboratories and Mission Builder. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
+
+## Advanced laboratories — 2026-12-16
+
+Version 0.6.0 adds Venus gravity assist, low-thrust transfer, Mars arrival with aerobraking, Monte Carlo
+delivery, orbital rendezvous, and eclipse/power analysis. Models and checks are in
+[docs/ADVANCED_LABS.md](docs/ADVANCED_LABS.md). All laboratories now share one interactive scene, one
+chart component and one playback control. Recommended next steps are solar-distance-dependent thrust,
+solar pressure in the delivery study, and feeding its correction budget into Mission Builder reserves.
 
 ## Multi-body cruise — 2026-12-14
 
@@ -40,6 +48,12 @@ documents the two-body scope and cross-checks. The budget model currently exclud
 6. **Ground tracks & visibility.** WGS84 geodetic world map, IAU 2006/2000A Earth rotation with
    declared EOP approximations, station elevation/azimuth/range, refined and boundary-clipped
    access windows independent of plot resolution.
+7. **Venus gravity assist.** Two Lambert legs, powered flyby, direct-flight comparison by launch date.
+8. **Low-thrust transfer.** Sims-Flanagan optimization with thrust, mass and launch-speed limits.
+9. **Mars arrival.** B-plane targets, hyperbolic approach and orbit-by-orbit aerobraking.
+10. **Delivery accuracy.** Seeded Monte Carlo delivery through two trajectory corrections.
+11. **Orbital rendezvous.** Two burns corrected for two-body motion, with a missed-burn check.
+12. **Eclipse and power.** Conical shadow, battery balance and a yearly eclipse survey.
 
 ## Completed release work — 2026-09-05
 
@@ -60,9 +74,9 @@ Python stack. The Docker recipe is supplied; it has not been executed in this Do
 ## Later research — outside the current release
 
 Selected JPL SPK kernels, higher-degree gravity, empirical atmospheric density, measured Earth
-orientation, perturbed ground tracks, phasing/rendezvous, general interplanetary constraints,
-continuous thrust and CR3BP. Each requires its own scientific contract and validation.
+orientation, perturbed ground tracks, multi-revolution and multi-flyby searches, rendezvous
+navigation and CR3BP. Each requires its own scientific contract and validation.
 
 ## Desktop distribution — 2026-12-04
 
-The desktop release targets Apple Silicon macOS and x64 Windows. Its archives include the runtime, offline data and six laboratories. GitHub Actions checks the two native applications before publishing versioned downloads. Hosted web deployment is a separate future decision.
+The desktop release targets Apple Silicon macOS and x64 Windows. Its archives include the runtime, offline data and all laboratories. GitHub Actions checks the two native applications before publishing versioned downloads. Hosted web deployment is a separate future decision.

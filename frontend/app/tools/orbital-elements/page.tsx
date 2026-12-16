@@ -11,18 +11,17 @@ export default function OrbitalElementsPage() {
     <div className="page-shell mission-page orbital-page">
       <header className="tool-intro">
         <div>
-          <p className="eyebrow">01 / State & geometry</p>
           <h1>Orbital elements</h1>
           <p className="lead">Turn state vectors into orbit geometry. Explore the elements, inspect the invariants, and follow the mathematics.</p>
         </div>
         <div className="model-card">
-          <span>MODEL SCOPE</span>
+          <span>Model</span>
           <dl><div><dt>Dynamics</dt><dd>Point-mass two-body</dd></div><div><dt>Input frame</dt><dd>Central-body inertial</dd></div><div><dt>Distance</dt><dd>km</dd></div><div><dt>Velocity</dt><dd>km/s</dd></div><div><dt>Internal angles</dt><dd>radians</dd></div><div><dt>Conics</dt><dd>Elliptic · parabolic · hyperbolic</dd></div></dl>
         </div>
       </header>
       <OrbitalElementsTool />
       <section className="methodology section">
-        <div className="section-heading"><div><p className="eyebrow">Methodology</p><h2>From vectors to orbit geometry.</h2></div><p>Classical elements describe the instantaneous two-body conic. They do not include perturbations or guarantee future ephemeris accuracy.</p></div>
+        <div className="section-heading"><div><h2>From vectors to orbit geometry.</h2></div><p>Classical elements describe the instantaneous two-body conic. They do not include perturbations or guarantee future ephemeris accuracy.</p></div>
         <div className="method-grid">
           <article><span>01</span><h3>Angular momentum</h3><p>The orbit normal comes from h = r × v. Its direction defines inclination and the line of nodes; its magnitude defines semi-latus rectum.</p><div className="equation">h = r × v<br />p = h² / μ</div></article>
           <article><span>02</span><h3>Eccentricity</h3><p>The eccentricity vector points toward periapsis. Its magnitude classifies circular, elliptic, parabolic, and hyperbolic motion.</p><div className="equation">e = ((v² − μ/r)r − (r·v)v) / μ</div></article>

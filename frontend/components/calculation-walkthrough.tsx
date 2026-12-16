@@ -25,7 +25,6 @@ export function CalculationWalkthrough({
     <section className="calculation-walkthrough" aria-labelledby={`${title.toLowerCase().replaceAll(" ", "-")}-title`}>
       <div className="walkthrough-heading">
         <div>
-          <p className="eyebrow">Calculation walkthrough</p>
           <h2 id={`${title.toLowerCase().replaceAll(" ", "-")}-title`}>{title}</h2>
         </div>
         <p>{intro}</p>
@@ -43,7 +42,7 @@ export function CalculationWalkthrough({
       <ol className="walkthrough-steps">
         {steps.map((step, index) => (
           <li key={step.title}>
-            <div className="walkthrough-step-number">Step {String(index + 1).padStart(2, "0")}</div>
+            <div className="walkthrough-step-number">Step {index + 1}</div>
             <div className="walkthrough-step-content">
               <h3>{step.title}</h3>
               <p>{step.explanation}</p>

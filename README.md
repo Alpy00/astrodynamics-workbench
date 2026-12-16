@@ -1,10 +1,30 @@
 # Astrodynamics Workbench
 
-Astrodynamics Workbench contains six completed educational laboratories: orbital elements,
-Earth–Mars transfer searches, impulsive maneuver comparison, orbit propagation, selectable
-perturbations, and ground tracks with station visibility. The home page opens directly
-on the orbital workspace. Each tool includes equations, scientific conventions, assumptions,
-and a bachelor-level calculation walkthrough.
+Astrodynamics Workbench contains twelve educational laboratories and a Mission Builder. Change the
+inputs, watch the orbit in an interactive 3D scene, and read how each number was calculated.
+
+| Orbits | Earth operations | Interplanetary |
+| --- | --- | --- |
+| Orbital elements | Ground tracks and station contacts | Earth–Mars transfer search |
+| Hohmann, bi-elliptic and plane-change maneuvers | Eclipse and power | Venus gravity assist |
+| Numerical propagation | Orbital rendezvous | Low-thrust transfer |
+| Perturbations (J₂, drag, Moon, Sun) | | Mars arrival and aerobraking |
+| | | Delivery accuracy (Monte Carlo) |
+
+The home page opens on the orbital-elements workspace. Every laboratory lists its equations, units,
+reference frame and limits. The models are for learning and preliminary study, not flight operations.
+
+## New in 0.6.0
+
+- **Venus gravity assist** searches Earth–Venus–Mars dates and compares each launch date with a direct flight.
+- **Low-thrust transfer** optimizes when an ion engine should thrust and how much propellant it needs.
+- **Mars arrival** turns the approach into B-plane targets and compares a full capture burn with aerobraking.
+- **Delivery accuracy** flies a seeded sample of imperfect launches through two course corrections.
+- **Orbital rendezvous** plans a two-burn approach and checks the drift if the second burn fails.
+- **Eclipse and power** finds every shadow pass, follows the battery and surveys a full year.
+- The 3D scenes, playback controls and charts are new. Drag to rotate, use the buttons to zoom, and change the playback speed.
+
+Models, default cases and checks are in [docs/ADVANCED_LABS.md](docs/ADVANCED_LABS.md).
 
 ## Download the desktop application
 
@@ -15,7 +35,7 @@ Download the ZIP for your system from [GitHub Releases](https://github.com/Alpy0
 | macOS 14 or later on Apple Silicon (M-series) | Move **Astrodynamics Workbench.app** to Applications and double-click it. |
 | Windows 10 or 11 x64 | Open **Astrodynamics Workbench.exe** inside the extracted folder. Keep the runtime and web folders beside it. |
 
-Both packages include Python, the scientific libraries, Mission Builder and all six laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
+Both packages include Python, the scientific libraries, Mission Builder and all twelve laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
 
 ## Try Mars 2033
 
@@ -64,7 +84,10 @@ framework-independent astrodynamics package
         ├── Impulsive transfer and plane-change analysis
         ├── Independent elliptic Kepler and DOP853 Earth-orbit propagation
         ├── J₂, illustrative drag, differential Sun/Moon gravity
-        └── ERFA Earth orientation, WGS84 subpoints and station access
+        ├── ERFA Earth orientation, WGS84 subpoints and station access
+        ├── Powered Venus flyby and Sims-Flanagan low-thrust optimization
+        ├── Mars B-plane targeting, aerobraking and Monte Carlo delivery
+        └── Two-burn rendezvous, conical eclipses and battery balance
 ```
 
 Internal scientific units are km, km/s, s, rad, km³/s², and km²/s² for C3. Earth and Mars
@@ -141,6 +164,12 @@ produce small differences while preserving the validated launch-window region.
 - `POST /api/v1/propagation/analyze`
 - `POST /api/v1/perturbations/analyze`
 - `POST /api/v1/ground-tracks/analyze`
+- `POST /api/v1/missions/earth-venus-mars/search`
+- `POST /api/v1/missions/earth-mars/low-thrust`
+- `POST /api/v1/missions/mars-arrival/plan`
+- `POST /api/v1/missions/mars-arrival/dispersion`
+- `POST /api/v1/rendezvous/plan`
+- `POST /api/v1/eclipse-power/analyze`
 - Interactive OpenAPI documentation: `/docs`
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [PROJECT_PLAN.md](PROJECT_PLAN.md), and
@@ -179,4 +208,4 @@ Install Node.js 22, Python 3.12 and uv. From the repository root on macOS or in 
 python desktop/build.py --target macOS-arm64     # or Windows-x64
 ```
 
-The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v0.5.0`) to publish both verified archives.
+The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v0.6.0`) to publish both verified archives.
