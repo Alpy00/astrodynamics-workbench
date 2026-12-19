@@ -27,8 +27,8 @@ def main(archive):
         else:
             raise SystemExit("Run this check on the operating system targeted by the archive.")
 
-        if len(list((resources / "web/tools").glob("*/index.html"))) != 14:
-            raise RuntimeError("The archive must contain all fourteen laboratory pages.")
+        if len(list((resources / "web/tools").glob("*/index.html"))) != 15:
+            raise RuntimeError("The archive must contain all fifteen laboratory pages.")
         if not (resources / "web/mission-builder/index.html").is_file():
             raise RuntimeError("The archive must contain Mission Builder.")
         try:

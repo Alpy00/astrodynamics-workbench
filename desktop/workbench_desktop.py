@@ -111,7 +111,30 @@ def check_window(window, completed):
         window.destroy()
 
 
+def unblock_assemblies(packages):
+    """Remove the Windows download mark from the .NET assemblies the window loads.
+
+    Windows tags files extracted from a downloaded ZIP with a Zone.Identifier stream. .NET then
+    refuses to load the pywebview and pythonnet assemblies, so the window cannot open. Deleting
+    the stream is what Properties → Unblock does; files without it are left alone.
+    """
+    removed = 0
+    for package in ("webview", "pythonnet", "clr_loader"):
+        for path in (packages / package).rglob("*.dll"):
+            try:
+                os.remove(f"{path}:Zone.Identifier")
+                removed += 1
+            except OSError:
+                pass
+    return removed
+
+
 def open_workbench():
+    if sys.platform == "win32":
+        removed = unblock_assemblies(Path(__file__).resolve().parent)
+        if removed:
+            print(f"Removed the download mark from {removed} assemblies.")
+
     import webview
 
     resources = Path(sys.base_prefix).parent

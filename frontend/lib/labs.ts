@@ -20,6 +20,7 @@ export const LAB_GROUPS = [
   ] },
   { name: "Cislunar", labs: [
     { title: "Sun, Earth and Moon", href: "/tools/sun-earth-moon", summary: "See where the Earth and Moon are right now, or on any date, lit by the Sun." },
+    { title: "Earth–Moon transfers", href: "/tools/lunar-transfer", summary: "Compare a 4-day direct flight with a months-long low-energy route to the same lunar orbit." },
     { title: "Earth–Moon orbits", href: "/tools/cislunar", summary: "Find halo, NRHO and Lyapunov orbits, then see how fast a small error grows." },
   ] },
 ] as const;

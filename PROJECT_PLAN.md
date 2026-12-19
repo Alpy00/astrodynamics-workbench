@@ -3,8 +3,16 @@
 ## Product
 
 A transparent orbital-mechanics laboratory for undergraduate students and preliminary engineering
-studies. The current release contains fourteen laboratories and Mission Builder. Their equations, units, frames,
+studies. The current release contains fifteen laboratories and Mission Builder. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
+
+## Earth–Moon transfers — 2026-12-19
+
+Version 0.9.0 adds a laboratory that designs a direct transfer and a low-energy ballistic transfer to the same lunar
+orbit in a model with Earth, Moon and Sun. It compares TLI and LOI burns, propellant, flight time and
+sensitivity. Details are in [docs/LUNAR_TRANSFER_LAB.md](docs/LUNAR_TRANSFER_LAB.md). The Windows application now removes
+the download block from its own libraries. Recommended next steps are arrival into the cislunar
+orbits (halo, NRHO), a launch-window scan over several dates and halo station-keeping.
 
 ## Sun, Earth and Moon — 2026-12-19
 

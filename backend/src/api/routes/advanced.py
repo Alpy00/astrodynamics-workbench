@@ -13,6 +13,7 @@ from astrodynamics.dispersion import DispersionStudy, simulate_dispersion
 from astrodynamics.eclipse_power import PowerSystem, analyze_eclipse_power
 from astrodynamics.gravity_assist import search_gravity_assist
 from astrodynamics.low_thrust import LowThrustDesign, design_low_thrust
+from astrodynamics.lunar_transfer import TransferDesign, design_lunar_transfer
 from astrodynamics.mars_arrival import MarsArrivalDesign, plan_mars_arrival
 from astrodynamics.rendezvous import RendezvousDesign, plan_rendezvous
 from astrodynamics.sun_earth_moon import SkyRequest, analyze_sun_earth_moon
@@ -107,6 +108,20 @@ class SunEarthMoonRequest(StrictRequest):
     samples: int = 97
 
 
+class LunarTransferRequest(StrictRequest):
+    """TLI epoch with a timezone; km, degrees, days, kg and s as in ``TransferDesign``."""
+
+    departure_utc: str = "2027-01-15T00:00:00Z"
+    kind: str = "direct"
+    parking_altitude_km: float = 200
+    parking_inclination_deg: float = 28.5
+    lunar_altitude_km: float = 100
+    lunar_inclination_deg: float = 90
+    direct_days: float = 4.5
+    spacecraft_mass_kg: float = 1000
+    isp_s: float = 320
+
+
 class EclipsePowerRequest(EarthOrbitRequest):
     duration_hours: float = Field(default=12, ge=0.1, le=168)
     array_area_m2: float = 2
@@ -166,3 +181,9 @@ def cislunar(request: CislunarRequest):
 @router.post("/sun-earth-moon/analyze")
 def sun_earth_moon(request: SunEarthMoonRequest):
     return analyze_sun_earth_moon(SkyRequest(**request.model_dump()))
+
+
+@router.post("/lunar-transfer/design")
+def lunar_transfer(request: LunarTransferRequest):
+    design = TransferDesign(**request.model_dump(exclude={"kind"}))
+    return design_lunar_transfer(design, request.kind)

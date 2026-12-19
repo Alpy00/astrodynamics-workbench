@@ -2,6 +2,9 @@
 
 ## Completed — 2026-12-19
 
+- Add the Earth–Moon transfer laboratory: direct and low-energy transfers to a lunar orbit in a
+  four-body model, with a survey, Newton correction, LOI propellant and independent re-propagation checks.
+- Remove the download block from Windows libraries so the application opens without **Unblock**.
 - Add the Sun, Earth and Moon laboratory: live clock, time-lapse and any date from 1972 to 2099,
   NASA-textured globes with IAU Earth and Moon orientation, five views, phases and overhead points.
 - Check the sub-solar point, lunar libration, illumination and distances against JPL Horizons, and
@@ -35,7 +38,8 @@
 ## Next
 
 - Model finite-distance departure and encounter states before including correction reserves in the budget.
-- Earth–Moon transfer with lunar orbit insertion that targets the cislunar orbits.
+- Earth–Moon transfer that arrives on a halo orbit or NRHO instead of a circular lunar orbit.
+- Scan the Earth–Moon transfer over a range of departure dates.
 - Station-keeping cost for halo orbits and NRHOs, then refinement in an ephemeris model.
 
 ## Completed — 2026-09-05

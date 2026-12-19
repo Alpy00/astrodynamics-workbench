@@ -19,3 +19,7 @@ class PropagationError(AstrodynamicsError):
 
 class ValidationError(AstrodynamicsError):
     """Raised when scientific inputs violate a domain constraint."""
+
+
+class TransferNotFoundError(AstrodynamicsError):
+    """Raised when no trajectory in a search can be corrected onto every target condition."""

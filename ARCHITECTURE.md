@@ -145,6 +145,15 @@ response documents. `lib/globe.ts` only paints: it maps screen pixels through th
 onto the NASA surface maps in `frontend/public/textures` and shades them with the supplied Sun
 direction. A new window is fetched before the clock leaves the current one.
 
+## Earth–Moon transfer data flow — 2026-12-19
+
+`components/labs/lunar-transfer.tsx` sends the form twice to `/api/v1/lunar-transfer/design`, first
+with `kind: "direct"` and then with `kind: "low-energy"`, and shows the direct result while the second runs. The
+route builds a `TransferDesign` and calls `lunar_transfer.design_lunar_transfer`. That function surveys
+departures, corrects them with Newton's method and returns sampled paths in inertial and Sun–Earth
+rotating axes, an arrival view in perilune axes and the burn budget. The page only resamples and
+draws those samples; it does not integrate.
+
 ## Testing strategy
 
 The backend suite covers units, barycentric-to-heliocentric frame conversion, Lambert endpoint

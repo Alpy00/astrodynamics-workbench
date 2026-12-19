@@ -1,5 +1,29 @@
 # Architecture decision log
 
+## 2026-12-19 — Design Earth–Moon transfers in a geocentric four-body model
+
+- **Decision:** Add `lunar_transfer.py` behind one thin route. It designs direct and low-energy transfers in a
+  model of Earth, Moon and Sun as point masses, using the real Moon and Sun from Astropy's built-in ephemeris.
+- **Conventions:** Geocentric ICRS-parallel axes, km, km/s, TDB seconds after TLI. Parking-orbit node and
+  inclination refer to Earth's true equator and equinox of date (`erfa.pnm06a`); lunar-orbit
+  inclination refers to the Moon's IAU pole. Both burns are impulsive; TLI is tangential at perigee
+  and LOI circularises at perilune. Lunar inclination is limited to 10–170° because the problem is not
+  smooth near the lunar equator.
+- **Reason:** The CR3BP cannot show the Sun's tide, which is what makes a low-energy transfer cheap. A
+  real-ephemeris model keeps both routes comparable for the same date.
+- **Consequences:** A low-energy design takes 8–18 s, so results are cached (`lru_cache`, 16 entries) and the page
+  shows the direct result first. The returned design is the cheapest of the solutions found, not a global optimum.
+  Details are in [docs/LUNAR_TRANSFER_LAB.md](docs/LUNAR_TRANSFER_LAB.md).
+
+## 2026-12-19 — Remove the download block from Windows libraries at start-up
+
+- **Decision:** Before importing pywebview, `desktop/workbench_desktop.py` deletes the `Zone.Identifier` stream
+  from the DLLs of `webview`, `pythonnet` and `clr_loader` inside the packaged application.
+- **Reason:** .NET refuses to load an assembly that Windows marks as downloaded, so a zip unpacked
+  without **Unblock** could not open its window.
+- **Consequences:** Only those three packages inside the application folder are touched. A failure to delete a
+  stream is ignored and the old error appears as before.
+
 ## 2026-12-19 — Add an Earth–Moon CR3BP laboratory in non-dimensional units
 
 - **Decision:** Implement the circular restricted three-body problem in `cr3bp.py` and the laboratory
