@@ -118,6 +118,6 @@ jobs:
           test -s "$mac" && test -s "$win"
           gh release create "$TAG" "$mac" "$win" --repo "$REPO" --target "$GITHUB_SHA" \
             --title "Astrodynamics Workbench ${TAG#v}" \
-            --notes "New Sun, Earth and Moon laboratory: see where Earth and the Moon are right now, or at any time from 1972 to 2099, as NASA-textured globes with their true orientation and sunlight. Follow the live clock or a time-lapse and read the Moon's phase, libration, the next lunar phases and the points where the Sun and Moon are overhead. Five views: Earth, Earth and Moon, around the Sun, the Moon from Earth, and a day-and-night map. Version 0.7.0 added the Earth–Moon orbits laboratory for halo, NRHO and Lyapunov orbits.
+            --notes "New Earth–Moon transfer laboratory: design a 3–6 day direct transfer and a months-long low-energy transfer from the same parking orbit to the same lunar orbit, in a model with the real Moon and Sun. Compare the TLI and LOI burns, propellant, flight time and sensitivity, and watch the Sun's tide raise the low-energy path to the Moon in an inertial, a Sun–Earth and an arrival view. The Windows application now removes the download block from its own libraries, so it opens without Unblock. Version 0.8.0 added the Sun, Earth and Moon laboratory.
 
           Extract the archive for your system. Open the .app on Apple Silicon (macOS 14+) or the .exe on Windows x64 with WebView2. Both include the scientific Python runtime. These builds are unsigned. The transfer and capture models are for educational estimates."
