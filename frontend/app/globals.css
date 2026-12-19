@@ -2531,3 +2531,85 @@ input[type="range"] { accent-color: var(--blue); }
   .transfer-compare { font-size: .78rem; }
   .transfer-compare th, .transfer-compare td { padding: 8px 6px; white-space: normal; }
 }
+
+/* Charts drawn inside the always-dark stage use the dark-theme chart tokens. */
+.stage-chart, .stage-readout {
+  --surface: #080d0b; --surface-raised: #141917; --ink: #eff3e9; --muted: #a4b0a3; --faint: #90a08f;
+  --line: #2a342b; --line-strong: #414e40; --plot-grid: #1f2a21;
+  --s1: #7fae3a; --s2: #3f95c9; --s3: #d9774a; --s4: #9b7fe0;
+}
+.stage-chart { padding: 18px 18px 4px; color: var(--ink); }
+.stage-chart .chart-data { display: none; }
+.stage-readout { display: flex; flex-wrap: wrap; gap: 10px 28px; padding: 6px 18px 12px; color: var(--ink); }
+.stage-readout small { display: block; color: var(--muted); font-size: .75rem; }
+.stage-readout strong { font-variant-numeric: tabular-nums; }
+
+/* Plain data tables inside laboratory panels. */
+.data-table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.data-table th, .data-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.data-table thead th { color: var(--muted); font-weight: 600; font-size: .78rem; }
+.data-table th[scope="row"], .data-table thead th:first-child, .data-table td:nth-child(2) { text-align: left; }
+.data-table tr:last-child > * { border-bottom: 0; }
+.data-table tr.bad td, .data-table tr.bad th { color: var(--warn); }
+.data-table tr[aria-current="true"] > * { background: var(--surface-raised); font-weight: 600; }
+.chart-panel .table-scroll { margin-top: 14px; }
+@media (max-width: 560px) {
+  .data-table { font-size: .78rem; }
+  .data-table th, .data-table td { padding: 7px 6px; white-space: normal; }
+}
+
+/* Encounter plane of the conjunction laboratory. */
+.encounter-plane { position: relative; min-width: 0; }
+.encounter-plane svg { display: block; }
+.ep-ellipse { fill: var(--s2); fill-opacity: .07; stroke: var(--s2); stroke-width: 1.4; }
+.ep-ellipse.sigma-2 { fill-opacity: .05; stroke-dasharray: 6 4; }
+.ep-ellipse.sigma-3 { fill-opacity: .03; stroke-dasharray: 2 4; }
+.ep-body { fill: var(--warn); fill-opacity: .25; stroke: var(--warn); stroke-width: 2; }
+.ep-miss { fill: var(--s2); stroke: var(--surface); stroke-width: 2; }
+.ep-after { fill: var(--s1); stroke: var(--surface); stroke-width: 2; }
+.ep-shift { stroke: var(--s1); stroke-width: 1.6; stroke-dasharray: 4 4; }
+.ep-label { fill: var(--ink); font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+
+/* Orbit determination: pass timeline and residual scatter. */
+.pass-timeline { position: relative; min-width: 0; }
+.pass-timeline svg { display: block; }
+.pt-name { fill: var(--ink); font-size: 12.5px; }
+.pt-rail { stroke: var(--line); stroke-width: 1; }
+.pt-pass { fill: var(--s1); }
+.rp-band { fill: var(--s1); fill-opacity: .06; }
+.rp-dot { stroke-width: 0; opacity: .75; }
+
+/* Follow-up studies inside a lab (station keeping, departure scan). */
+.study { display: grid; gap: 18px; padding: 24px; }
+.study h2 { margin: 0; font-size: 1.35rem; }
+.study-lead { margin: 0; color: var(--muted); max-width: 70ch; }
+.study-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 16px; align-items: end; }
+.study-form label { display: grid; gap: 6px; font-size: .86rem; color: var(--muted); }
+.study-form input { min-height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--bg); color: var(--ink); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.study-form .run-button { min-height: 42px; }
+.study-result { display: grid; gap: 18px; }
+.study-notices { margin: 0; padding-left: 18px; color: var(--muted); font-size: .84rem; }
+
+/* Moon mission budget: mass bar and Δv waterfall. */
+.mass-bar-wrap { display: grid; gap: 14px; }
+.mass-bar { position: relative; height: 46px; border-radius: 6px; overflow: hidden; background: var(--surface-muted); }
+.mass-seg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: filter .15s; }
+.mass-seg.active { filter: brightness(1.15); outline: 2px solid var(--ink); outline-offset: -2px; }
+.mass-seg span { color: #fff; font-size: .78rem; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); white-space: nowrap; }
+.mass-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 18px; margin: 0; padding: 0; list-style: none; font-size: .86rem; }
+.mass-legend li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 5px; color: var(--muted); }
+.mass-legend li.active { background: var(--surface-muted); color: var(--ink); }
+.mass-legend i { width: 12px; height: 12px; border-radius: 3px; }
+.mass-legend strong { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+.mass-legend small { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.waterfall { display: grid; gap: 6px; }
+.wf-row { display: grid; grid-template-columns: minmax(150px, 230px) 1fr 84px; gap: 14px; align-items: center; font-size: .88rem; }
+.wf-name { display: grid; color: var(--ink); }
+.wf-name small { color: var(--muted); font-size: .76rem; }
+.wf-track { position: relative; height: 18px; border-radius: 4px; background: var(--surface-muted); }
+.wf-bar { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--s2); }
+.wf-bar.launcher { background: var(--faint); }
+.wf-bar.margin { background: var(--warn); }
+.wf-row strong { text-align: right; font-variant-numeric: tabular-nums; }
+.wf-total { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 600; }
+@media (max-width: 640px) { .wf-row { grid-template-columns: 1fr 72px; } .wf-track { grid-column: 1 / -1; grid-row: 2; } .wf-total > span:empty { display: none; } }

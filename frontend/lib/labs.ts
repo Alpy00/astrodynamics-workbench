@@ -10,6 +10,9 @@ export const LAB_GROUPS = [
     { title: "Ground tracks", href: "/tools/ground-tracks", summary: "See where a satellite passes and when a ground station can contact it." },
     { title: "Eclipse & power", href: "/tools/eclipse-power", summary: "Find every eclipse and check that the battery survives the dark." },
     { title: "Rendezvous", href: "/tools/rendezvous", summary: "Plan a two-burn approach to another spacecraft and test its passive safety." },
+    { title: "Orbit determination", href: "/tools/orbit-determination", summary: "Fit an orbit to simulated station tracking and watch its uncertainty grow." },
+    { title: "Collision avoidance", href: "/tools/conjunction", summary: "Compute the probability of a collision and size the smallest burn that avoids it." },
+    { title: "Lifetime & disposal", href: "/tools/orbit-lifetime", summary: "Predict when drag brings a satellite down and plan the burn that meets the 5-year rule." },
   ] },
   { name: "Interplanetary", labs: [
     { title: "Earth–Mars transfers", href: "/tools/earth-mars", summary: "Search launch windows with a porkchop plot and inspect any transfer." },
@@ -20,7 +23,9 @@ export const LAB_GROUPS = [
   ] },
   { name: "Cislunar", labs: [
     { title: "Sun, Earth and Moon", href: "/tools/sun-earth-moon", summary: "See where the Earth and Moon are right now, or on any date, lit by the Sun." },
-    { title: "Earth–Moon transfers", href: "/tools/lunar-transfer", summary: "Compare a 4-day direct flight with a months-long low-energy route to the same lunar orbit." },
-    { title: "Earth–Moon orbits", href: "/tools/cislunar", summary: "Find halo, NRHO and Lyapunov orbits, then see how fast a small error grows." },
+    { title: "Earth–Moon transfers", href: "/tools/lunar-transfer", summary: "Compare a 4-day direct flight with a months-long low-energy route, and scan the month for the cheapest day." },
+    { title: "Earth–Moon orbits", href: "/tools/cislunar", summary: "Find halo, NRHO and Lyapunov orbits, see how fast errors grow and what holding them costs." },
+    { title: "Lunar landing", href: "/tools/lunar-landing", summary: "Fly a guided powered descent and see what an altitude error does to the landing." },
+    { title: "Moon mission budget", href: "/tools/moon-mission", summary: "Join transfer, orbit insertion and landing into one Δv and mass budget." },
   ] },
 ] as const;

@@ -1,5 +1,19 @@
 # Workbench tasks
 
+## Completed — 2026-12-19 (1.0.0)
+
+- Lunar landing: DOI, energy-optimal guided braking, terminal descent, altitude-error study (HAKUTO-R
+  class), site Sun and Earth elevation.
+- Moon mission budget: transfer + landing in one Δv and mass budget, one or two stages, closed mass loop,
+  payload and margin sensitivity.
+- Collision avoidance: TCA, encounter-plane Pc with Chan and Monte Carlo checks, dilution, minimum
+  along-track or radial burn verified by exact propagation.
+- Orbit determination: simulated range/range-rate from eight real sites, Levenberg–Marquardt batch
+  least squares, residuals, covariance propagation, unmodelled J2.
+- Lifetime and disposal: Vallado atmosphere, orbit-averaged drag, FCC/IADC rules, minimum disposal burn.
+- Departure-date scan in Earth–Moon transfers; halo/NRHO station-keeping Monte Carlo in Earth–Moon orbits.
+- New charts (encounter plane, pass timeline, residuals, mass bar, Δv waterfall) and illustrated cards.
+
 ## Completed — 2026-12-19
 
 - Add the Earth–Moon transfer laboratory: direct and low-energy transfers to a lunar orbit in a
@@ -39,8 +53,9 @@
 
 - Model finite-distance departure and encounter states before including correction reserves in the budget.
 - Earth–Moon transfer that arrives on a halo orbit or NRHO instead of a circular lunar orbit.
-- Scan the Earth–Moon transfer over a range of departure dates.
-- Station-keeping cost for halo orbits and NRHOs, then refinement in an ephemeris model.
+- Refine station keeping in an ephemeris model (Sun, lunar eccentricity).
+- Add an Earth-rotating atmosphere and measured solar indices to the lifetime study.
+- Sequential (Kalman) orbit determination and real tracking-data import.
 
 ## Completed — 2026-09-05
 

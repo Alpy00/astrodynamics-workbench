@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChartPanel, Choice, Lab, Readout, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
 import { format, LineChart, useWidth } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
+import { StationKeeping } from "@/components/labs/station-keeping";
 import { sampleAt, SpaceScene, type SceneMarker, type SceneTrack } from "@/components/space-scene";
 
 interface Grid { x_km: [number, number]; y_km: [number, number]; rows: string[] }
@@ -114,6 +115,7 @@ function Results({ data }: { data: Result }) {
       </ChartPanel>
     </div>
     <EnergyMap data={data} />
+    <StationKeeping key={`${data.point}-${data.family}-${orbit.period_days}`} point={data.point} family={data.family} periodDays={orbit.period_days} />
   </>;
 }
 

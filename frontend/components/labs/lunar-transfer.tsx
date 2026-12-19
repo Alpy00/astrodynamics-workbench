@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { ChartPanel, Choice, Lab, Readout, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
 import { format, LineChart } from "@/components/line-chart";
+import { DepartureScan } from "@/components/labs/departure-scan";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { sampleAt, SpaceScene, type SceneArrow, type SceneMover, type SceneTrack } from "@/components/space-scene";
 import { calculate } from "@/lib/api";
@@ -198,6 +199,7 @@ function Results({ direct, values }: { direct: Transfer; values: LabValues }) {
     ]} />
     <Comparison direct={direct} slow={slow} search={search} />
     <Distance key={slow ? "both" : "direct"} transfers={slow ? [direct, slow] : [direct]} />
+    <DepartureScan key={JSON.stringify(payload(values))} body={payload(values)} />
     <details className="panel lab-model">
       <summary>Initial states for re-propagation</summary>
       <p>Earth-centred ICRS axes, km and km/s, at the TLI epoch {direct.departure_utc} (TDB evaluation). Integrate with point-mass Earth, Moon and Sun to reproduce each path. The low-energy state needs every digit.</p>

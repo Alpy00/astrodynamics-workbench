@@ -248,3 +248,40 @@ def test_route():
         "/api/v1/lunar-transfer/design", json={"departure_utc": DEPARTURE, "extra": 1}
     )
     assert unknown.status_code == 422
+
+
+def test_departure_scan_skips_failed_dates(monkeypatch):
+    from astrodynamics import lunar_transfer
+    from astrodynamics.exceptions import TransferNotFoundError
+
+    def fake(design, kind):
+        day = int(design.departure_utc[8:10])
+        if day == 9:
+            raise TransferNotFoundError("no transfer")
+        return {
+            "arrival_utc": design.departure_utc,
+            "flight_days": 4.5,
+            "tli": {"delta_v_km_s": 3.13 - day * 1e-3, "c3_km2_s2": -2.0},
+            "loi": {"delta_v_km_s": 0.82, "propellant_kg": 230.0},
+            "trajectory": {"moon_inertial_km": [[384_400.0, 0.0, 0.0]]},
+        }
+
+    monkeypatch.setattr(lunar_transfer, "_cached", fake)
+    design = lunar_transfer.TransferDesign("2027-03-08T00:00:00Z")
+    result = lunar_transfer.scan_direct_departures(design, span_days=3, step_days=1)
+    assert [row["solved"] for row in result["dates"]] == [True, False, True, True]
+    assert result["dates"][1]["reason"] == "no transfer"
+    assert result["best_index"] == 3
+    with pytest.raises(ValidationError):
+        lunar_transfer.scan_direct_departures(design, span_days=60, step_days=1)
+
+
+def test_departure_scan_route():
+    response = TestClient(app).post(
+        "/api/v1/lunar-transfer/scan",
+        json={"departure_utc": "2027-03-08T06:00:00Z", "span_days": 1, "step_days": 1},
+    )
+    assert response.status_code == 200
+    rows = response.json()["dates"]
+    assert len(rows) == 2 and all(row["solved"] for row in rows)
+    assert 3.0 < rows[0]["tli_delta_v_km_s"] < 3.3

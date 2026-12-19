@@ -1,18 +1,41 @@
 # Astrodynamics Workbench
 
-Astrodynamics Workbench contains fifteen educational laboratories and a Mission Builder. Change the
+Astrodynamics Workbench contains twenty educational laboratories and a Mission Builder. Change the
 inputs, watch the orbit in an interactive 3D scene, and read how each number was calculated.
 
 | Orbits | Earth operations | Interplanetary | Cislunar |
 | --- | --- | --- | --- |
 | Orbital elements | Ground tracks and station contacts | Earth–Mars transfer search | Sun, Earth and Moon (live or any date) |
-| Hohmann, bi-elliptic and plane-change maneuvers | Eclipse and power | Venus gravity assist | Earth–Moon orbits (halo, NRHO, Lyapunov) |
-| Numerical propagation | Orbital rendezvous | Low-thrust transfer | Earth–Moon transfers (direct and low-energy) |
-| Perturbations (J₂, drag, Moon, Sun) | | Mars arrival and aerobraking | |
-| | | Delivery accuracy (Monte Carlo) | |
+| Hohmann, bi-elliptic and plane-change maneuvers | Eclipse and power | Venus gravity assist | Earth–Moon transfers and departure window |
+| Numerical propagation | Orbital rendezvous | Low-thrust transfer | Earth–Moon orbits and station keeping |
+| Perturbations (J₂, drag, Moon, Sun) | Orbit determination | Mars arrival and aerobraking | Lunar landing |
+| | Collision avoidance | Delivery accuracy (Monte Carlo) | Moon mission budget |
+| | Lifetime and disposal | | |
 
 The home page opens on the orbital-elements workspace. Every laboratory lists its equations, units,
 reference frame and limits. The models are for learning and preliminary study, not flight operations.
+
+## New in 1.0.0
+
+Version 1.0 adds the daily work of mission analysis and flight dynamics:
+
+- **Lunar landing** flies a guided powered descent from lunar orbit. It shows what a wrong altitude
+  estimate does to the landing, as on HAKUTO-R Mission 1, and when the site has sunlight and Earth in view.
+- **Moon mission budget** joins the transfer, lunar orbit insertion and landing into one Δv and mass
+  budget. It sizes one or two stages and shows how payload and margin drive the launch mass.
+- **Collision avoidance** finds the closest approach between two satellites and computes the probability
+  of collision on the encounter plane. It sizes the smallest along-track or radial burn that makes the
+  pass safe.
+- **Orbit determination** simulates range and range-rate tracking from real station sites and fits the
+  orbit by batch least squares. It then compares the covariance with the true error.
+- **Lifetime and disposal** follows drag decay for decades, checks the FCC 5-year and IADC 25-year rules
+  and sizes the disposal burn.
+- **Earth–Moon transfers** can scan a month of departure dates. **Earth–Moon orbits** adds a
+  station-keeping Monte Carlo for halo orbits and NRHOs.
+- New charts: an encounter-plane plot, a tracking-pass timeline, residual scatter, a mass breakdown bar
+  and a Δv waterfall. Follow-up studies run inside the laboratories.
+
+Models, default cases and checks are in [docs/MISSION_OPERATIONS_LABS.md](docs/MISSION_OPERATIONS_LABS.md).
 
 ## New in 0.9.0
 
@@ -59,7 +82,7 @@ Download the ZIP for your system from [GitHub Releases](https://github.com/Alpy0
 | macOS 14 or later on Apple Silicon (M-series) | Move **Astrodynamics Workbench.app** to Applications and double-click it. |
 | Windows 10 or 11 x64 | Open **Astrodynamics Workbench.exe** inside the extracted folder. Keep the runtime and web folders beside it. |
 
-Both packages include Python, the scientific libraries, Mission Builder and all fifteen laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
+Both packages include Python, the scientific libraries, Mission Builder and all twenty laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
 
 ## Try Mars 2033
 
@@ -112,7 +135,9 @@ framework-independent astrodynamics package
         ├── Powered Venus flyby and Sims-Flanagan low-thrust optimization
         ├── Mars B-plane targeting, aerobraking and Monte Carlo delivery
         ├── Two-burn rendezvous, conical eclipses and battery balance
-        └── Earth–Moon CR3BP periodic orbits, continuation and manifolds
+        ├── Earth–Moon CR3BP periodic orbits, continuation, manifolds and station keeping
+        ├── Four-body Earth–Moon transfers, guided lunar landing and mission budgets
+        └── Conjunction probability, batch orbit determination and drag lifetime
 ```
 
 Internal scientific units are km, km/s, s, rad, km³/s², and km²/s² for C3. Earth and Mars
@@ -200,6 +225,13 @@ produce small differences while preserving the validated launch-window region.
 - `POST /api/v1/cislunar/analyze`
 - `POST /api/v1/sun-earth-moon/analyze` returns positions, orientations and lighting for a UTC window.
 - `POST /api/v1/lunar-transfer/design` designs a direct or low-energy transfer to a lunar orbit.
+- `POST /api/v1/lunar-transfer/scan` solves the direct transfer for a series of departure dates.
+- `POST /api/v1/cislunar/station-keeping` runs the halo/NRHO station-keeping Monte Carlo.
+- `POST /api/v1/lunar-landing/plan` plans DOI, guided braking and terminal descent with site light.
+- `POST /api/v1/lunar-mission/plan` closes the Moon mission Δv and mass budget.
+- `POST /api/v1/conjunction/assess` computes the collision probability and the avoidance burn.
+- `POST /api/v1/orbit-determination/fit` fits an orbit to simulated station tracking.
+- `POST /api/v1/orbit-lifetime/plan` predicts drag lifetime and sizes the disposal burn.
 - Interactive OpenAPI documentation: `/docs`
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [PROJECT_PLAN.md](PROJECT_PLAN.md), and
@@ -238,4 +270,4 @@ Install Node.js 22, Python 3.12 and uv. From the repository root on macOS or in 
 python desktop/build.py --target macOS-arm64     # or Windows-x64
 ```
 
-The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v0.9.0`) to publish both verified archives.
+The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v1.0.0`) to publish both verified archives.

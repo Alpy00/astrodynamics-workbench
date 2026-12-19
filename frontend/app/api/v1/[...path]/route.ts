@@ -10,6 +10,8 @@ const endpoints = new Set([
   "rendezvous/plan", "eclipse-power/analyze", "cislunar/analyze", "sun-earth-moon/analyze", "lunar-transfer/design",
   "orbital-elements/state-to-elements", "orbital-elements/elements-to-state",
   "maneuvers/analyze", "propagation/analyze", "perturbations/analyze", "ground-tracks/analyze",
+  "lunar-transfer/scan", "lunar-landing/plan", "lunar-mission/plan", "cislunar/station-keeping",
+  "conjunction/assess", "orbit-determination/fit", "orbit-lifetime/plan",
 ]);
 
 export async function POST(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {

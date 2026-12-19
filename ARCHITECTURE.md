@@ -154,6 +154,27 @@ departures, corrects them with Newton's method and returns sampled paths in iner
 rotating axes, an arrival view in perilune axes and the burn budget. The page only resamples and
 draws those samples; it does not integrate.
 
+## Mission design and operations data flow — 2026-12-19
+
+Five laboratories and two follow-up studies keep the same boundary.
+
+| Page | Route | Science | Notes |
+| --- | --- | --- | --- |
+| `lunar-landing.tsx` | `lunar-landing/plan` | `lunar_landing.py` | Guidance, RK4 braking, site light |
+| `lunar-mission.tsx` | `lunar-mission/plan` | `lunar_mission.py` | Calls `lunar_transfer` and `lunar_landing`; closes the mass loop |
+| `conjunction.tsx` | `conjunction/assess` | `conjunction.py` | Kepler propagation and STM; Pc quadrature |
+| `orbit-determination.tsx` | `orbit-determination/fit` | `orbit_determination.py` | Station rotation from `ground_tracks`; Kepler STM partials |
+| `orbit-lifetime.tsx` | `orbit-lifetime/plan` | `orbit_lifetime.py` | Averaged drag equations, disposal search |
+| `departure-scan.tsx` (in the transfer lab) | `lunar-transfer/scan` | `lunar_transfer.scan_direct_departures` | One cached solve per date; failures are listed |
+| `station-keeping.tsx` (in the CR3BP lab) | `cislunar/station-keeping` | `station_keeping.py` | Uses `cr3bp` families, monodromy and equations |
+
+`lunar_mission.py` is the only module that composes other laboratories. It calls their public functions,
+so their caches and validation apply unchanged. Every new module keeps a bounded `lru_cache` of
+frozen designs and returns deep copies. Random draws (tracking noise, navigation and burn errors) use
+`numpy.random.default_rng` with a seed from the request, so results are reproducible. The follow-up
+studies post from their own small forms with the shared `calculate` helper. The Next.js proxy
+allow-lists every new route.
+
 ## Testing strategy
 
 The backend suite covers units, barycentric-to-heliocentric frame conversion, Lambert endpoint

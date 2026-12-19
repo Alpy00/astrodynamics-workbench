@@ -1,21 +1,31 @@
 """Thin routes for the mission-design, Earth-operations, cislunar and sky laboratories."""
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.routes.earth_labs import EarthOrbitRequest
 from astrodynamics.cislunar import CislunarDesign, analyze_cislunar_orbit
+from astrodynamics.conjunction import ConjunctionDesign, assess_conjunction
 from astrodynamics.cr3bp import NRHO_9_2_PERIOD_DAYS
 from astrodynamics.dispersion import DispersionStudy, simulate_dispersion
 from astrodynamics.eclipse_power import PowerSystem, analyze_eclipse_power
 from astrodynamics.gravity_assist import search_gravity_assist
 from astrodynamics.low_thrust import LowThrustDesign, design_low_thrust
-from astrodynamics.lunar_transfer import TransferDesign, design_lunar_transfer
+from astrodynamics.lunar_landing import LandingDesign, plan_lunar_landing
+from astrodynamics.lunar_mission import MissionDesign, plan_lunar_mission
+from astrodynamics.lunar_transfer import (
+    TransferDesign,
+    design_lunar_transfer,
+    scan_direct_departures,
+)
 from astrodynamics.mars_arrival import MarsArrivalDesign, plan_mars_arrival
+from astrodynamics.orbit_determination import TrackingDesign, determine_orbit
+from astrodynamics.orbit_lifetime import LifetimeDesign, plan_orbit_lifetime
 from astrodynamics.rendezvous import RendezvousDesign, plan_rendezvous
+from astrodynamics.station_keeping import StationKeepingDesign, plan_station_keeping
 from astrodynamics.sun_earth_moon import SkyRequest, analyze_sun_earth_moon
 
 router = APIRouter(prefix="/api/v1", tags=["Advanced laboratories"])
@@ -187,3 +197,153 @@ def sun_earth_moon(request: SunEarthMoonRequest):
 def lunar_transfer(request: LunarTransferRequest):
     design = TransferDesign(**request.model_dump(exclude={"kind"}))
     return design_lunar_transfer(design, request.kind)
+
+
+class LunarTransferScanRequest(LunarTransferRequest):
+    span_days: float = 28
+    step_days: float = 2
+
+
+@router.post("/lunar-transfer/scan")
+def lunar_transfer_scan(request: LunarTransferScanRequest):
+    values = request.model_dump(exclude={"kind", "span_days", "step_days"})
+    return scan_direct_departures(TransferDesign(**values), request.span_days, request.step_days)
+
+
+class LunarLandingRequest(StrictRequest):
+    landing_utc: str = "2027-04-14T12:00:00Z"
+    site_latitude_deg: float = 0.674
+    site_longitude_deg: float = 23.473
+    orbit_altitude_km: float = 100
+    perilune_altitude_km: float = 15
+    gate_altitude_m: float = 100
+    touchdown_speed_m_s: float = 1.5
+    initial_mass_kg: float = 1000
+    dry_mass_kg: float = 450
+    max_thrust_n: float = 3000
+    min_throttle: float = 0.1
+    isp_s: float = 320
+    altitude_bias_m: float = 0
+    safe_speed_m_s: float = 3
+
+
+@router.post("/lunar-landing/plan")
+def lunar_landing(request: LunarLandingRequest):
+    return plan_lunar_landing(LandingDesign(**request.model_dump()))
+
+
+class ConjunctionRequest(StrictRequest):
+    epoch_utc: str = "2027-03-01T00:00:00Z"
+    hours_to_tca: float = 30
+    altitude_km: float = 550
+    primary_inclination_deg: float = 53
+    primary_raan_deg: float = 0
+    secondary_inclination_deg: float = 97.6
+    secondary_raan_deg: float = 40
+    miss_radial_m: float = 60
+    miss_cross_m: float = 120
+    primary_sigma_m: Vector = Field(default_factory=lambda: [10, 80, 8])
+    secondary_sigma_m: Vector = Field(default_factory=lambda: [40, 400, 30])
+    hard_body_radius_m: float = 15
+    pc_threshold: float = 1e-4
+    lead_hours: float = 12
+    burn_direction: Literal["along-track", "radial"] = "along-track"
+
+
+@router.post("/conjunction/assess")
+def conjunction(request: ConjunctionRequest):
+    values = request.model_dump()
+    values["primary_sigma_m"] = tuple(values["primary_sigma_m"])
+    values["secondary_sigma_m"] = tuple(values["secondary_sigma_m"])
+    return assess_conjunction(ConjunctionDesign(**values))
+
+
+class OrbitDeterminationRequest(StrictRequest):
+    perigee_altitude_km: float = 500
+    apogee_altitude_km: float = 520
+    inclination_deg: float = 97.4
+    raan_deg: float = 30
+    argument_of_periapsis_deg: float = 0
+    true_anomaly_deg: float = 0
+    epoch_utc: str = "2027-03-01T00:00:00Z"
+    tracking_hours: float = 24
+    prediction_hours: float = 24
+    stations: list[str] = Field(default_factory=lambda: ["kiruna", "svalbard"], max_length=8)
+    measurements: Literal["range-and-rate", "range", "range-rate"] = "range-and-rate"
+    range_sigma_m: float = 5
+    range_rate_sigma_mm_s: float = 1
+    interval_s: float = 30
+    min_elevation_deg: float = 10
+    initial_error_km: float = 5
+    initial_error_m_s: float = 5
+    truth_j2: bool = False
+    seed: int = 1
+
+
+@router.post("/orbit-determination/fit")
+def orbit_determination(request: OrbitDeterminationRequest):
+    values = request.model_dump()
+    values["stations"] = tuple(dict.fromkeys(values["stations"]))
+    return determine_orbit(TrackingDesign(**values))
+
+
+class OrbitLifetimeRequest(StrictRequest):
+    perigee_altitude_km: float = 550
+    apogee_altitude_km: float = 550
+    mass_kg: float = 150
+    drag_area_m2: float = 1
+    drag_coefficient: float = 2.2
+    density_factor: float = 1
+    start_utc: str = "2027-01-01T00:00:00Z"
+    rule: Literal["fcc-5", "iadc-25"] = "fcc-5"
+    isp_s: float = 220
+
+
+@router.post("/orbit-lifetime/plan")
+def orbit_lifetime(request: OrbitLifetimeRequest):
+    return plan_orbit_lifetime(LifetimeDesign(**request.model_dump()))
+
+
+class StationKeepingRequest(StrictRequest):
+    point: Literal[1, 2] = 2
+    family: Literal["northern-halo", "southern-halo"] = "southern-halo"
+    period_days: float = NRHO_9_2_PERIOD_DAYS
+    revolutions: int = 10
+    trials: int = 40
+    nav_position_km: float = 1
+    nav_velocity_cm_s: float = 1
+    execution_percent: float = 2
+    pointing_deg: float = 1
+    seed: int = 7
+
+
+@router.post("/cislunar/station-keeping")
+def station_keeping(request: StationKeepingRequest):
+    return plan_station_keeping(StationKeepingDesign(**request.model_dump()))
+
+
+class LunarMissionRequest(StrictRequest):
+    departure_utc: str = "2027-03-08T06:00:00Z"
+    parking_altitude_km: float = 200
+    parking_inclination_deg: float = 28.5
+    lunar_altitude_km: float = 100
+    direct_days: float = 4.5
+    loiter_days: float = 2
+    site_latitude_deg: float = 0.674
+    site_longitude_deg: float = 23.473
+    payload_kg: float = 100
+    architecture: Literal["single", "two-stage"] = "single"
+    lander_dry_kg: float = 300
+    carrier_dry_kg: float = 150
+    tank_fraction: float = 0.1
+    isp_s: float = 320
+    thrust_to_weight: float = 1.8
+    tcm_m_s: float = 30
+    hover_s: float = 30
+    margin_percent: float = 5
+    launcher_capacity_kg: float = 2500
+
+
+@router.post("/lunar-mission/plan")
+def lunar_mission(request: LunarMissionRequest):
+    return plan_lunar_mission(MissionDesign(**request.model_dump()))

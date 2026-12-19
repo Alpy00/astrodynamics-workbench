@@ -25,19 +25,23 @@ the Moon's distance, where the Sun's tide raises perigee to the lunar orbit.
 """
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 
 import erfa
 import numpy as np
-from astropy.time import Time
+from astropy.time import Time, TimeDelta
 from scipy.integrate import RK45, solve_ivp
 from scipy.interpolate import CubicSpline
 from scipy.optimize import brentq
 
 from astrodynamics.constants import DAY_S, STANDARD_GRAVITY_KM_S2, SUN_MU_KM3_S2
 from astrodynamics.earth_labs import EARTH_MU, MOON_MU, parse_epoch
-from astrodynamics.exceptions import TransferNotFoundError, ValidationError
+from astrodynamics.exceptions import (
+    AstrodynamicsError,
+    TransferNotFoundError,
+    ValidationError,
+)
 from astrodynamics.sun_earth_moon import (
     EARTH_EQUATORIAL_RADIUS_KM,
     ICRS_TO_ECLIPTIC,
@@ -81,6 +85,7 @@ TRAJECTORY_SAMPLES = 361
 ARRIVAL_SAMPLES = 121
 ARRIVAL_VIEW_KM = 12_000.0
 RING_SAMPLES = 97
+SCAN_MAX_DATES = 16
 
 
 @dataclass(frozen=True)
@@ -737,3 +742,70 @@ def design_lunar_transfer(design: TransferDesign, kind: str = "direct") -> dict:
         "uses the Moon's IAU equator.",
     ]
     return result
+
+
+def scan_direct_departures(
+    design: TransferDesign, span_days: float = 28.0, step_days: float = 2.0
+) -> dict:
+    """Solve the direct transfer for departures every ``step_days`` over ``span_days``.
+
+    Each date is an independent solve with the design's targets; a date without a solution
+    is reported with its reason and does not stop the scan. Speeds km/s, C3 km²/s², the
+    Moon's distance from Earth at arrival in km.
+    """
+    if not (np.isfinite(span_days) and np.isfinite(step_days)):
+        raise ValidationError("Scan span and step must be finite numbers.")
+    if not 1 <= span_days <= 60 or not 0.25 <= step_days <= 10:
+        raise ValidationError("Scan span must be 1-60 days and the step 0.25-10 days.")
+    count = int(np.floor(span_days / step_days + 1e-9)) + 1
+    if count > SCAN_MAX_DATES:
+        raise ValidationError(
+            f"A scan covers at most {SCAN_MAX_DATES} dates; use a longer step or shorter span."
+        )
+    design.validate()
+    start = parse_epoch(design.departure_utc)
+    if (start + TimeDelta(span_days, format="jd")).utc.ymdhms.year > 2099:
+        raise ValidationError("The scan must end before 2100.")
+    rows = []
+    for k in range(count):
+        iso = (start + TimeDelta(k * step_days, format="jd")).utc.isot[:19] + "Z"
+        try:
+            result = _cached(replace(design, departure_utc=iso), "direct")
+        except AstrodynamicsError as error:
+            rows.append({"departure_utc": iso, "solved": False, "reason": str(error)})
+            continue
+        moon = np.array(result["trajectory"]["moon_inertial_km"][-1])
+        tli, loi = result["tli"]["delta_v_km_s"], result["loi"]["delta_v_km_s"]
+        rows.append(
+            {
+                "departure_utc": iso,
+                "solved": True,
+                "arrival_utc": result["arrival_utc"],
+                "flight_days": result["flight_days"],
+                "tli_delta_v_km_s": tli,
+                "loi_delta_v_km_s": loi,
+                "total_delta_v_km_s": round(tli + loi, 5),
+                "c3_km2_s2": result["tli"]["c3_km2_s2"],
+                "loi_propellant_kg": result["loi"]["propellant_kg"],
+                "moon_distance_km": round(float(np.linalg.norm(moon)), 1),
+            }
+        )
+    solved = [i for i, row in enumerate(rows) if row["solved"]]
+    if not solved:
+        raise TransferNotFoundError(
+            "No direct transfer was found on any date of the scan; change the parking orbit "
+            "or the lunar orbit."
+        )
+    best = min(solved, key=lambda i: rows[i]["total_delta_v_km_s"])
+    return {
+        "dates": rows,
+        "best_index": best,
+        "span_days": span_days,
+        "step_days": step_days,
+        "frame": "Earth-centred ICRS for the solves; TDB evaluation",
+        "notices": [
+            "Each date is a separate direct-transfer solve with the same flight time, parking "
+            "orbit and lunar orbit; launch-site timing is not modelled.",
+            "Point-mass Earth, Moon and Sun with the Astropy built-in ephemeris.",
+        ],
+    }

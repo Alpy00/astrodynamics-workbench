@@ -3,8 +3,28 @@
 ## Product
 
 A transparent orbital-mechanics laboratory for undergraduate students and preliminary engineering
-studies. The current release contains fifteen laboratories and Mission Builder. Their equations, units, frames,
+studies. The current release contains twenty laboratories and Mission Builder. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
+
+## Version 1.0 — mission design and operations — 2026-12-19
+
+Version 1.0.0 adds five laboratories:
+
+- Lunar landing with altitude-error and site-light studies.
+- Moon mission Δv and mass budget.
+- Collision avoidance with probability of collision and burn sizing.
+- Batch orbit determination from simulated station tracking.
+- Orbit lifetime with FCC/IADC disposal planning.
+
+The Earth–Moon transfer laboratory gains a departure-date scan. The CR3BP laboratory gains a station-keeping Monte
+Carlo. Details are in [docs/MISSION_OPERATIONS_LABS.md](docs/MISSION_OPERATIONS_LABS.md).
+
+Recommended next steps:
+
+- Transfers that arrive on halo orbits or NRHOs.
+- Ephemeris-model station keeping.
+- A rotating atmosphere with measured solar indices.
+- Sequential orbit determination.
 
 ## Earth–Moon transfers — 2026-12-19
 
@@ -78,7 +98,14 @@ documents the two-body scope and cross-checks. The budget model currently exclud
 10. **Delivery accuracy.** Seeded Monte Carlo delivery through two trajectory corrections.
 11. **Orbital rendezvous.** Two burns corrected for two-body motion, with a missed-burn check.
 12. **Eclipse and power.** Conical shadow, battery balance and a yearly eclipse survey.
-13. **Earth–Moon orbits.** CR3BP halo, NRHO and Lyapunov families, error growth and manifolds.
+13. **Earth–Moon orbits.** CR3BP halo, NRHO and Lyapunov families, error growth, manifolds and station keeping.
+14. **Sun, Earth and Moon.** Live or any-date geometry with IAU orientations, phases and overhead points.
+15. **Earth–Moon transfers.** Direct and low-energy transfers in a four-body model, with a departure-date scan.
+16. **Lunar landing.** DOI, guided braking, terminal descent, altitude-error study and site light.
+17. **Moon mission budget.** Transfer and landing joined into a staged Δv and mass budget.
+18. **Collision avoidance.** Encounter-plane probability of collision, dilution and minimum avoidance burn.
+19. **Orbit determination.** Simulated station tracking and batch least squares with covariance prediction.
+20. **Lifetime and disposal.** Orbit-averaged drag decay, FCC/IADC compliance and disposal burn.
 
 ## Completed release work — 2026-09-05
 

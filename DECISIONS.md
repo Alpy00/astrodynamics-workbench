@@ -1,5 +1,32 @@
 # Architecture decision log
 
+## 2026-12-19 — Version 1.0: mission design and operations laboratories
+
+- **Decision:** Add lunar landing, Moon mission budget, collision avoidance, orbit determination, and
+  lifetime and disposal laboratories. Add a departure scan to the transfer lab and a station-keeping
+  study to the CR3BP lab. Release them as 1.0.0.
+- **Conventions:**
+  - The landing frame is Moon-centred inertial in the descent plane. The Moon is a non-rotating
+    sphere. Altitude errors are a constant bias seen only by guidance.
+  - Conjunctions use RTN 1σ inputs. Pc is the 2-D Gaussian over the combined hard-body circle on the
+    plane normal to the relative velocity. Avoidance burns are rounded up to 0.1 mm/s.
+  - Orbit determination keeps the Earth labs' mean-of-epoch axes and IAU 2006/2000A station rotation.
+    Tracking data are simulated with a seeded Gaussian and always labelled as simulated.
+  - Lifetime uses the Vallado (2013) exponential table times one activity factor. Re-entry is a
+    perigee below 120 km. The reported years are Julian years of 365.25 days.
+  - Station keeping is Floquet-mode targeting once per revolution at the x–z plane crossing, in CR3BP
+    non-dimensional units, with km, cm/s and days at the boundary.
+  - The mission budget's stage inert mass is a fixed dry mass plus a tank fraction of the propellant.
+    The launcher capacity is a user input, never a vehicle's published performance.
+- **Reason:** These are the routine tasks of a mission analyst and flight-dynamics engineer. Each
+  reuses validated pieces (Kepler STM, CR3BP monodromy, four-body transfer, station rotation).
+- **Consequences:**
+  - The transfer scan and the mission budget run several full solves, from 3 to 25 s, and are
+    cached.
+  - A failed scan date or Monte Carlo trial is reported and does not stop the study.
+  - The desktop archive check now expects twenty laboratory pages.
+  - Details are in [docs/MISSION_OPERATIONS_LABS.md](docs/MISSION_OPERATIONS_LABS.md).
+
 ## 2026-12-19 — Design Earth–Moon transfers in a geocentric four-body model
 
 - **Decision:** Add `lunar_transfer.py` behind one thin route. It designs direct and low-energy transfers in a
