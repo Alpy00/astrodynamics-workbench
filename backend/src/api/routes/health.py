@@ -11,4 +11,4 @@ router = APIRouter(tags=["health"])
 def health() -> HealthResponse:
     """Report process availability without performing a scientific calculation."""
 
-    return HealthResponse(status="ok", service="astrodynamics-workbench-api", version="0.7.0")
+    return HealthResponse(status="ok", service="astrodynamics-workbench-api", version="0.8.0")

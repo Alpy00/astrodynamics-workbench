@@ -3,12 +3,12 @@
 ## Product
 
 A transparent orbital-mechanics laboratory for undergraduate students and preliminary engineering
-studies. The working tree contains fourteen laboratories and Mission Builder. Their equations, units, frames,
+studies. The current release contains fourteen laboratories and Mission Builder. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
 
 ## Sun, Earth and Moon — 2026-12-19
 
-After 0.7.0, a laboratory shows the Sun, Earth and Moon at the current instant or any time from 1972 to
+Version 0.8.0 adds a laboratory that shows the Sun, Earth and Moon at the current instant or any time from 1972 to
 2099: textured globes with IAU orientations, the Moon's phase and libration, overhead points and the
 next lunar phases. Positions are checked against JPL Horizons and almanac phase times. Details are in
 [docs/SUN_EARTH_MOON_LAB.md](docs/SUN_EARTH_MOON_LAB.md). A higher-accuracy lunar ephemeris (a bundled

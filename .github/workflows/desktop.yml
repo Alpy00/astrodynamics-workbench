@@ -118,6 +118,6 @@ jobs:
           test -s "$mac" && test -s "$win"
           gh release create "$TAG" "$mac" "$win" --repo "$REPO" --target "$GITHUB_SHA" \
             --title "Astrodynamics Workbench ${TAG#v}" \
-            --notes "New Earth–Moon orbits laboratory: halo, near-rectilinear halo (NRHO) and Lyapunov orbits of the Earth–Moon three-body problem. It shows each orbit family, how fast a small velocity error grows without correction burns, the stable and unstable manifolds, and where the orbit's energy allows it to go. The Gateway-like 9:2 NRHO is the default example.
+            --notes "New Sun, Earth and Moon laboratory: see where Earth and the Moon are right now, or at any time from 1972 to 2099, as NASA-textured globes with their true orientation and sunlight. Follow the live clock or a time-lapse and read the Moon's phase, libration, the next lunar phases and the points where the Sun and Moon are overhead. Five views: Earth, Earth and Moon, around the Sun, the Moon from Earth, and a day-and-night map. Version 0.7.0 added the Earth–Moon orbits laboratory for halo, NRHO and Lyapunov orbits.
 
           Extract the archive for your system. Open the .app on Apple Silicon (macOS 14+) or the .exe on Windows x64 with WebView2. Both include the scientific Python runtime. These builds are unsigned. The transfer and capture models are for educational estimates."

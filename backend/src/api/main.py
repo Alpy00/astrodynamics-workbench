@@ -17,7 +17,7 @@ settings = get_settings()
 
 app = FastAPI(
     title="Astrodynamics Workbench API",
-    version="0.7.0",
+    version="0.8.0",
     description=(
         "Documented scientific API. Internal units: km, km/s, s, rad, km^3/s^2; "
         "dates explicitly state their time-scale treatment in response diagnostics."
