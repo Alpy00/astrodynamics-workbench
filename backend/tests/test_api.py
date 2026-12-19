@@ -13,7 +13,7 @@ def test_health_endpoint() -> None:
     assert response.json() == {
         "status": "ok",
         "service": "astrodynamics-workbench-api",
-        "version": "0.6.0",
+        "version": "0.7.0",
     }
 
 

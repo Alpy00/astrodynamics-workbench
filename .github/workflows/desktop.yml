@@ -118,6 +118,6 @@ jobs:
           test -s "$mac" && test -s "$win"
           gh release create "$TAG" "$mac" "$win" --repo "$REPO" --target "$GITHUB_SHA" \
             --title "Astrodynamics Workbench ${TAG#v}" \
-            --notes "Six new laboratories: Venus gravity assist, low-thrust transfer, Mars arrival with aerobraking, delivery accuracy, orbital rendezvous, and eclipse and power. Every laboratory also has a new interactive 3D scene, smoother playback with speed control, and clearer charts.
+            --notes "New Earth–Moon orbits laboratory: halo, near-rectilinear halo (NRHO) and Lyapunov orbits of the Earth–Moon three-body problem. It shows each orbit family, how fast a small velocity error grows without correction burns, the stable and unstable manifolds, and where the orbit's energy allows it to go. The Gateway-like 9:2 NRHO is the default example.
 
           Extract the archive for your system. Open the .app on Apple Silicon (macOS 14+) or the .exe on Windows x64 with WebView2. Both include the scientific Python runtime. These builds are unsigned. The transfer and capture models are for educational estimates."

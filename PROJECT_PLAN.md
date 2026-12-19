@@ -3,12 +3,12 @@
 ## Product
 
 A transparent orbital-mechanics laboratory for undergraduate students and preliminary engineering
-studies. The current work contains thirteen laboratories and Mission Builder. Their equations, units, frames,
+studies. The current release contains thirteen laboratories and Mission Builder. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
 
 ## Cislunar laboratory — 2026-12-19
 
-The Earth–Moon orbits laboratory fills the reserved CR3BP module. It computes Lyapunov and halo
+Version 0.7.0 adds the Earth–Moon orbits laboratory, which fills the reserved CR3BP module. It computes Lyapunov and halo
 families about L1 and L2, including near-rectilinear halo orbits, and shows error growth, manifolds and
 zero-velocity regions. Models and checks are in [docs/CISLUNAR_LAB.md](docs/CISLUNAR_LAB.md). Recommended
 next steps are an Earth–Moon transfer with lunar orbit insertion, a station-keeping estimate and
