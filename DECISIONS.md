@@ -1,5 +1,22 @@
 # Architecture decision log
 
+## 2026-12-19 — Add an Earth–Moon CR3BP laboratory in non-dimensional units
+
+- **Decision:** Implement the circular restricted three-body problem in `cr3bp.py` and the laboratory
+  analysis in `cislunar.py`, behind one thin route.
+- **Convention change:** The CR3BP core integrates in non-dimensional units (L = 384,400 km,
+  T* = sqrt(L³ / (GM_Earth + GM_Moon)), μ from the project's GM values). This is an exception to the
+  km/s/s internal convention. `to_km`, `to_km_s`, `to_days` and `from_days` are the only conversions.
+  The API returns Moon-centred Earth–Moon rotating axes in km, km/s and days.
+- **Reason:** Non-dimensional units keep the state near order one, which suits the 1e-12 tolerances,
+  the transition matrix and comparison with published CR3BP values.
+- **Conventions:** Northern and southern halos are named by the sign of z where the orbit is farthest
+  from the Moon. Families stop 250 km above the surface, where the closest approach grows again, or
+  after 70 members. Stability index ν = (|λ|max + 1/|λ|max) / 2.
+- **Consequences:** Families are computed on demand and kept in bounded `lru_cache` caches, so the
+  first request for a family takes 5–12 s. The circular model ignores the Sun and lunar eccentricity;
+  ephemeris refinement is future work. Details are in [docs/CISLUNAR_LAB.md](docs/CISLUNAR_LAB.md).
+
 ## 2026-12-16 — Add six laboratories as independent scientific modules
 
 - **Decision:** Put gravity assist, low thrust, Mars arrival, delivery dispersion, rendezvous and

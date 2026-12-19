@@ -125,6 +125,14 @@ path. Both say that they are not in real time.
 previous result visible while a new one runs, and ignores late responses. Requests pass through the
 same-origin proxy to `api/routes/advanced.py`, which validates ranges and calls one scientific module.
 
+## Cislunar data flow — 2026-12-19
+
+`components/labs/cislunar.tsx` sends one request to `/api/v1/cislunar/analyze`. The route builds a
+`CislunarDesign` and calls `cislunar.analyze_cislunar_orbit`, which takes a cached family from `cr3bp.py`,
+corrects an exact-period member when asked, and returns sampled paths, family tables, the drift study,
+manifold paths and a zero-velocity mask. The browser only draws them: the scene and the mask map do not
+integrate or evaluate the potential.
+
 ## Testing strategy
 
 The backend suite covers units, barycentric-to-heliocentric frame conversion, Lambert endpoint

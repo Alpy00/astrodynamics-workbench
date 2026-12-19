@@ -18,4 +18,7 @@ export const LAB_GROUPS = [
     { title: "Mars arrival", href: "/tools/mars-arrival", summary: "Aim on the B-plane, then trade a large capture burn for months of aerobraking." },
     { title: "Delivery accuracy", href: "/tools/dispersion", summary: "Launch a thousand imperfect spacecraft and see where they reach Mars." },
   ] },
+  { name: "Cislunar", labs: [
+    { title: "Earth–Moon orbits", href: "/tools/cislunar", summary: "Find halo, NRHO and Lyapunov orbits, then see how fast a small error grows." },
+  ] },
 ] as const;

@@ -1,18 +1,25 @@
 # Astrodynamics Workbench
 
-Astrodynamics Workbench contains twelve educational laboratories and a Mission Builder. Change the
+Astrodynamics Workbench contains thirteen educational laboratories and a Mission Builder. Change the
 inputs, watch the orbit in an interactive 3D scene, and read how each number was calculated.
 
-| Orbits | Earth operations | Interplanetary |
-| --- | --- | --- |
-| Orbital elements | Ground tracks and station contacts | Earth–Mars transfer search |
-| Hohmann, bi-elliptic and plane-change maneuvers | Eclipse and power | Venus gravity assist |
-| Numerical propagation | Orbital rendezvous | Low-thrust transfer |
-| Perturbations (J₂, drag, Moon, Sun) | | Mars arrival and aerobraking |
-| | | Delivery accuracy (Monte Carlo) |
+| Orbits | Earth operations | Interplanetary | Cislunar |
+| --- | --- | --- | --- |
+| Orbital elements | Ground tracks and station contacts | Earth–Mars transfer search | Earth–Moon orbits (halo, NRHO, Lyapunov) |
+| Hohmann, bi-elliptic and plane-change maneuvers | Eclipse and power | Venus gravity assist | |
+| Numerical propagation | Orbital rendezvous | Low-thrust transfer | |
+| Perturbations (J₂, drag, Moon, Sun) | | Mars arrival and aerobraking | |
+| | | Delivery accuracy (Monte Carlo) | |
 
 The home page opens on the orbital-elements workspace. Every laboratory lists its equations, units,
 reference frame and limits. The models are for learning and preliminary study, not flight operations.
+
+## New since 0.6.0
+
+- **Earth–Moon orbits** computes halo, near-rectilinear halo (NRHO) and Lyapunov orbits of the
+  circular restricted three-body problem. It shows each orbit's family, how fast a small velocity
+  error grows, the stable and unstable manifolds, and where the orbit's energy allows it to go.
+  The model and its checks are in [docs/CISLUNAR_LAB.md](docs/CISLUNAR_LAB.md).
 
 ## New in 0.6.0
 
@@ -35,7 +42,7 @@ Download the ZIP for your system from [GitHub Releases](https://github.com/Alpy0
 | macOS 14 or later on Apple Silicon (M-series) | Move **Astrodynamics Workbench.app** to Applications and double-click it. |
 | Windows 10 or 11 x64 | Open **Astrodynamics Workbench.exe** inside the extracted folder. Keep the runtime and web folders beside it. |
 
-Both packages include Python, the scientific libraries, Mission Builder and all twelve laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
+Both packages include Python, the scientific libraries, Mission Builder and all thirteen laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
 
 ## Try Mars 2033
 
@@ -87,13 +94,16 @@ framework-independent astrodynamics package
         ├── ERFA Earth orientation, WGS84 subpoints and station access
         ├── Powered Venus flyby and Sims-Flanagan low-thrust optimization
         ├── Mars B-plane targeting, aerobraking and Monte Carlo delivery
-        └── Two-burn rendezvous, conical eclipses and battery balance
+        ├── Two-burn rendezvous, conical eclipses and battery balance
+        └── Earth–Moon CR3BP periodic orbits, continuation and manifolds
 ```
 
 Internal scientific units are km, km/s, s, rad, km³/s², and km²/s² for C3. Earth and Mars
 states are Sun-centered with axes parallel to ICRS. Input dates are UTC civil midnights; the
 ephemeris is evaluated at corresponding TDB instants. Orbital-state inputs use a user-supplied
 central-body-centered inertial Cartesian frame and gravitational parameter.
+The Earth–Moon laboratory integrates in non-dimensional CR3BP units, converts them with named helpers,
+and returns Moon-centred rotating-frame km, km/s and days.
 
 The three Earth-orbit labs share fixed mean equator/equinox axes of the initial epoch. Their
 altitude inputs are radial offsets from the WGS84 equatorial radius; ground-map output is geodetic.
@@ -170,6 +180,7 @@ produce small differences while preserving the validated launch-window region.
 - `POST /api/v1/missions/mars-arrival/dispersion`
 - `POST /api/v1/rendezvous/plan`
 - `POST /api/v1/eclipse-power/analyze`
+- `POST /api/v1/cislunar/analyze`
 - Interactive OpenAPI documentation: `/docs`
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [PROJECT_PLAN.md](PROJECT_PLAN.md), and

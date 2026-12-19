@@ -3,8 +3,16 @@
 ## Product
 
 A transparent orbital-mechanics laboratory for undergraduate students and preliminary engineering
-studies. The current release contains twelve laboratories and Mission Builder. Their equations, units, frames,
+studies. The current work contains thirteen laboratories and Mission Builder. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
+
+## Cislunar laboratory — 2026-12-19
+
+The Earth–Moon orbits laboratory fills the reserved CR3BP module. It computes Lyapunov and halo
+families about L1 and L2, including near-rectilinear halo orbits, and shows error growth, manifolds and
+zero-velocity regions. Models and checks are in [docs/CISLUNAR_LAB.md](docs/CISLUNAR_LAB.md). Recommended
+next steps are an Earth–Moon transfer with lunar orbit insertion, a station-keeping estimate and
+ephemeris refinement.
 
 ## Advanced laboratories — 2026-12-16
 
@@ -54,6 +62,7 @@ documents the two-body scope and cross-checks. The budget model currently exclud
 10. **Delivery accuracy.** Seeded Monte Carlo delivery through two trajectory corrections.
 11. **Orbital rendezvous.** Two burns corrected for two-body motion, with a missed-burn check.
 12. **Eclipse and power.** Conical shadow, battery balance and a yearly eclipse survey.
+13. **Earth–Moon orbits.** CR3BP halo, NRHO and Lyapunov families, error growth and manifolds.
 
 ## Completed release work — 2026-09-05
 
@@ -75,7 +84,7 @@ Python stack. The Docker recipe is supplied; it has not been executed in this Do
 
 Selected JPL SPK kernels, higher-degree gravity, empirical atmospheric density, measured Earth
 orientation, perturbed ground tracks, multi-revolution and multi-flyby searches, rendezvous
-navigation and CR3BP. Each requires its own scientific contract and validation.
+navigation and ephemeris refinement of CR3BP orbits. Each requires its own scientific contract and validation.
 
 ## Desktop distribution — 2026-12-04
 

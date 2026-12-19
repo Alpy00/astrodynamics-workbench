@@ -1,5 +1,12 @@
 # Workbench tasks
 
+## Completed — 2026-12-19
+
+- Fill `cr3bp.py`: Earth–Moon CR3BP dynamics, libration points, transition matrix, differential
+  correction, pseudo-arclength continuation, Lyapunov and halo families with NRHOs.
+- Add the Earth–Moon orbits laboratory with a drift study, manifolds and a zero-velocity map.
+- Check against published libration points, halo bifurcations and the 9:2 NRHO.
+
 ## Completed — 2026-12-16
 
 - Add Venus gravity assist, low-thrust transfer, Mars arrival with aerobraking, Monte Carlo delivery,
@@ -24,6 +31,8 @@
 ## Next
 
 - Model finite-distance departure and encounter states before including correction reserves in the budget.
+- Earth–Moon transfer with lunar orbit insertion that targets the cislunar orbits.
+- Station-keeping cost for halo orbits and NRHOs, then refinement in an ephemeris model.
 
 ## Completed — 2026-09-05
 

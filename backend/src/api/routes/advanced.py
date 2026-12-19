@@ -1,4 +1,4 @@
-"""Thin routes for the mission-design and Earth-operations laboratories added in v0.6.0."""
+"""Thin routes for the mission-design, Earth-operations and cislunar laboratories."""
 
 from datetime import date
 from typing import Annotated
@@ -7,6 +7,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.routes.earth_labs import EarthOrbitRequest
+from astrodynamics.cislunar import CislunarDesign, analyze_cislunar_orbit
+from astrodynamics.cr3bp import NRHO_9_2_PERIOD_DAYS
 from astrodynamics.dispersion import DispersionStudy, simulate_dispersion
 from astrodynamics.eclipse_power import PowerSystem, analyze_eclipse_power
 from astrodynamics.gravity_assist import search_gravity_assist
@@ -84,6 +86,18 @@ class RendezvousRequest(StrictRequest):
     keep_out_km: float = 0.2
 
 
+class CislunarRequest(StrictRequest):
+    point: int = 2
+    family: str = "southern-halo"
+    position_percent: float = 50
+    period_days: float | None = NRHO_9_2_PERIOD_DAYS
+    velocity_error_cm_s: float = 1
+    drift_periods: float = 6
+    manifold_days: float = 20
+    manifold_count: int = 12
+    manifold_offset_km: float = 50
+
+
 class EclipsePowerRequest(EarthOrbitRequest):
     duration_hours: float = Field(default=12, ge=0.1, le=168)
     array_area_m2: float = 2
@@ -133,3 +147,8 @@ def eclipse_power(request: EclipsePowerRequest):
         request.orbit(),
         PowerSystem(**request.model_dump(include=set(PowerSystem.__dataclass_fields__))),
     )
+
+
+@router.post("/cislunar/analyze")
+def cislunar(request: CislunarRequest):
+    return analyze_cislunar_orbit(CislunarDesign(**request.model_dump()))
