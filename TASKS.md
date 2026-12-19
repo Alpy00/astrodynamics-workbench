@@ -2,6 +2,10 @@
 
 ## Completed — 2026-12-19
 
+- Add the Sun, Earth and Moon laboratory: live clock, time-lapse and any date from 1972 to 2099,
+  NASA-textured globes with IAU Earth and Moon orientation, five views, phases and overhead points.
+- Check the sub-solar point, lunar libration, illumination and distances against JPL Horizons, and
+  lunar phase times against the almanac.
 - Fill `cr3bp.py`: Earth–Moon CR3BP dynamics, libration points, transition matrix, differential
   correction, pseudo-arclength continuation, Lyapunov and halo families with NRHOs.
 - Add the Earth–Moon orbits laboratory with a drift study, manifolds and a zero-velocity map.
@@ -55,6 +59,7 @@
 
 ## Later research (outside this release)
 
+- Bundle a JPL lunar ephemeris kernel to bring the Moon's position from tens of kilometres to metres.
 - Selected JPL SPK kernels and higher-fidelity ephemerides.
 - Higher-degree gravity, empirical density/EOP data, perturbed ground tracks, CR3BP and operational mission validation.
 

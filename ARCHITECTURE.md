@@ -133,6 +133,18 @@ corrects an exact-period member when asked, and returns sampled paths, family ta
 manifold paths and a zero-velocity mask. The browser only draws them: the scene and the mask map do not
 integrate or evaluate the potential.
 
+## Sun–Earth–Moon data flow — 2026-12-19
+
+`components/labs/sun-earth-moon.tsx` keeps a clock (live, time-lapse or a chosen date) and requests a
+UTC window from `/api/v1/sun-earth-moon/analyze`. The route calls
+`sun_earth_moon.analyze_sun_earth_moon`, which reads Astropy's built-in ephemeris, rotates to J2000
+ecliptic axes and returns sampled positions, body-fixed-to-ecliptic matrices (pole matrix and spin
+angle), lighting, overhead points, principal lunar phases and context tracks. Between samples the page
+blends values linearly (positions by direction and length) and composes `pole · Rz(angle)`, as the
+response documents. `lib/globe.ts` only paints: it maps screen pixels through the supplied matrix
+onto the NASA surface maps in `frontend/public/textures` and shades them with the supplied Sun
+direction. A new window is fetched before the clock leaves the current one.
+
 ## Testing strategy
 
 The backend suite covers units, barycentric-to-heliocentric frame conversion, Lambert endpoint

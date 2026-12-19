@@ -1,18 +1,26 @@
 # Astrodynamics Workbench
 
-Astrodynamics Workbench contains thirteen educational laboratories and a Mission Builder. Change the
+Astrodynamics Workbench contains fourteen educational laboratories and a Mission Builder. Change the
 inputs, watch the orbit in an interactive 3D scene, and read how each number was calculated.
 
 | Orbits | Earth operations | Interplanetary | Cislunar |
 | --- | --- | --- | --- |
-| Orbital elements | Ground tracks and station contacts | Earth–Mars transfer search | Earth–Moon orbits (halo, NRHO, Lyapunov) |
-| Hohmann, bi-elliptic and plane-change maneuvers | Eclipse and power | Venus gravity assist | |
+| Orbital elements | Ground tracks and station contacts | Earth–Mars transfer search | Sun, Earth and Moon (live or any date) |
+| Hohmann, bi-elliptic and plane-change maneuvers | Eclipse and power | Venus gravity assist | Earth–Moon orbits (halo, NRHO, Lyapunov) |
 | Numerical propagation | Orbital rendezvous | Low-thrust transfer | |
 | Perturbations (J₂, drag, Moon, Sun) | | Mars arrival and aerobraking | |
 | | | Delivery accuracy (Monte Carlo) | |
 
 The home page opens on the orbital-elements workspace. Every laboratory lists its equations, units,
 reference frame and limits. The models are for learning and preliminary study, not flight operations.
+
+## New since 0.7.0
+
+- **Sun, Earth and Moon** shows where Earth and the Moon are right now, or at any time from 1972
+  to 2099, as textured globes with their true orientation and sunlight. It follows the live clock or
+  a time-lapse, and gives the Moon's phase, libration, the next lunar phases and the points where the
+  Sun and Moon are overhead. The model and its checks are in
+  [docs/SUN_EARTH_MOON_LAB.md](docs/SUN_EARTH_MOON_LAB.md).
 
 ## New in 0.7.0
 
@@ -42,7 +50,7 @@ Download the ZIP for your system from [GitHub Releases](https://github.com/Alpy0
 | macOS 14 or later on Apple Silicon (M-series) | Move **Astrodynamics Workbench.app** to Applications and double-click it. |
 | Windows 10 or 11 x64 | Open **Astrodynamics Workbench.exe** inside the extracted folder. Keep the runtime and web folders beside it. |
 
-Both packages include Python, the scientific libraries, Mission Builder and all thirteen laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
+Both packages include Python, the scientific libraries, Mission Builder and all fourteen laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
 
 ## Try Mars 2033
 
@@ -181,6 +189,7 @@ produce small differences while preserving the validated launch-window region.
 - `POST /api/v1/rendezvous/plan`
 - `POST /api/v1/eclipse-power/analyze`
 - `POST /api/v1/cislunar/analyze`
+- `POST /api/v1/sun-earth-moon/analyze` returns positions, orientations and lighting for a UTC window.
 - Interactive OpenAPI documentation: `/docs`
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [PROJECT_PLAN.md](PROJECT_PLAN.md), and

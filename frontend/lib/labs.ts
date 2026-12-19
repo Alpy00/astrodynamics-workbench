@@ -19,6 +19,7 @@ export const LAB_GROUPS = [
     { title: "Delivery accuracy", href: "/tools/dispersion", summary: "Launch a thousand imperfect spacecraft and see where they reach Mars." },
   ] },
   { name: "Cislunar", labs: [
+    { title: "Sun, Earth and Moon", href: "/tools/sun-earth-moon", summary: "See where the Earth and Moon are right now, or on any date, lit by the Sun." },
     { title: "Earth–Moon orbits", href: "/tools/cislunar", summary: "Find halo, NRHO and Lyapunov orbits, then see how fast a small error grows." },
   ] },
 ] as const;

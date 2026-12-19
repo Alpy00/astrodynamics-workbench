@@ -229,3 +229,20 @@ ephemeris comparison. The rehearsal is an example with editable inputs and no sa
 ## 2026-12-04 — Distribute self-contained desktop applications
 
 Ship portable ZIPs for Apple Silicon macOS and x64 Windows. Package the existing educational UI, scientific package and API with Python 3.12. The system webview renders the exported pages, so end users can run the laboratories offline. Use unsigned builds until a signing identity is available. Publish native-tested archives as GitHub Release assets.
+
+## 2026-12-19 — Sun, Earth and Moon laboratory conventions
+
+- **Axes:** Report this laboratory in J2000 mean-ecliptic axes (ICRS rotated by the IAU 2006 J2000
+  obliquity, frame bias ignored), with geocentric and heliocentric origins. The ecliptic plane is the
+  natural reference for seeing Earth's tilt and the Moon's orbit. Other laboratories keep their axes.
+- **Orientation:** Earth uses ERFA IAU 2006/2000A with UT1≈UTC and no polar motion, as the ground-track
+  laboratory does. The Moon uses the IAU WGCCRE mean-Earth/polar-axis model (Archinal et al. 2011).
+  The API returns each as a pole matrix and an unwrapped spin angle, so the browser can blend between
+  samples without evaluating a rotation model.
+- **Ephemeris:** Keep Astropy's built-in ephemeris (no downloads, works offline in the desktop build).
+  The Moon is then good to tens of kilometres; this is disclosed and tested with a 60 km tolerance.
+- **Surface maps:** Bundle two public-domain NASA maps (Blue Marble 2048×1024, LRO LROC colour
+  1280×640; about 550 kB) under `frontend/public/textures`, so no map service is needed.
+- **Display blending:** The browser interpolates between API samples only for smooth motion. Sample
+  spacing stays at or below 0.4 days, so longitudes never jump more than 180° between samples.
+

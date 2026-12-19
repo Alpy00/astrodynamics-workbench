@@ -1,4 +1,4 @@
-"""Thin routes for the mission-design, Earth-operations and cislunar laboratories."""
+"""Thin routes for the mission-design, Earth-operations, cislunar and sky laboratories."""
 
 from datetime import date
 from typing import Annotated
@@ -15,6 +15,7 @@ from astrodynamics.gravity_assist import search_gravity_assist
 from astrodynamics.low_thrust import LowThrustDesign, design_low_thrust
 from astrodynamics.mars_arrival import MarsArrivalDesign, plan_mars_arrival
 from astrodynamics.rendezvous import RendezvousDesign, plan_rendezvous
+from astrodynamics.sun_earth_moon import SkyRequest, analyze_sun_earth_moon
 
 router = APIRouter(prefix="/api/v1", tags=["Advanced laboratories"])
 Vector = Annotated[list[float], Field(min_length=3, max_length=3)]
@@ -98,6 +99,14 @@ class CislunarRequest(StrictRequest):
     manifold_offset_km: float = 50
 
 
+class SunEarthMoonRequest(StrictRequest):
+    """A UTC window: ISO 8601 times with a timezone, sampled evenly."""
+
+    start_utc: str = "2026-12-19T00:00:00Z"
+    end_utc: str = "2026-12-21T00:00:00Z"
+    samples: int = 97
+
+
 class EclipsePowerRequest(EarthOrbitRequest):
     duration_hours: float = Field(default=12, ge=0.1, le=168)
     array_area_m2: float = 2
@@ -152,3 +161,8 @@ def eclipse_power(request: EclipsePowerRequest):
 @router.post("/cislunar/analyze")
 def cislunar(request: CislunarRequest):
     return analyze_cislunar_orbit(CislunarDesign(**request.model_dump()))
+
+
+@router.post("/sun-earth-moon/analyze")
+def sun_earth_moon(request: SunEarthMoonRequest):
+    return analyze_sun_earth_moon(SkyRequest(**request.model_dump()))
