@@ -118,14 +118,14 @@ function Comparison({ direct, slow, search }: { direct: Transfer; slow: Transfer
     ["Reaches perilune", (x) => when(x.arrival_utc)],
     ["Flight time", (x) => days(x.flight_days)],
     ["Farthest from Earth", (x) => km(x.max_distance_km)],
-    ["TLI burn (launch vehicle)", (x) => ms(x.tli.delta_v_km_s)],
+    ["Departure burn (TLI, by the rocket)", (x) => ms(x.tli.delta_v_km_s)],
     ["Departure energy C3", (x) => `${format(x.tli.c3_km2_s2, 3)} km²/s²`],
     ["Speed at perilune", (x) => `${format(x.arrival.perilune_speed_km_s, 3)} km/s`],
     ["Arrives bound to the Moon", (x) => (x.arrival.captured ? "Yes: ballistic capture" : `No: ${format(x.arrival.v_infinity_km_s, 3)} km/s excess`)],
-    ["LOI burn", (x) => ms(x.loi.delta_v_km_s)],
-    ["LOI propellant", (x) => `${format(x.loi.propellant_kg, 1)} kg`],
+    ["Braking burn (LOI)", (x) => ms(x.loi.delta_v_km_s)],
+    ["Fuel for the braking burn", (x) => `${format(x.loi.propellant_kg, 1)} kg`],
     ["Mass in lunar orbit", (x) => `${format(x.loi.mass_after_kg, 1)} kg`],
-    ["Perilune shift per 1 mm/s TLI error", (x) => km(x.perilune_change_km_per_mm_s)],
+    ["Perilune shift per 1 mm/s error at departure", (x) => km(x.perilune_change_km_per_mm_s)],
   ];
   return (
     <section className="panel chart-panel">
@@ -158,7 +158,7 @@ function Distance({ transfers }: { transfers: Transfer[] }) {
       note={kind === "low-energy"
         ? `The low-energy path climbs to ${km(transfer.max_distance_km)}, about ${format(transfer.max_distance_km / MOON_MEAN_DISTANCE_KM, 1)} times the Moon’s distance, and meets the Moon on the way back.`
         : "The direct path coasts straight out and slows down as it climbs, so most of the flight is spent far from Earth."}>
-      <LineChart title="Distance" x={transfer.trajectory.days} series={series} xLabel="Days after TLI" unit="km" digits={0} limits={[{ value: MOON_MEAN_DISTANCE_KM, label: "Moon’s mean distance" }]} />
+      <LineChart title="Distance" x={transfer.trajectory.days} series={series} xLabel="Days after departure" unit="km" digits={0} limits={[{ value: MOON_MEAN_DISTANCE_KM, label: "Moon’s mean distance" }]} />
     </ChartPanel>
   );
 }
@@ -177,8 +177,8 @@ function Results({ direct, values }: { direct: Transfer; values: LabValues }) {
   return <>
     <Takeaway tone={slow && saving > 0 ? "good" : search.state === "error" ? "warn" : "plain"} title={title}>
       {slow
-        ? <>Both leave the same parking orbit on {when(direct.departure_utc)}. The low-energy path reaches {format(slow.max_distance_km / 1e6, 2)} million km, where the Sun’s pull raises its closest approach to Earth up to the Moon’s orbit, and arrives after {days(slow.flight_days)} instead of {days(direct.flight_days)}{slow.arrival.captured ? ", already bound to the Moon" : ""}. Its LOI burn needs {format(propellant, 1)} kg less propellant. The price is precision: a 1 mm/s TLI error moves its perilune by {km(slow.perilune_change_km_per_mm_s)}, against {km(direct.perilune_change_km_per_mm_s)} on the direct path, so it needs careful correction burns.</>
-        : <>TLI of {ms(direct.tli.delta_v_km_s)} from the parking orbit, then an LOI burn of {ms(direct.loi.delta_v_km_s)} ({format(direct.loi.propellant_kg, 1)} kg of propellant). {search.state === "loading"
+        ? <>Both leave the same parking orbit on {when(direct.departure_utc)}. The low-energy path reaches {format(slow.max_distance_km / 1e6, 2)} million km, where the Sun’s pull raises its closest approach to Earth up to the Moon’s orbit, and arrives after {days(slow.flight_days)} instead of {days(direct.flight_days)}{slow.arrival.captured ? ", already bound to the Moon" : ""}. Its braking burn needs {format(propellant, 1)} kg less propellant. The price is precision: a 1 mm/s error at departure moves its perilune by {km(slow.perilune_change_km_per_mm_s)}, against {km(direct.perilune_change_km_per_mm_s)} on the direct path, so it needs careful correction burns.</>
+        : <>A departure burn of {ms(direct.tli.delta_v_km_s)}, then a braking burn of {ms(direct.loi.delta_v_km_s)} at the Moon ({format(direct.loi.propellant_kg, 1)} kg of propellant). {search.state === "loading"
           ? <span className="transfer-searching"><LoaderCircle className="spin" size={15} />Searching for a low-energy transfer that leaves at the same moment. This takes 10 to 20 seconds.</span>
           : search.state === "error" ? <>No low-energy transfer was found: {search.message}</> : null}</>}
     </Takeaway>
@@ -192,9 +192,9 @@ function Results({ direct, values }: { direct: Transfer; values: LabValues }) {
       {view === "arrival" ? <Arrival shown={shown} /> : <Scene key={shown.map((item) => item.kind).join("+")} shown={shown} view={view} />}
     </section>
     <Stats items={[
-      { label: "TLI burn", value: format(direct.tli.delta_v_km_s * 1000, 0), unit: "m/s", note: slow ? `Low-energy: ${ms(slow.tli.delta_v_km_s)}` : "From the parking orbit" },
-      { label: "LOI burn, direct", value: format(direct.loi.delta_v_km_s * 1000, 0), unit: "m/s", note: `Into a ${km(direct.arrival.perilune_altitude_km)} circular orbit` },
-      { label: "LOI burn, low-energy", value: slow ? format(slow.loi.delta_v_km_s * 1000, 0) : "…", unit: slow ? "m/s" : undefined, note: slow ? `${ms(saving)} less than direct` : "Searching" },
+      { label: "Departure burn (TLI)", value: format(direct.tli.delta_v_km_s * 1000, 0), unit: "m/s", note: slow ? `Low-energy: ${ms(slow.tli.delta_v_km_s)}` : "From the parking orbit" },
+      { label: "Braking burn (LOI), direct", value: format(direct.loi.delta_v_km_s * 1000, 0), unit: "m/s", note: `Into a ${km(direct.arrival.perilune_altitude_km)} circular orbit` },
+      { label: "Braking burn (LOI), low-energy", value: slow ? format(slow.loi.delta_v_km_s * 1000, 0) : "…", unit: slow ? "m/s" : undefined, note: slow ? `${ms(saving)} less than direct` : "Searching" },
       { label: "Flight time", value: slow ? format(slow.flight_days, 0) : format(direct.flight_days, 1), unit: "days", note: slow ? `Low-energy; direct ${days(direct.flight_days)}` : "Direct" },
     ]} />
     <Comparison direct={direct} slow={slow} search={search} />

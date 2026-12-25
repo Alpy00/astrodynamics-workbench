@@ -13,6 +13,7 @@ from astrodynamics.cr3bp import NRHO_9_2_PERIOD_DAYS
 from astrodynamics.dispersion import DispersionStudy, simulate_dispersion
 from astrodynamics.eclipse_power import PowerSystem, analyze_eclipse_power
 from astrodynamics.gravity_assist import search_gravity_assist
+from astrodynamics.landing_simulator import FlightState, prepare_landing, step_landing
 from astrodynamics.low_thrust import LowThrustDesign, design_low_thrust
 from astrodynamics.lunar_landing import LandingDesign, plan_lunar_landing
 from astrodynamics.lunar_mission import MissionDesign, plan_lunar_mission
@@ -22,7 +23,9 @@ from astrodynamics.lunar_transfer import (
     scan_direct_departures,
 )
 from astrodynamics.mars_arrival import MarsArrivalDesign, plan_mars_arrival
+from astrodynamics.mission_replay import replay_mission
 from astrodynamics.orbit_determination import TrackingDesign, determine_orbit
+from astrodynamics.orbit_gallery import explore_orbit
 from astrodynamics.orbit_lifetime import LifetimeDesign, plan_orbit_lifetime
 from astrodynamics.rendezvous import RendezvousDesign, plan_rendezvous
 from astrodynamics.station_keeping import StationKeepingDesign, plan_station_keeping
@@ -347,3 +350,57 @@ class LunarMissionRequest(StrictRequest):
 @router.post("/lunar-mission/plan")
 def lunar_mission(request: LunarMissionRequest):
     return plan_lunar_mission(MissionDesign(**request.model_dump()))
+
+
+class OrbitGalleryRequest(StrictRequest):
+    orbit: str = "molniya"
+    inclination_deg: float | None = None
+
+
+@router.post("/orbit-gallery/explore")
+def orbit_gallery(request: OrbitGalleryRequest):
+    return explore_orbit(**request.model_dump())
+
+
+class MissionReplayRequest(StrictRequest):
+    mission: str = "artemis-2"
+
+
+@router.post("/missions/replay")
+def mission_replay(request: MissionReplayRequest):
+    return replay_mission(request.mission)
+
+
+class LandingPrepareRequest(StrictRequest):
+    scenario: Literal["final", "approach", "orbit"] = "final"
+    vehicle: Literal["robotic", "crewed"] = "robotic"
+
+
+@router.post("/landing-simulator/prepare")
+def landing_prepare(request: LandingPrepareRequest):
+    return prepare_landing(**request.model_dump())
+
+
+class FlightStateRequest(StrictRequest):
+    downrange_m: float
+    height_m: float
+    horizontal_m_s: float
+    vertical_m_s: float
+    tilt_deg: float
+    mass_kg: float
+    elapsed_s: float = 0
+
+
+class LandingStepRequest(StrictRequest):
+    state: FlightStateRequest
+    vehicle: Literal["robotic", "crewed"] = "robotic"
+    throttle: float = 0
+    turn: float = 0
+    seconds: float = 0.2
+    autopilot: bool = False
+
+
+@router.post("/landing-simulator/step")
+def landing_step(request: LandingStepRequest):
+    controls = request.model_dump(exclude={"state"})
+    return step_landing(FlightState(**request.state.model_dump()), **controls)

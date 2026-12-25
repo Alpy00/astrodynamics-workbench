@@ -146,7 +146,7 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, rat
     if (!free) return;
     occupied.push([free[0] - 4, free[1] - 13, free[0] + size + 4, free[1] + 5]);
     ctx.lineWidth = 4;
-    ctx.strokeStyle = "#080d0bdd";
+    ctx.strokeStyle = "#0a0d15dd";
     ctx.strokeText(text, free[0], free[1]);
     ctx.fillStyle = color;
     ctx.fillText(text, free[0], free[1]);
@@ -249,7 +249,7 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, rat
     if (marker.shape === "diamond") {
       ctx.moveTo(x, y - 7); ctx.lineTo(x + 7, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 7, y); ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = "#080d0b";
+      ctx.strokeStyle = "#0a0d15";
       ctx.stroke();
     } else if (marker.shape === "flash") {
       const flash = ctx.createRadialGradient(x, y, 2, x, y, 38);
@@ -276,7 +276,7 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, rat
       ctx.beginPath(); ctx.arc(x, y, size, 0, 7); ctx.fill(); ctx.stroke();
     } else {
       const face = ctx.createRadialGradient(x - size * 0.35, y - size * 0.4, 0, x, y, size);
-      face.addColorStop(0, "#ffffff"); face.addColorStop(0.4, mover.color); face.addColorStop(1, "#20303a");
+      face.addColorStop(0, "#ffffff"); face.addColorStop(0.4, mover.color); face.addColorStop(1, "#222a40");
       ctx.fillStyle = `${mover.color}2b`;
       ctx.beginPath(); ctx.arc(x, y, size * 2, 0, 7); ctx.fill();
       ctx.fillStyle = face;
@@ -286,19 +286,19 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, rat
     occupied.push([x - size, y - size, x + size, y + size]);
   }
   for (const { mover, x, y, behind } of placed) if (mover.label !== false && !behind) label(mover.name, x, y, (mover.size ?? 7) + 9, mover.color);
-  if (body && bodyPixels < 42) { const [x, y] = project([0, 0, 0]); label(body.name, x, y, bodyPixels + 7, body.glow ?? "#dce8e4"); }
+  if (body && bodyPixels < 42) { const [x, y] = project([0, 0, 0]); label(body.name, x, y, bodyPixels + 7, body.glow ?? "#dfe5f5"); }
   for (const marker of markers) if (marker.label !== false) { const [x, y, depth] = project(marker.at); if (!hidden(marker.at, x, y, depth)) label(marker.name, x, y, 12, marker.color); }
 
   const raw = 92 / scale;
   const power = 10 ** Math.floor(Math.log10(raw >= AU * 0.09 ? raw / AU : raw));
   const lead = (raw >= AU * 0.09 ? raw / AU : raw) / power;
   const length = (lead >= 5 ? 5 : lead >= 2 ? 2 : 1) * power * (raw >= AU * 0.09 ? AU : 1);
-  ctx.strokeStyle = "#b6c6bb";
+  ctx.strokeStyle = "#aeb6cd";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(18, height - 24); ctx.lineTo(18, height - 18); ctx.lineTo(18 + length * scale, height - 18); ctx.lineTo(18 + length * scale, height - 24);
   ctx.stroke();
-  ctx.fillStyle = "#b6c6bb";
+  ctx.fillStyle = "#aeb6cd";
   ctx.font = "12px 'Helvetica Neue', Arial, sans-serif";
   ctx.fillText(scaleLabel(length, unit), 18, height - 30);
 }

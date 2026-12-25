@@ -1,14 +1,12 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { LunarMissionLab } from "@/components/labs/lunar-mission";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Moon mission budget", description: "Join the lunar transfer and the guided landing into one Δv and mass budget, size the stages and see how payload and margin drive the launch mass." };
+export const metadata = moduleMetadata("/tools/moon-mission");
 
 const guide: LabGuide = {
-  title: "Moon mission budget",
   lead: "Join the lunar transfer and the guided landing into one Δv and mass budget, size the stages and see how payload and margin drive the launch mass.",
-  intro: "A mission analyst’s first deliverable is the budget: how much Δv each phase needs, how much propellant that takes, and whether the result fits on the launcher. This lab runs the transfer and landing calculations of this workbench and closes the mass loop between them.",
+  intro: "A mission analyst’s first deliverable is the budget: how much Δv each phase needs, how much propellant that takes, and whether the result fits on the launcher. This lab runs the transfer and landing calculations of Trajectarium and closes the mass loop between them.",
   steps: [
     { title: "Solve the transfer", explanation: "The direct transfer is solved with Earth, Moon and Sun gravity for your departure. Its lunar orbit is inclined just enough to pass over the landing site.", equation: "i_moon = max(10°, |φ_site| + 2°)", result: "TLI, C3 and the LOI burn." },
     { title: "Add the allowances", explanation: "Correction burns during the cruise and hover time before touchdown are allowances, not computed manoeuvres. A percentage margin covers everything still uncertain.", equation: "Δv_hover = g_moon t_hover", result: "The full Δv list after TLI." },
@@ -33,5 +31,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><LunarMissionLab /></LabPage>;
+  return <LabPage path="/tools/moon-mission" guide={guide}><LunarMissionLab /></LabPage>;
 }

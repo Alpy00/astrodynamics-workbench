@@ -1,31 +1,171 @@
-/** One catalogue feeds the navigation and the laboratory index. */
-export const LAB_GROUPS = [
-  { name: "Orbits", labs: [
-    { title: "Orbital elements", href: "/tools/orbital-elements", summary: "Turn a position and velocity into an orbit, or build the state from its elements." },
-    { title: "Maneuvers", href: "/tools/maneuver-analysis", summary: "Compare Hohmann, bi-elliptic and plane-change burns, then replay each one." },
-    { title: "Propagation", href: "/tools/orbit-propagation", summary: "Follow an Earth orbit through time and measure the numerical error." },
-    { title: "Perturbations", href: "/tools/perturbations", summary: "Switch on oblateness, drag, the Moon or the Sun and watch the orbit drift." },
+/**
+ * One catalogue feeds the navigation, the home page, the module index and every page header.
+ * `question`, `what`, `how` and `tryIt` are written for someone who has never studied orbits.
+ * Technical detail belongs in the "Go deeper" part of each page, not here.
+ */
+export interface Module { title: string; href: string; question: string; what: string; how: string; tryIt: string }
+export interface ModuleGroup { id: GroupId; name: string; short: string; tagline: string; range: string; labs: Module[] }
+export type GroupId = "basics" | "earth" | "moon" | "planets" | "missions";
+
+const REPLAY = "/tools/mission-replay";
+
+export const GROUPS: ModuleGroup[] = [
+  { id: "basics", name: "Orbit basics", short: "Orbit basics", tagline: "How things stay up, and how to move them", range: "Any distance", labs: [
+    { title: "Orbit gallery", href: "/tools/orbit-gallery",
+      question: "Which paths around the Earth and the Moon are special, and why?",
+      what: "Shows sixteen orbits that are useful or simply strange, from the space station's circle to a figure-of-eight between the Earth and the Moon.",
+      how: "Each path is computed from gravity, not drawn by hand. You can watch it from space or from the turning ground below, where the same path looks completely different.",
+      tryIt: "Open Molniya and switch to the view from the ground. Then change its tilt and see the orbit slowly swing out of place." },
+    { title: "Orbital elements", href: "/tools/orbital-elements",
+      question: "What path is this spacecraft on?",
+      what: "Takes where a spacecraft is and how fast it moves, and tells you the whole path it will follow.",
+      how: "One position and one speed are enough to fix an orbit. Six numbers then describe it: its size, how stretched it is, how it is tilted, and where the spacecraft is on it.",
+      tryIt: "Pick an example, then raise the speed a little. The far side of the orbit moves out a lot." },
+    { title: "Maneuvers", href: "/tools/maneuver-analysis",
+      question: "How do you get from one orbit to another?",
+      what: "Compares ways to climb to a higher orbit or tilt an orbit, and how much engine work each one costs.",
+      how: "An engine burn changes speed, and that changes the opposite side of the orbit. Two short burns are usually enough to move to a new circle.",
+      tryIt: "Make the target orbit very high and compare the two-burn route with the three-burn one." },
+    { title: "Propagation", href: "/tools/orbit-propagation",
+      question: "Where will the spacecraft be tomorrow?",
+      what: "Moves a spacecraft forward in time and shows how far you can trust the answer.",
+      how: "The computer takes many small steps. An exact formula gives the true answer for this simple case, so the error of the steps can be measured.",
+      tryIt: "Loosen the accuracy setting and watch the error grow." },
+    { title: "Perturbations", href: "/tools/perturbations",
+      question: "What slowly pushes an orbit out of shape?",
+      what: "Adds the small pulls that a simple orbit ignores: the Earth's bulge, thin air, the Moon and the Sun.",
+      how: "Each effect is tiny, but it acts all the time. Switch them on one by one to see what each does over hours and days.",
+      tryIt: "Turn on only the Earth's bulge. The orbit keeps its shape but slowly turns." },
   ] },
-  { name: "Earth operations", labs: [
-    { title: "Ground tracks", href: "/tools/ground-tracks", summary: "See where a satellite passes and when a ground station can contact it." },
-    { title: "Eclipse & power", href: "/tools/eclipse-power", summary: "Find every eclipse and check that the battery survives the dark." },
-    { title: "Rendezvous", href: "/tools/rendezvous", summary: "Plan a two-burn approach to another spacecraft and test its passive safety." },
-    { title: "Orbit determination", href: "/tools/orbit-determination", summary: "Fit an orbit to simulated station tracking and watch its uncertainty grow." },
-    { title: "Collision avoidance", href: "/tools/conjunction", summary: "Compute the probability of a collision and size the smallest burn that avoids it." },
-    { title: "Lifetime & disposal", href: "/tools/orbit-lifetime", summary: "Predict when drag brings a satellite down and plan the burn that meets the 5-year rule." },
+  { id: "earth", name: "Around the Earth", short: "Earth", tagline: "Keeping satellites useful, powered and safe", range: "200 to 100,000 km up", labs: [
+    { title: "Ground tracks", href: "/tools/ground-tracks",
+      question: "When does a satellite pass over you?",
+      what: "Draws the line a satellite traces over the map and lists when a ground station can talk to it.",
+      how: "The satellite goes around while the Earth turns underneath, so each pass lands further west. A station sees it only while it is high enough above the horizon.",
+      tryIt: "Move the station to your own town and find the longest pass." },
+    { title: "Eclipse & power", href: "/tools/eclipse-power",
+      question: "Will the battery last through the night side?",
+      what: "Finds when the satellite is in the Earth's shadow and follows its battery charge.",
+      how: "Solar panels work only in sunlight. In every shadow the battery empties, and in sunlight it must fill up again before the next one.",
+      tryIt: "Make the battery smaller until it runs out, then make the panels bigger." },
+    { title: "Rendezvous", href: "/tools/rendezvous",
+      question: "How do two spacecraft meet?",
+      what: "Plans two burns that bring one spacecraft to a waiting point next to another.",
+      how: "Speeding up lifts you to a slower orbit, so flying straight at the target does not work. The path curves, and the plan uses that curve.",
+      tryIt: "Shorten the flight time and see how much harder the engines must work." },
+    { title: "Orbit determination", href: "/tools/orbit-determination",
+      question: "How do we know where a satellite is?",
+      what: "Finds an orbit from distance and speed measurements made on the ground.",
+      how: "Every measurement has a small error. The program looks for the one orbit that fits all of them best, and tells you how sure it is.",
+      tryIt: "Use fewer stations and see the uncertainty grow." },
+    { title: "Collision avoidance", href: "/tools/conjunction",
+      question: "Will these two satellites hit each other?",
+      what: "Gives the chance of a collision and finds the smallest burn that makes the pass safe.",
+      how: "Nobody knows a position exactly, so each satellite is a small cloud of possible places. The risk is how much the two clouds overlap.",
+      tryIt: "Burn earlier. A push of a few centimetres per second can be enough." },
+    { title: "Lifetime & disposal", href: "/tools/orbit-lifetime",
+      question: "When will an old satellite fall down?",
+      what: "Predicts how many years a satellite stays up, and the burn that brings it down on time.",
+      how: "There is still a trace of air hundreds of kilometres up. It brakes the satellite a little on every lap, and faster and faster as it sinks.",
+      tryIt: "Compare 400 km with 800 km. A few weeks or months turn into centuries." },
   ] },
-  { name: "Interplanetary", labs: [
-    { title: "Earth–Mars transfers", href: "/tools/earth-mars", summary: "Search launch windows with a porkchop plot and inspect any transfer." },
-    { title: "Venus gravity assist", href: "/tools/gravity-assist", summary: "Route through Venus and compare the cost with flying direct." },
-    { title: "Low-thrust transfer", href: "/tools/low-thrust", summary: "Optimize an ion-engine flight: when to thrust, when to coast, how much xenon." },
-    { title: "Mars arrival", href: "/tools/mars-arrival", summary: "Aim on the B-plane, then trade a large capture burn for months of aerobraking." },
-    { title: "Delivery accuracy", href: "/tools/dispersion", summary: "Launch a thousand imperfect spacecraft and see where they reach Mars." },
+  { id: "moon", name: "To the Moon", short: "Moon", tagline: "Getting there, staying there and landing", range: "384,400 km away", labs: [
+    { title: "Landing simulator", href: "/tools/landing-simulator",
+      question: "Can you land on the Moon?",
+      what: "You fly the lander. Control the engine and the tilt, and touch down gently before the fuel runs out.",
+      how: "There is no air to slow you down and no parachute. Only the engine can stop your fall, and it also has to stop you drifting sideways.",
+      tryIt: "Watch the autopilot land first. Then start again and take over halfway down." },
+    { title: "Sun, Earth and Moon", href: "/tools/sun-earth-moon",
+      question: "Where are the Earth and the Moon right now?",
+      what: "Shows the Earth and the Moon as they are at this moment, or on any date, with the right side in sunlight.",
+      how: "Their positions come from the same kind of tables astronomers use. Each globe is turned to face the way it really faces.",
+      tryIt: "Pick the day you were born and look at the shape of the Moon." },
+    { title: "Earth–Moon transfers", href: "/tools/lunar-transfer",
+      question: "Is it better to reach the Moon fast or cheaply?",
+      what: "Compares a direct flight of a few days with a detour of several months that needs less fuel.",
+      how: "The slow route flies about four times farther than the Moon. Out there the Sun's pull does part of the work that the engine would do.",
+      tryIt: "Compare the two routes, then scan the month for the cheapest day to leave." },
+    { title: "Earth–Moon orbits", href: "/tools/cislunar",
+      question: "Can you park a spacecraft between two worlds?",
+      what: "Finds repeating paths that exist only because the Earth and the Moon pull at the same time.",
+      how: "Seen from the turning Earth–Moon line, some paths close on themselves. Many are like a ball on a hilltop: they stay only with small corrections.",
+      tryIt: "Choose the stretched orbit that the CAPSTONE satellite tested and see how slowly errors grow." },
+    { title: "Lunar landing", href: "/tools/lunar-landing",
+      question: "How does a computer land on the Moon?",
+      what: "Plans a full landing from orbit to touchdown, and shows what happens when the lander misjudges its height.",
+      how: "The computer keeps asking one question: how hard must I push now to stop exactly at the surface? It needs to know its height to get that right.",
+      tryIt: "Give it a wrong height reading of a few kilometres and follow the fall." },
+    { title: "Moon mission budget", href: "/tools/moon-mission",
+      question: "How heavy a rocket load does a Moon landing need?",
+      what: "Adds up every burn from Earth orbit to the surface and works out how much fuel to carry.",
+      how: "Fuel is heavy, and carrying it takes more fuel. That is why a small payload on the Moon needs a very large start mass.",
+      tryIt: "Double the payload, then try two stages instead of one." },
   ] },
-  { name: "Cislunar", labs: [
-    { title: "Sun, Earth and Moon", href: "/tools/sun-earth-moon", summary: "See where the Earth and Moon are right now, or on any date, lit by the Sun." },
-    { title: "Earth–Moon transfers", href: "/tools/lunar-transfer", summary: "Compare a 4-day direct flight with a months-long low-energy route, and scan the month for the cheapest day." },
-    { title: "Earth–Moon orbits", href: "/tools/cislunar", summary: "Find halo, NRHO and Lyapunov orbits, see how fast errors grow and what holding them costs." },
-    { title: "Lunar landing", href: "/tools/lunar-landing", summary: "Fly a guided powered descent and see what an altitude error does to the landing." },
-    { title: "Moon mission budget", href: "/tools/moon-mission", summary: "Join transfer, orbit insertion and landing into one Δv and mass budget." },
+  { id: "planets", name: "To the planets", short: "Planets", tagline: "Long flights around the Sun", range: "55 to 400 million km to Mars", labs: [
+    { title: "Mission Builder", href: "/mission-builder",
+      question: "Can you plan a whole flight to Mars?",
+      what: "Takes you through a Mars flight step by step, from choosing the date to entering orbit, and plays it back.",
+      how: "Each choice feeds the next one. An early arrival date, for example, means a faster and more expensive braking burn.",
+      tryIt: "Accept the suggested dates once, watch the flight, then change only the departure day." },
+    { title: "Earth–Mars transfers", href: "/tools/earth-mars",
+      question: "When is the best time to leave for Mars?",
+      what: "Tests thousands of departure dates and flight times and shows which need the least energy.",
+      how: "Both planets move, so the ship must aim where Mars will be months later. A good chance comes only about every 26 months.",
+      tryIt: "Look for the dark islands in the map. They are the good launch windows." },
+    { title: "Venus gravity assist", href: "/tools/gravity-assist",
+      question: "Can another planet give you a push?",
+      what: "Sends a spacecraft past Venus on the way to Mars and compares the cost with flying straight.",
+      how: "Falling past a planet bends the path. The planet is moving, so the bend can also change your speed around the Sun for free.",
+      tryIt: "Compare the total cost with the direct flight for the same launch years." },
+    { title: "Low-thrust transfer", href: "/tools/low-thrust",
+      question: "Can a tiny engine reach Mars?",
+      what: "Plans a flight with an electric engine that pushes very gently for months.",
+      how: "The push is as weak as the weight of a few sheets of paper, but it uses very little fuel. The program finds when to push and when to coast.",
+      tryIt: "Lower the thrust until no flight fits in the time any more." },
+    { title: "Mars arrival", href: "/tools/mars-arrival",
+      question: "How do you stop at Mars?",
+      what: "Chooses where to pass Mars and how to slow down: one big burn, or months of skimming the thin air.",
+      how: "Without braking you would fly straight past. Dipping into the top of the atmosphere on every lap saves fuel but takes patience.",
+      tryIt: "Make the first burn smaller and see how long the air braking takes." },
+    { title: "Delivery accuracy", href: "/tools/dispersion",
+      question: "What if the launch is slightly off?",
+      what: "Launches many spacecraft with small random errors and shows where they reach Mars.",
+      how: "An error of a few metres per second at the start becomes a huge miss months later. Small corrections on the way bring the flight back.",
+      tryIt: "Turn up the launch error and see how much correction fuel you need." },
   ] },
-] as const;
+  { id: "missions", name: "Real missions", short: "Real missions", tagline: "Flights that happened, computed again and checked", range: "From the Moon to Neptune", labs: [
+    { title: "Apollo 11", href: `${REPLAY}?mission=apollo-11`, question: "1969: the first people on the Moon", what: "", how: "", tryIt: "" },
+    { title: "Artemis I", href: `${REPLAY}?mission=artemis-1`, question: "2022: an empty ship far beyond the Moon", what: "", how: "", tryIt: "" },
+    { title: "Artemis II", href: `${REPLAY}?mission=artemis-2`, question: "2026: four people around the Moon", what: "", how: "", tryIt: "" },
+    { title: "CAPSTONE", href: `${REPLAY}?mission=capstone`, question: "2022: the long, cheap way to the Moon", what: "", how: "", tryIt: "" },
+    { title: "Voyager 2", href: `${REPLAY}?mission=voyager-2`, question: "1977–1989: four giant planets in one flight", what: "", how: "", tryIt: "" },
+    { title: "Voyager 1", href: `${REPLAY}?mission=voyager-1`, question: "1977–1980: the fast lane to Saturn", what: "", how: "", tryIt: "" },
+    { title: "Perseverance", href: `${REPLAY}?mission=perseverance`, question: "2020–2021: a rover's trip to Mars", what: "", how: "", tryIt: "" },
+  ] },
+];
+
+/** The page behind the seven missions. */
+export const REPLAY_MODULE: Module = {
+  title: "Mission replay", href: REPLAY,
+  question: "Did these flights really follow the same laws?",
+  what: "Flies famous missions again with this program's own equations, and shows how close the result comes to the real flight.",
+  how: "Between two engine burns only gravity moves a spacecraft. We start right after a real burn, let gravity do the rest, and compare with where the ship was tracked.",
+  tryIt: "Play a mission and watch the number that says how far our path is from the real one.",
+};
+
+export const pathOf = (href: string) => href.split("?")[0];
+
+export function findModule(path: string): { group: ModuleGroup; lab: Module } | null {
+  if (path === REPLAY) return { group: GROUPS[4], lab: REPLAY_MODULE };
+  for (const group of GROUPS) {
+    const lab = group.labs.find((item) => item.href === path);
+    if (lab) return { group, lab };
+  }
+  return null;
+}
+
+/** Browser-tab title and description, from the same texts as the page itself. */
+export function moduleMetadata(path: string) {
+  const { lab } = findModule(path)!;
+  return { title: lab.title, description: lab.what };
+}

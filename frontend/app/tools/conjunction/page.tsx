@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { ConjunctionLab } from "@/components/labs/conjunction";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Collision avoidance", description: "Find the closest approach between two satellites, compute the probability that they collide, and size the smallest burn that makes the pass safe." };
+export const metadata = moduleMetadata("/tools/conjunction");
 
 const guide: LabGuide = {
-  title: "Collision avoidance",
   lead: "Find the closest approach between two satellites, compute the probability that they collide, and size the smallest burn that makes the pass safe.",
   intro: "Operators receive warnings when another object is predicted to pass close to their satellite. Nobody knows either position exactly, so the decision rests on a probability. This lab builds such an encounter, measures it like a conjunction message does and plans the avoidance burn.",
   steps: [
@@ -34,5 +32,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><ConjunctionLab /></LabPage>;
+  return <LabPage path="/tools/conjunction" guide={guide}><ConjunctionLab /></LabPage>;
 }

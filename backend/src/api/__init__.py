@@ -1,1 +1,1 @@
-"""FastAPI transport package for Astrodynamics Workbench."""
+"""FastAPI transport package for Trajectarium."""

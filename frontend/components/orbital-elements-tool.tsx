@@ -10,6 +10,7 @@ import {
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { PlaybackBar, usePlayback } from "@/components/playback";
+import { Explained } from "@/components/term";
 import { SpaceScene } from "@/components/space-scene";
 import { BODY_PRESETS, getBodyPreset } from "@/lib/body-presets";
 import {
@@ -221,8 +222,8 @@ export function OrbitalElementsTool() {
           <fieldset className="tool-fieldset" disabled={loading}>
           <div className="control-heading"><span>Inputs</span><span>km, km/s</span></div>
           <div className="conversion-tabs" role="group" aria-label="Conversion direction">
-            <button type="button" aria-pressed={mode === "state-to-elements"} className={mode === "state-to-elements" ? "active" : ""} onClick={() => { setMode("state-to-elements"); setDirty(true); }}>State → COE</button>
-            <button type="button" aria-pressed={mode === "elements-to-state"} className={mode === "elements-to-state" ? "active" : ""} onClick={() => { setMode("elements-to-state"); setDirty(true); }}>COE → State</button>
+            <button type="button" aria-pressed={mode === "state-to-elements"} className={mode === "state-to-elements" ? "active" : ""} onClick={() => { setMode("state-to-elements"); setDirty(true); }}>From position and speed</button>
+            <button type="button" aria-pressed={mode === "elements-to-state"} className={mode === "elements-to-state" ? "active" : ""} onClick={() => { setMode("elements-to-state"); setDirty(true); }}>From the six elements</button>
           </div>
 
           <div className="body-controls">
@@ -267,12 +268,12 @@ export function OrbitalElementsTool() {
             </div>
           ) : (
             <div className="elements-input-grid">
-              <label>Semi-major axis <span>km</span><input type="number" step="any" value={elementInput.semi_major_axis_km} onChange={(event) => setElementInput({ ...elementInput, semi_major_axis_km: Number(event.target.value) })} required /></label>
-              <label>Eccentricity <span>—</span><input type="number" min="0" step="any" value={elementInput.eccentricity} onChange={(event) => setElementInput({ ...elementInput, eccentricity: Number(event.target.value) })} required /></label>
-              <label>Inclination, i <span>deg</span><input type="number" min="0" max="180" step="any" value={elementInput.inclination_deg} onChange={(event) => setElementInput({ ...elementInput, inclination_deg: Number(event.target.value) })} required /></label>
-              <label>RAAN, Ω <span>deg</span><input type="number" min="-360" max="360" step="any" value={elementInput.raan_deg} onChange={(event) => setElementInput({ ...elementInput, raan_deg: Number(event.target.value) })} required /></label>
-              <label>Argument of periapsis, ω <span>deg</span><input type="number" min="-360" max="360" step="any" value={elementInput.argument_of_periapsis_deg} onChange={(event) => setElementInput({ ...elementInput, argument_of_periapsis_deg: Number(event.target.value) })} required /></label>
-              <label>True anomaly, ν <span>deg</span><input type="number" min="-360" max="360" step="any" value={elementInput.true_anomaly_deg} onChange={(event) => setElementInput({ ...elementInput, true_anomaly_deg: Number(event.target.value) })} required /></label>
+              <label><Explained>Semi-major axis</Explained><span>km</span><input type="number" step="any" value={elementInput.semi_major_axis_km} onChange={(event) => setElementInput({ ...elementInput, semi_major_axis_km: Number(event.target.value) })} required /></label>
+              <label><Explained>Eccentricity</Explained><span>—</span><input type="number" min="0" step="any" value={elementInput.eccentricity} onChange={(event) => setElementInput({ ...elementInput, eccentricity: Number(event.target.value) })} required /></label>
+              <label><Explained>Inclination, i</Explained><span>deg</span><input type="number" min="0" max="180" step="any" value={elementInput.inclination_deg} onChange={(event) => setElementInput({ ...elementInput, inclination_deg: Number(event.target.value) })} required /></label>
+              <label><Explained>RAAN, Ω</Explained><span>deg</span><input type="number" min="-360" max="360" step="any" value={elementInput.raan_deg} onChange={(event) => setElementInput({ ...elementInput, raan_deg: Number(event.target.value) })} required /></label>
+              <label><Explained>Argument of periapsis, ω</Explained><span>deg</span><input type="number" min="-360" max="360" step="any" value={elementInput.argument_of_periapsis_deg} onChange={(event) => setElementInput({ ...elementInput, argument_of_periapsis_deg: Number(event.target.value) })} required /></label>
+              <label><Explained>True anomaly, ν</Explained><span>deg</span><input type="number" min="-360" max="360" step="any" value={elementInput.true_anomaly_deg} onChange={(event) => setElementInput({ ...elementInput, true_anomaly_deg: Number(event.target.value) })} required /></label>
             </div>
           )}
 
@@ -301,15 +302,15 @@ export function OrbitalElementsTool() {
 
         <section className="coe-results-grid">
           <div className="panel coe-result-card">
-            <h2>Osculating COE</h2>
+            <h2>The six orbital elements</h2>
             <dl>
-              <div><dt>Semi-major axis, a</dt><dd>{elements.semi_major_axis_km === null ? "Not finite" : `${formatNumber(elements.semi_major_axis_km, 5)} km`}</dd></div>
-              <div><dt>Semi-latus rectum, p</dt><dd>{formatNumber(elements.semi_latus_rectum_km, 5)} km</dd></div>
-              <div><dt>Eccentricity, e</dt><dd>{formatNumber(elements.eccentricity, 8)}</dd></div>
-              <div><dt>Inclination, i</dt><dd>{formatNumber(elements.inclination_deg, 6)}°</dd></div>
-              <div><dt>RAAN, Ω</dt><dd>{formatNumber(elements.raan_deg, 6)}°</dd></div>
-              <div><dt>Argument of periapsis, ω</dt><dd>{formatNumber(elements.argument_of_periapsis_deg, 6)}°</dd></div>
-              <div><dt>True anomaly, ν</dt><dd>{formatNumber(elements.true_anomaly_deg, 6)}°</dd></div>
+              <div><dt><Explained>Semi-major axis, a</Explained></dt><dd>{elements.semi_major_axis_km === null ? "Not finite" : `${formatNumber(elements.semi_major_axis_km, 5)} km`}</dd></div>
+              <div><dt><Explained>Semi-latus rectum, p</Explained></dt><dd>{formatNumber(elements.semi_latus_rectum_km, 5)} km</dd></div>
+              <div><dt><Explained>Eccentricity, e</Explained></dt><dd>{formatNumber(elements.eccentricity, 8)}</dd></div>
+              <div><dt><Explained>Inclination, i</Explained></dt><dd>{formatNumber(elements.inclination_deg, 6)}°</dd></div>
+              <div><dt><Explained>RAAN, Ω</Explained></dt><dd>{formatNumber(elements.raan_deg, 6)}°</dd></div>
+              <div><dt><Explained>Argument of periapsis, ω</Explained></dt><dd>{formatNumber(elements.argument_of_periapsis_deg, 6)}°</dd></div>
+              <div><dt><Explained>True anomaly, ν</Explained></dt><dd>{formatNumber(elements.true_anomaly_deg, 6)}°</dd></div>
             </dl>
           </div>
           <div className="panel coe-result-card">

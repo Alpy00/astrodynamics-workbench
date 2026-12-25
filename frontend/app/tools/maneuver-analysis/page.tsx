@@ -1,38 +1,25 @@
-import { ScientificSources } from "@/components/scientific-sources";
-import type { Metadata } from "next";
-
 import { CalculationWalkthrough } from "@/components/calculation-walkthrough";
 import { ManeuverAnalysisTool } from "@/components/maneuver-analysis-tool";
+import { ScientificSources } from "@/components/scientific-sources";
+import { ModulePage } from "@/components/module-page";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Maneuver Analysis" };
+export const metadata = moduleMetadata("/tools/maneuver-analysis");
 
 export default function ManeuverAnalysisPage() {
   return (
-    <div className="page-shell mission-page maneuver-page">
-      <header className="tool-intro">
-        <div>
-          <h1>Maneuver analysis</h1>
-          <p className="lead">Compare Hohmann and bi-elliptic transfers, quantify plane-change placement, and optimize combined burns.</p>
-        </div>
-        <div className="model-card">
-          <span>Model</span>
-          <dl><div><dt>Dynamics</dt><dd>Point-mass two-body</dd></div><div><dt>Boundary orbits</dt><dd>Circular</dd></div><div><dt>Burn model</dt><dd>Instantaneous impulses</dd></div><div><dt>Distance</dt><dd>km</dd></div><div><dt>Velocity</dt><dd>km/s</dd></div><div><dt>Plane-change split</dt><dd>Bounded optimization</dd></div></dl>
-        </div>
-      </header>
-      <ManeuverAnalysisTool />
-      <section className="methodology section">
-        <div className="section-heading"><div><h2>Trade propellant against time.</h2></div><p>Each study uses vis-viva for coast-arc velocities and ideal vector geometry for impulsive burns.</p></div>
-        <div className="method-grid">
-          <article><span>01</span><h3>Hohmann transfer</h3><p>Two tangential burns connect circular orbits through one half-ellipse. It is the baseline minimum-energy two-impulse transfer.</p><div className="equation">v = √(μ(2/r − 1/a))</div></article>
-          <article><span>02</span><h3>Bi-elliptic transfer</h3><p>Two half-ellipses and three burns pass through a user-selected high apsis. At large radius ratios it can save Δv, usually at a major time cost.</p></article>
-          <article><span>03</span><h3>Plane change</h3><p>The tool compares a pure inclination change at the initial orbit, final orbit, and the slowest Hohmann apsis.</p><div className="equation">Δv = 2v sin(Δi / 2)</div></article>
-          <article><span>04</span><h3>Combined burns</h3><p>Transfer and plane-change velocity vectors are combined at each Hohmann burn instead of simply adding their scalar costs.</p><div className="equation">Δv = √(v₁² + v₂² − 2v₁v₂ cos Δi)</div></article>
-          <article><span>05</span><h3>Optimal split</h3><p>A bounded scalar optimization divides the requested inclination change between the first and second Hohmann burns to minimize total Δv.</p></article>
-          <article><span>06</span><h3>Interpretation</h3><p>The lower-Δv transfer is not automatically the best mission choice. Transfer duration, operations, perturbations, and finite-burn losses also matter.</p></article>
-        </div>
-        <div className="limitations panel"><h3>Assumptions & limitations</h3><p>This tool models ideal circular boundary orbits, instantaneous impulses, point-mass gravity, and unperturbed coast arcs. It excludes finite burn duration, J2, drag, third bodies, phasing, rendezvous timing, launch-site geometry, propulsion performance, mass depletion, and uncertainty. Plane-change geometry represents inclination only; RAAN and argument-of-latitude constraints are outside this study.</p></div>
+    <ModulePage path="/tools/maneuver-analysis" className="maneuver-page" deeper={<>
+        <p className="deeper-lead">Compare Hohmann and bi-elliptic transfers, quantify plane-change placement, and optimize combined burns. Each study uses vis-viva for coast-arc velocities and ideal vector geometry for impulsive burns.</p>
+        <section><h3>The model at a glance</h3><dl className="glance"><div><dt>Dynamics</dt><dd>Point-mass two-body</dd></div><div><dt>Boundary orbits</dt><dd>Circular</dd></div><div><dt>Burn model</dt><dd>Instantaneous impulses</dd></div><div><dt>Distance</dt><dd>km</dd></div><div><dt>Velocity</dt><dd>km/s</dd></div><div><dt>Plane-change split</dt><dd>Bounded optimization</dd></div></dl></section>
+        <section><h3>Key ideas</h3><div className="method-grid">
+          <article><h4>Hohmann transfer</h4><p>Two tangential burns connect circular orbits through one half-ellipse. It is the baseline minimum-energy two-impulse transfer.</p><div className="equation">v = √(μ(2/r − 1/a))</div></article>
+          <article><h4>Bi-elliptic transfer</h4><p>Two half-ellipses and three burns pass through a user-selected high apsis. At large radius ratios it can save Δv, usually at a major time cost.</p></article>
+          <article><h4>Plane change</h4><p>The tool compares a pure inclination change at the initial orbit, final orbit, and the slowest Hohmann apsis.</p><div className="equation">Δv = 2v sin(Δi / 2)</div></article>
+          <article><h4>Combined burns</h4><p>Transfer and plane-change velocity vectors are combined at each Hohmann burn instead of simply adding their scalar costs.</p><div className="equation">Δv = √(v₁² + v₂² − 2v₁v₂ cos Δi)</div></article>
+          <article><h4>Optimal split</h4><p>A bounded scalar optimization divides the requested inclination change between the first and second Hohmann burns to minimize total Δv.</p></article>
+          <article><h4>Interpretation</h4><p>The lower-Δv transfer is not automatically the best mission choice. Transfer duration, operations, perturbations, and finite-burn losses also matter.</p></article>
+        </div></section>
         <CalculationWalkthrough
-          title="Maneuver analysis calculation step by step"
           intro="Start with two circular orbit radii and compare how much velocity change and coast time each ideal impulsive strategy requires. Radius is measured from the body center—not from its surface."
           symbols={[
             { symbol: "r₁, r₂", meaning: "Initial and final circular-orbit radii (km)" },
@@ -111,8 +98,10 @@ export default function ManeuverAnalysisPage() {
             },
           ]}
         />
+        <section><h3>What the model leaves out</h3><p>This tool models ideal circular boundary orbits, instantaneous impulses, point-mass gravity, and unperturbed coast arcs. It excludes finite burn duration, J2, drag, third bodies, phasing, rendezvous timing, launch-site geometry, propulsion performance, mass depletion, and uncertainty. Plane-change geometry represents inclination only; RAAN and argument-of-latitude constraints are outside this study.</p></section>
         <ScientificSources />
-      </section>
-    </div>
+      </>}>
+      <ManeuverAnalysisTool />
+    </ModulePage>
   );
 }

@@ -1,3 +1,11 @@
+import { Sources } from "@/components/lab-page";
+
 export function ScientificSources() {
- return <section className="limitations panel"><h3>Trace the model to its sources</h3><div className="source-links"><a href="https://ssd.jpl.nasa.gov/astro_par.html" target="_blank" rel="noreferrer">JPL gravitational parameters ↗</a><a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noreferrer">JPL body dimensions ↗</a><a href="https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/oscelt_c.html" target="_blank" rel="noreferrer">NAIF orbital conventions ↗</a><a href="https://docs.astropy.org/en/stable/time/index.html#time-deltas" target="_blank" rel="noreferrer">Astropy time scales ↗</a><a href="https://trajbrowser.arc.nasa.gov/user_guide.php" target="_blank" rel="noreferrer">NASA transfer metrics ↗</a></div></section>;
+  return <Sources items={[
+    ["JPL gravitational parameters", "https://ssd.jpl.nasa.gov/astro_par.html"],
+    ["JPL body dimensions", "https://ssd.jpl.nasa.gov/planets/phys_par.html"],
+    ["NAIF orbital conventions", "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/oscelt_c.html"],
+    ["Astropy time scales", "https://docs.astropy.org/en/stable/time/index.html#time-deltas"],
+    ["NASA transfer metrics", "https://trajbrowser.arc.nasa.gov/user_guide.php"],
+  ]} />;
 }

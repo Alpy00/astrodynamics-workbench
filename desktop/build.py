@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TITLE = "Astrodynamics Workbench"
+TITLE = "Trajectarium"
 PYTHON = "3.12.13"
 TARGETS = {
     "macOS-arm64": ("macos-aarch64-none", "aarch64-apple-darwin"),
@@ -22,7 +22,7 @@ TARGETS = {
 
 def mac_launcher(app, version):
     contents = app / "Contents"
-    launcher = contents / "MacOS" / "Workbench"
+    launcher = contents / "MacOS" / TITLE
     launcher.parent.mkdir()
     launcher.write_text(
         '#!/bin/sh\ncd "$(dirname "$0")/../Resources" || exit 1\n'
@@ -33,7 +33,7 @@ def mac_launcher(app, version):
         plistlib.dumps(
             {
                 "CFBundleExecutable": launcher.name,
-                "CFBundleIdentifier": "org.astrodynamicsworkbench.desktop",
+                "CFBundleIdentifier": "org.trajectarium.desktop",
                 "CFBundleName": TITLE,
                 "CFBundleDisplayName": TITLE,
                 "CFBundlePackageType": "APPL",
@@ -139,7 +139,7 @@ def build(target, temp, output):
         )
     shutil.copy2(ROOT / "desktop/workbench_desktop.py", packages / "workbench_desktop.py")
 
-    basename = f"Astrodynamics-Workbench-{version}-{target}"
+    basename = f"{TITLE}-{version}-{target}"
     if mac:
         mac_launcher(app, version)
         subprocess.run(

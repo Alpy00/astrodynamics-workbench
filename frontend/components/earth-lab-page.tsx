@@ -1,10 +1,12 @@
 import { EarthLab } from "@/components/earth-lab";
 import { CalculationWalkthrough } from "@/components/calculation-walkthrough";
+import { Sources } from "@/components/lab-page";
+import { ModulePage } from "@/components/module-page";
 import type { EarthLabKind } from "@/lib/earth-labs";
 
 const content = {
   propagation: {
-    title: "Orbit propagation", subtitle: "Follow an orbit through time. Compare numerical integration with Kepler, then inspect the error and conserved quantities.",
+    subtitle: "Follow an orbit through time. Compare numerical integration with Kepler, then inspect the error and conserved quantities.",
     scope: [["Dynamics", "Point-mass Earth"], ["Reference", "Elliptic Kepler solution"], ["Integrator", "Adaptive DOP853"], ["Duration", "Up to 7 days"]],
     intro: "One initial orbit, two independent ways to advance it. The comparison measures numerical agreement within the two-body model.",
     steps: [
@@ -16,7 +18,7 @@ const content = {
     ],
   },
   perturbations: {
-    title: "Perturbations", subtitle: "See how Earth’s shape, atmospheric drag, and the Sun and Moon change an orbit. Switch forces independently and compare with Kepler.",
+    subtitle: "See how Earth’s shape, atmospheric drag, and the Sun and Moon change an orbit. Switch forces independently and compare with Kepler.",
     scope: [["Gravity", "Central + optional J₂"], ["Atmosphere", "Illustrative exponential"], ["Third bodies", "Optional Sun / Moon"], ["Duration", "Up to 7 days"]],
     intro: "The selected forces act on the same initial orbit as the Kepler reference. Their separation represents a difference between physical models.",
     steps: [
@@ -28,7 +30,7 @@ const content = {
     ],
   },
   "ground-tracks": {
-    title: "Ground tracks & visibility", subtitle: "Follow the spacecraft over Earth. Place a ground station, set its elevation mask, and find when the orbit comes into view.",
+    subtitle: "Follow the spacecraft over Earth. Place a ground station, set its elevation mask, and find when the orbit comes into view.",
     scope: [["Trajectory", "Two-body Earth orbit"], ["Surface", "WGS84 ellipsoid"], ["Earth orientation", "UT1 ≈ UTC; xp = yp = 0"], ["Access", "Geometric · Up to 72 h"]],
     intro: "Orbit propagation, Earth orientation, and station geometry are separate steps. Each must use a consistent frame and time convention.",
     steps: [
@@ -40,29 +42,32 @@ const content = {
     ],
   },
 };
+const PATHS = { propagation: "/tools/orbit-propagation", perturbations: "/tools/perturbations", "ground-tracks": "/tools/ground-tracks" };
+const SOURCES = [
+  ["NGA WGS84", "https://earth-info.nga.mil/?action=wgs84&dir=wgs84"],
+  ["MIT gravitational perturbations", "https://ocw.mit.edu/courses/16-346-astrodynamics-fall-2008/resources/lec_30/"],
+  ["ERFA Earth orientation", "https://github.com/liberfa/erfa/blob/master/src/c2t06a.c"],
+  ["ERFA mean-of-epoch axes", "https://github.com/liberfa/erfa/blob/master/src/pmat06.c"],
+  ["Astropy time scales", "https://docs.astropy.org/en/stable/time/index.html#time-deltas"],
+  ["SciPy DOP853", "https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html"],
+] as const;
+
 export function EarthLabPage({ kind }: { kind: EarthLabKind }) {
   const item = content[kind];
-  return <div className="page-shell mission-page earth-page">
-    <header className="tool-intro"><div><h1>{item.title}</h1><p className="lead">{item.subtitle}</p></div>
-      <div className="model-card"><span>Model</span><dl>{item.scope.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>
-    </header>
-    <EarthLab key={kind} kind={kind}/>
-    <section className="methodology section">
-      <CalculationWalkthrough title={`${item.title}: step by step`} intro={item.intro} steps={item.steps} symbols={[
+  return (
+    <ModulePage path={PATHS[kind]} className="earth-page" deeper={<>
+      <p className="deeper-lead">{item.subtitle}</p>
+      <section><h3>The model at a glance</h3><dl className="glance">{item.scope.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
+      <CalculationWalkthrough intro={item.intro} steps={item.steps} symbols={[
         { symbol: "r, v, t", meaning: "Position (km), velocity (km/s), elapsed SI time (s)" },
         { symbol: "μ, R", meaning: "Earth GM: 398600.4418 km³/s²; WGS84 equatorial radius: 6378.137 km" },
         { symbol: "a, e, i, Ω", meaning: "Semi-major axis (km), eccentricity, inclination, right ascension of the ascending node" },
         { symbol: "M, E, ν", meaning: "Mean, eccentric, and true anomalies; radians in the scientific core" },
         { symbol: "UTC / TT / UT1", meaning: "Civil time / uniform dynamical time / Earth-rotation time" },
       ]}/>
-      <section className="limitations panel"><h3>Equations, frames, and constants</h3><div className="source-links">
-        <a href="https://earth-info.nga.mil/?action=wgs84&dir=wgs84" target="_blank" rel="noreferrer">NGA WGS84 ↗</a>
-        <a href="https://ocw.mit.edu/courses/16-346-astrodynamics-fall-2008/resources/lec_30/" target="_blank" rel="noreferrer">MIT gravitational perturbations ↗</a>
-        <a href="https://github.com/liberfa/erfa/blob/master/src/c2t06a.c" target="_blank" rel="noreferrer">ERFA Earth orientation ↗</a>
-        <a href="https://github.com/liberfa/erfa/blob/master/src/pmat06.c" target="_blank" rel="noreferrer">ERFA mean-of-epoch axes ↗</a>
-        <a href="https://docs.astropy.org/en/stable/time/index.html#time-deltas" target="_blank" rel="noreferrer">Astropy time scales ↗</a>
-        <a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html" target="_blank" rel="noreferrer">SciPy DOP853 ↗</a>
-      </div></section>
-    </section>
-  </div>;
+      <Sources items={SOURCES} />
+    </>}>
+      <EarthLab key={kind} kind={kind} />
+    </ModulePage>
+  );
 }

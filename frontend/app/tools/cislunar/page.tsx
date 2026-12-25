@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { CislunarLab } from "@/components/labs/cislunar";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Earth–Moon orbits", description: "Find halo, near-rectilinear and Lyapunov orbits in the Earth–Moon three-body problem, then see how fast a small error grows and where the free paths lead." };
+export const metadata = moduleMetadata("/tools/cislunar");
 
 const guide: LabGuide = {
-  title: "Earth–Moon orbits",
   lead: "Find halo, near-rectilinear and Lyapunov orbits in the Earth–Moon three-body problem, then see how fast a small error grows and where the free paths lead.",
   intro: "Near the Moon, Earth’s gravity is too strong to ignore. The circular restricted three-body problem keeps both bodies and describes the motion in a frame that turns with the Moon. There, whole families of orbits repeat exactly.",
   steps: [
@@ -34,5 +32,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><CislunarLab /></LabPage>;
+  return <LabPage path="/tools/cislunar" guide={guide}><CislunarLab /></LabPage>;
 }

@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { LunarLandingLab } from "@/components/labs/lunar-landing";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Lunar landing", description: "Fly a powered descent from lunar orbit to the surface, see what a wrong altitude estimate does, and check the Sun and Earth from the landing site." };
+export const metadata = moduleMetadata("/tools/lunar-landing");
 
 const guide: LabGuide = {
-  title: "Lunar landing",
   lead: "Fly a powered descent from lunar orbit to the surface, see what a wrong altitude estimate does, and check the Sun and Earth from the landing site.",
   intro: "A lander in a 100 km orbit moves at about 1.6 km/s. To land, it lowers its orbit, then fires its engine for several minutes to cancel that speed while gravity pulls it down. The guidance recalculates the burn every step, so it always knows where it is going. It only knows where it is from its own estimate, though.",
   steps: [
@@ -34,5 +32,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><LunarLandingLab /></LabPage>;
+  return <LabPage path="/tools/lunar-landing" guide={guide}><LunarLandingLab /></LabPage>;
 }

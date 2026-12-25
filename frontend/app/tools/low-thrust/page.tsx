@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { LowThrustLab } from "@/components/labs/low-thrust";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Low-thrust transfer", description: "An ion engine pushes gently for months. Find when to thrust and when to coast so the least propellant reaches Mars." };
+export const metadata = moduleMetadata("/tools/low-thrust");
 
 const guide: LabGuide = {
-  title: "Low-thrust transfer",
   lead: "An ion engine pushes gently for months. Find when to thrust and when to coast so the least propellant reaches Mars.",
   intro: "The flight is cut into equal segments. An optimizer sets the thrust in each one until the path closes with the least propellant.",
   steps: [
@@ -31,5 +29,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><LowThrustLab /></LabPage>;
+  return <LabPage path="/tools/low-thrust" guide={guide}><LowThrustLab /></LabPage>;
 }

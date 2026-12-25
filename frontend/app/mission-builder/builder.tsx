@@ -90,10 +90,7 @@ function Workspace({ initial }: { initial: MissionDesign }) {
   return (
     <div className={styles.workspace}>
       <header className={styles.heading}>
-        <div>
-          <div className={styles.overline}>Earth <ArrowRight size={14} /> Mars &nbsp; / &nbsp; {isScenario ? "2033 rehearsal" : "Custom mission"}</div>
-          <h1>Mission Builder</h1>
-        </div>
+        <div className={styles.overline}>Earth <ArrowRight size={14} /> Mars &nbsp; / &nbsp; {isScenario ? "2033 rehearsal" : "Custom mission"}</div>
         <div className={styles.controls}>
           <a href="#flight-inputs" className={styles.reset}>Edit plan</a>
           <button className={styles.reset} onClick={() => load({ ...rehearsal })}><RotateCcw size={15} /> {isScenario ? "Reset" : "Load"} Mars 2033</button>

@@ -6,6 +6,7 @@ import { Readout } from "@/components/lab";
 import { LineChart, useWidth } from "@/components/line-chart";
 import { PlaybackBar, usePlayback, type Playback } from "@/components/playback";
 import { SpaceScene } from "@/components/space-scene";
+import { Explained } from "@/components/term";
 import { requestEarthLab } from "@/lib/api";
 import { defaultEarthInputs, earthPayload, type EarthLabInputs, type EarthLabKind, type EarthOrbitResult, type GroundTrackResult } from "@/lib/earth-labs";
 import { loadLand } from "@/lib/sphere";
@@ -156,7 +157,7 @@ export function EarthLab({ kind }: { kind: EarthLabKind }) {
   }
   const dirty = !!submitted && JSON.stringify(earthPayload(kind, input)) !== JSON.stringify(earthPayload(kind, submitted));
   function field(key: keyof EarthLabInputs, label: string, unit: string, min: number, max: number, step: string | number = "any") {
-    return <label key={key}>{label}<span>{unit}</span><input type="number" min={min} max={max} step={step} value={input[key] as number} required onChange={(e) => setInput({ ...input, [key]: Number(e.target.value) })}/></label>;
+    return <label key={key}><Explained>{label}</Explained><span>{unit}</span><input type="number" min={min} max={max} step={step} value={input[key] as number} required onChange={(e) => setInput({ ...input, [key]: Number(e.target.value) })}/></label>;
   }
   function preset(name: string) {
     const defaults = defaultEarthInputs(kind);

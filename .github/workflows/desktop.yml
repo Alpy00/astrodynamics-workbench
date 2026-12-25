@@ -113,9 +113,9 @@ jobs:
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("backend/pyproject.toml", "rb"))["project"]["version"])')
           TAG="v$version"
           if [[ "$REF" == refs/tags/* && "$REF" != "refs/tags/$TAG" ]]; then exit 1; fi
-          mac="dist/Astrodynamics-Workbench-${TAG#v}-macOS-arm64.zip"
-          win="dist/Astrodynamics-Workbench-${TAG#v}-Windows-x64.zip"
+          mac="dist/Trajectarium-${TAG#v}-macOS-arm64.zip"
+          win="dist/Trajectarium-${TAG#v}-Windows-x64.zip"
           test -s "$mac" && test -s "$win"
           gh release create "$TAG" "$mac" "$win" --repo "$REPO" --target "$GITHUB_SHA" \
-            --title "Astrodynamics Workbench ${TAG#v}" \
+            --title "Trajectarium ${TAG#v}" \
             --notes "Version 1.0: twenty laboratories. New: lunar landing with guided powered descent and an altitude-error study (HAKUTO-R class); a Moon mission delta-v and mass budget that joins the transfer and the landing; collision avoidance with probability of collision and the smallest avoidance burn; orbit determination by batch least squares from simulated station tracking; orbit lifetime with the FCC 5-year and IADC 25-year disposal rules. The Earth-Moon transfer lab scans a month of departure dates, and the Earth-Moon orbits lab estimates halo and NRHO station-keeping cost. New encounter-plane, tracking, mass-breakdown and delta-v charts. Models and checks: docs/MISSION_OPERATIONS_LABS.md."

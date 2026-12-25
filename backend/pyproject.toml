@@ -1,7 +1,7 @@
 [project]
-name = "astrodynamics-workbench-backend"
+name = "trajectarium-backend"
 version = "1.0.0"
-description = "Scientific core and REST API for Astrodynamics Workbench"
+description = "Scientific core and REST API for Trajectarium"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [

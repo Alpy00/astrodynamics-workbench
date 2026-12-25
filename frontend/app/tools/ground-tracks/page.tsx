@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
 import { EarthLabPage } from "@/components/earth-lab-page";
-export const metadata: Metadata = { title: "Ground Tracks & Visibility" };
+import { moduleMetadata } from "@/lib/labs";
+
+export const metadata = moduleMetadata("/tools/ground-tracks");
 export default function Page() { return <EarthLabPage kind="ground-tracks"/>; }

@@ -235,7 +235,7 @@ async function requestApi(url: string, options: RequestInit): Promise<Response> 
     if (response.status === 502 || response.status === 503) throw new Error("unavailable");
     return response;
   } catch {
-    throw new Error("The calculation service is unavailable or timed out. Start the workbench and try again; for a large mission search, use a coarser grid.");
+    throw new Error("The calculation service is unavailable or timed out. Restart Trajectarium and try again; for a large mission search, use a coarser grid.");
   }
 }
 

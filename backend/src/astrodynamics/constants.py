@@ -1,4 +1,4 @@
-"""Physical constants in the workbench internal unit convention."""
+"""Physical constants in the project's internal unit convention."""
 
 AU_KM: float = 149_597_870.7
 DAY_S: float = 86_400.0

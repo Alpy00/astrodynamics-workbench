@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
 import { EarthLabPage } from "@/components/earth-lab-page";
-export const metadata: Metadata = { title: "Perturbations" };
+import { moduleMetadata } from "@/lib/labs";
+
+export const metadata = moduleMetadata("/tools/perturbations");
 export default function Page() { return <EarthLabPage kind="perturbations"/>; }

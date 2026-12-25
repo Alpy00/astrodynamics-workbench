@@ -1,2 +1,16 @@
 import Link from "next/link";
-export function SiteFooter() { return <footer className="site-footer"><div><p className="footer-title">Astrodynamics Workbench</p><p>Orbital mechanics · Understand the model behind the result.</p></div><div className="footer-links"><Link href="/tools">Laboratories</Link><Link href="/about">Models & references</Link><Link href="/projects">Technical notes</Link><span>Educational analysis · Orbital dynamics</span></div></footer>; }
+
+import { BRAND } from "@/lib/brand";
+import { GROUPS } from "@/lib/labs";
+
+export function SiteFooter() {
+  return (
+    <footer className="foot">
+      <div className="foot-strip" aria-hidden="true">{GROUPS.map((group) => <i key={group.id} data-group={group.id} />)}</div>
+      <div className="foot-inner">
+        <p><strong>{BRAND}</strong>For learning and early design studies. Not for operating a real spacecraft.</p>
+        <nav aria-label="More pages"><Link href="/tools">All modules</Link><Link href="/projects">Technical notes</Link><Link href="/about">Models and references</Link></nav>
+      </div>
+    </footer>
+  );
+}

@@ -103,7 +103,7 @@ export function PlaybackBar({ play, label, name = "animation", events = [] }: {
           }}
           onChange={(event) => play.seek(Number(event.target.value))} />
         {events.map((event) => (
-          <button type="button" key={event.label} className="playback-event" title={event.label} aria-label={`Go to ${event.label}`}
+          <button type="button" key={`${event.frame}-${event.label}`} className="playback-event" title={event.label} aria-label={`Go to ${event.label}`}
             style={{ left: `calc(8px + (100% - 16px) * ${event.frame / Math.max(1, play.last)})` }} onClick={() => play.seek(event.frame)} />
         ))}
       </div>

@@ -297,3 +297,23 @@ Ship portable ZIPs for Apple Silicon macOS and x64 Windows. Package the existing
 - **Display blending:** The browser interpolates between API samples only for smooth motion. Sample
   spacing stays at or below 0.4 days, so longitudes never jump more than 180° between samples.
 
+## 2026-12-25 — Real missions, landing flight and the new design
+
+- **Mission data:** Package a small set of JPL Horizons states instead of querying Horizons at run time,
+  so the desktop build stays offline. Restart the calculation only after real burns and report the
+  distance to the tracked path. Apollo 11 starts from NASA SP-4029 and marks which numbers were used.
+- **Axes:** Mission paths are J2000 ecliptic. The turning view keeps the Moon on +X and the Moon's orbit
+  in the X–Y plane.
+- **Landing state:** Keep flight dynamics on the server in short stateless steps, so the frontend holds
+  no equations. Positive tilt leans toward +downrange. Throttle between 0 and the engine's minimum is
+  raised to the minimum.
+- **Explanations:** Plain language comes first on every page and the derivation is closed by default.
+  Equations are never removed, only moved behind a click.
+- **Colour:** One colour per group, used for its header button, page band and controls. Status colours
+  (good, warning) stay separate from group colours.
+- **Typeface:** Bundle Archivo (OFL-1.1) through `@fontsource-variable/archivo`, so the offline desktop
+  build looks the same as the web version.
+- **Name:** The product is called Trajectarium, chosen by the owner because searches for the old name,
+  Astrodynamics Workbench, lead elsewhere. The interface, API title, service id, desktop application,
+  bundle identifier and release files use it. The scientific package stays `astrodynamics`, and internal
+  names such as `workbench_desktop` and `WORKBENCH_DESKTOP` stay to keep the change small.

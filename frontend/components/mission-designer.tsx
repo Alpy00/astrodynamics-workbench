@@ -60,7 +60,7 @@ function EmptyState() {
     <div className="empty-analysis">
       <div className="empty-orbit"><span /></div>
       <h3>Define a launch window to begin</h3>
-      <p>The 2033 Earth–Mars reference search is preloaded. A full run evaluates 3,723 independent Lambert candidates.</p>
+      <p>The 2033 Earth–Mars reference search is preloaded. A full run tries 3,723 different flights.</p>
     </div>
   );
 }
@@ -75,7 +75,7 @@ function ResultsSummary({ result }: { result: MissionSearchResult }) {
     <div><span>Failed</span><strong>{result.failed_solution_count.toLocaleString()}</strong></div>
     <div className="summary-best"><span>Minimum {meta.label}</span><strong>{best ? `${best[field].toFixed(meta.decimals)} ${meta.unit}` : "—"}</strong></div>
     <div><span>Departure</span><strong>{best?.departure_date ?? "—"}</strong></div>
-    <div><span>Civil TOF</span><strong>{best ? `${best.tof_days} days` : "—"}</strong></div>
+    <div><span>Flight time</span><strong>{best ? `${best.tof_days} days` : "—"}</strong></div>
   </div>;
 }
 
@@ -143,7 +143,7 @@ function PorkchopPlot({ result, selected, onSelect }: PorkchopProps) {
     }
 
     const hovertemplate =
-      "Departure %{customdata[0]}<br>Arrival %{customdata[1]}<br>TOF %{customdata[2]} days" +
+      "Departure %{customdata[0]}<br>Arrival %{customdata[1]}<br>Flight time %{customdata[2]} days" +
       "<br>C3 %{customdata[3]:.2f} km²/s²<br>Departure v∞ %{customdata[4]:.3f} km/s" +
       "<br>Arrival v∞ %{customdata[5]:.3f} km/s<extra></extra>";
     const data: Plotly.Data[] = [
@@ -238,7 +238,7 @@ function PorkchopPlot({ result, selected, onSelect }: PorkchopProps) {
         </label>
         <label>Metric
           <select value={metric} onChange={(event) => setMetric(event.target.value as MetricKey)}>
-            <option value="c3_km2_s2">C3</option>
+            <option value="c3_km2_s2">Launch energy (C3)</option>
             <option value="departure_v_inf_km_s">Departure v∞</option>
             <option value="arrival_v_inf_km_s">Arrival v∞</option>
           </select>
@@ -251,7 +251,7 @@ function PorkchopPlot({ result, selected, onSelect }: PorkchopProps) {
         <label className="check-control"><input type="checkbox" checked={maskEnabled} onChange={(event) => setMaskEnabled(event.target.checked)} /> High-value mask</label>
         {maskEnabled ? <label>Mask above<input type="number" step="1" value={maskThreshold} onChange={(event) => setMaskThreshold(Number(event.target.value))} /></label> : null}
         <label className="check-control"><input type="checkbox" checked={showContours} onChange={(event) => setShowContours(event.target.checked)} /> Contours</label>
-        <label className="check-control"><input type="checkbox" checked={showGuides} onChange={(event) => setShowGuides(event.target.checked)} /> Constant-TOF guides</label>
+        <label className="check-control"><input type="checkbox" checked={showGuides} onChange={(event) => setShowGuides(event.target.checked)} /> Lines of equal flight time</label>
       </div>
       <Plot
         data={plot.data}
@@ -297,7 +297,7 @@ function CandidateTable({ candidates, selected, onSelect, metric }: { metric: Mi
     <div>
       <div className="table-scroll">
         <table className="candidate-table">
-          <thead><tr><th>Rank</th><th>Departure</th><th>Arrival</th><th>TOF</th><th>C3 · km²/s²</th><th>Dep. v∞ · km/s</th><th>Arr. v∞ · km/s</th></tr></thead>
+          <thead><tr><th>Rank</th><th>Departure</th><th>Arrival</th><th>Flight time</th><th>C3 · km²/s²</th><th>Dep. v∞ · km/s</th><th>Arr. v∞ · km/s</th></tr></thead>
           <tbody>
             {rows.map((candidate, index) => (
               <tr
@@ -380,17 +380,17 @@ export function MissionDesigner() {
       <section className="mission-layout" id="analysis">
         <form className="mission-form panel" onSubmit={submit} onChange={() => setDirty(true)}>
           <fieldset className="tool-fieldset" disabled={loading}>
-          <div className="panel-title"><SlidersHorizontal size={16} /><div><h2>Search definition</h2><p>Fixed Earth → Mars · Sun-centered · M = 0</p></div></div>
+          <div className="panel-title"><SlidersHorizontal size={16} /><div><h2>Search definition</h2><p>From the Earth to Mars in less than one lap of the Sun</p></div></div>
           <div className="form-grid">
             <label>Departure start<input type="date" min="1972-01-01" max="2099-12-31" value={request.departure_start_date} onChange={(event) => setRequest({ ...request, departure_start_date: event.target.value })} required /></label>
             <label>Departure end<input type="date" min="1972-01-01" max="2099-12-31" value={request.departure_end_date} onChange={(event) => setRequest({ ...request, departure_end_date: event.target.value })} required /></label>
-            <label>Minimum TOF <span>days</span><input type="number" min="30" max="1500" value={request.minimum_tof_days} onChange={(event) => setRequest({ ...request, minimum_tof_days: Number(event.target.value) })} required /></label>
-            <label>Maximum TOF <span>days</span><input type="number" min="30" max="1500" value={request.maximum_tof_days} onChange={(event) => setRequest({ ...request, maximum_tof_days: Number(event.target.value) })} required /></label>
+            <label>Shortest flight <span>days</span><input type="number" min="30" max="1500" value={request.minimum_tof_days} onChange={(event) => setRequest({ ...request, minimum_tof_days: Number(event.target.value) })} required /></label>
+            <label>Longest flight <span>days</span><input type="number" min="30" max="1500" value={request.maximum_tof_days} onChange={(event) => setRequest({ ...request, maximum_tof_days: Number(event.target.value) })} required /></label>
             <label>Departure step <span>days</span><input type="number" min="1" max="90" value={request.departure_step_days} onChange={(event) => setRequest({ ...request, departure_step_days: Number(event.target.value) })} required /></label>
-            <label>TOF step <span>days</span><input type="number" min="1" max="90" value={request.tof_step_days} onChange={(event) => setRequest({ ...request, tof_step_days: Number(event.target.value) })} required /></label>
-            <label className="wide">Optimize
+            <label>Flight time step <span>days</span><input type="number" min="1" max="90" value={request.tof_step_days} onChange={(event) => setRequest({ ...request, tof_step_days: Number(event.target.value) })} required /></label>
+            <label className="wide">Look for
               <select value={request.optimization_metric} onChange={(event) => setRequest({ ...request, optimization_metric: event.target.value as MissionSearchRequest["optimization_metric"] })}>
-                <option value="c3">Minimum C3</option><option value="departure_v_inf">Minimum departure v∞</option><option value="arrival_v_inf">Minimum arrival v∞</option>
+                <option value="c3">The least launch energy (C3)</option><option value="departure_v_inf">The slowest departure (v∞)</option><option value="arrival_v_inf">The slowest arrival (v∞)</option>
               </select>
             </label>
           </div>
@@ -399,10 +399,10 @@ export function MissionDesigner() {
           </fieldset>
         </form>
         <div className="analysis-stage panel">
-          {loading ? <div className="empty-analysis"><LoaderCircle className="spin" size={28} /><h3>Solving the Lambert grid</h3><p>Ephemeris states are cached while candidates are evaluated independently.</p></div> : null}
+          {loading ? <div className="empty-analysis"><LoaderCircle className="spin" size={28} /><h3>Trying every pair of dates</h3><p>Each pair gives one path around the Sun. This takes a few seconds.</p></div> : null}
           {!loading && !result ? <EmptyState /> : null}
           {error ? <div className="error-banner" role="alert"><AlertCircle size={17} /><span>{error}</span></div> : null}
-          {!loading && result ? <div className="live-porkchop"><div className="panel-heading"><div><h2>Earth–Mars porkchop</h2></div></div><PorkchopPlot result={result} selected={selected} onSelect={selectCandidate} /></div> : null}
+          {!loading && result ? <div className="live-porkchop"><div className="panel-heading"><div><h2>Cheap and expensive dates (porkchop plot)</h2></div></div><PorkchopPlot result={result} selected={selected} onSelect={selectCandidate} /></div> : null}
         </div>
       </section>
 

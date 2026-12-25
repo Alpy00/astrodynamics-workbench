@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { EclipsePowerLab } from "@/components/labs/eclipse-power";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Eclipse and power", description: "A satellite loses the Sun on almost every low orbit. Find each eclipse and check that the battery lasts until sunrise." };
+export const metadata = moduleMetadata("/tools/eclipse-power");
 
 const guide: LabGuide = {
-  title: "Eclipse and power",
   lead: "A satellite loses the Sun on almost every low orbit. Find each eclipse and check that the battery lasts until sunrise.",
   intro: "Geometry says when the Sun is visible. An energy balance then follows the battery through light and dark.",
   steps: [
@@ -31,5 +29,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><EclipsePowerLab /></LabPage>;
+  return <LabPage path="/tools/eclipse-power" guide={guide}><EclipsePowerLab /></LabPage>;
 }

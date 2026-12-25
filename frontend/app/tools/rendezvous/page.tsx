@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { RendezvousLab } from "@/components/labs/rendezvous";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Orbital rendezvous", description: "Bring a spacecraft to a hold point beside another one with two burns, and check that a failed burn never causes a collision." };
+export const metadata = moduleMetadata("/tools/rendezvous");
 
 const guide: LabGuide = {
-  title: "Orbital rendezvous",
   lead: "Bring a spacecraft to a hold point beside another one with two burns, and check that a failed burn never causes a collision.",
   intro: "Everything is described from the target’s point of view. Near it, a simple linear model gives a good first guess, which exact two-body motion then corrects.",
   steps: [
@@ -29,5 +27,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><RendezvousLab /></LabPage>;
+  return <LabPage path="/tools/rendezvous" guide={guide}><RendezvousLab /></LabPage>;
 }

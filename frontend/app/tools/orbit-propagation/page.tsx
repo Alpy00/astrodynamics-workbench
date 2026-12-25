@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
 import { EarthLabPage } from "@/components/earth-lab-page";
-export const metadata: Metadata = { title: "Orbit Propagation" };
+import { moduleMetadata } from "@/lib/labs";
+
+export const metadata = moduleMetadata("/tools/orbit-propagation");
 export default function Page() { return <EarthLabPage kind="propagation"/>; }

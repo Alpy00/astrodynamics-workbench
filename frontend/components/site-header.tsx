@@ -1,39 +1,64 @@
 "use client";
 
-import { Orbit } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
+import { LabArt } from "@/components/lab-art";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { LAB_GROUPS } from "@/lib/labs";
+import { BRAND } from "@/lib/brand";
+import { findModule, GROUPS, pathOf, type GroupId } from "@/lib/labs";
 
 export function SiteHeader() {
   const path = usePathname().replace(/\/$/, "") || "/";
-  const here = path === "/" ? "/tools/orbital-elements" : path;
-  const current = LAB_GROUPS.find((group) => group.labs.some((lab) => lab.href === here))?.name;
-  // A group picked on one page does not carry over to the next.
-  const [picked, setPicked] = useState({ path, group: "" });
-  const open = (picked.path === path && picked.group) || current || LAB_GROUPS[0].name;
-  const group = LAB_GROUPS.find((item) => item.name === open)!;
+  const current = findModule(path)?.group.id;
+  const [open, setOpen] = useState<{ path: string; group: GroupId | "all" } | null>(null);
+  // Leaving the page closes the panel.
+  const shown = open?.path === path ? open.group : null;
+  const bar = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!shown) return;
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(null); };
+    const press = (event: PointerEvent) => { if (!bar.current?.contains(event.target as Node)) setOpen(null); };
+    document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", press);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", press); };
+  }, [shown]);
+
+  const toggle = (group: GroupId | "all") => setOpen(shown === group ? null : { path, group });
+  const groups = shown === "all" ? GROUPS : GROUPS.filter((group) => group.id === shown);
   return (
-    <header className="site-header">
-      <div className="header-inner">
-        <Link href="/" className="brand" aria-label="Astrodynamics Workbench home"><span className="brand-mark"><Orbit size={32} strokeWidth={1.4} /></span><span className="brand-name">Astrodynamics<small>Workbench</small></span></Link>
-        <nav className="nav-links" aria-label="Primary navigation">
-          <Link href="/tools" aria-current={path === "/tools" ? "page" : undefined}>All laboratories</Link>
-          <Link href="/projects" aria-current={path === "/projects" ? "page" : undefined}>Technical notes</Link>
+    <header className="bar" ref={bar}>
+      <div className="bar-inner">
+        <Link href="/" className="brand" aria-label={`${BRAND} home`}><BrandMark />{BRAND}</Link>
+        <nav className="bar-groups" aria-label="Module groups">{GROUPS.map((group) => (
+          <button type="button" key={group.id} data-group={group.id} data-current={group.id === current || undefined}
+            aria-expanded={shown === group.id} aria-controls="module-panel" onClick={() => toggle(group.id)}>
+            {group.short}<ChevronDown size={14} aria-hidden="true" />
+          </button>
+        ))}</nav>
+        <div className="bar-links">
+          <Link href="/tools" aria-current={path === "/tools" ? "page" : undefined}>All modules</Link>
           <Link href="/about" aria-current={path === "/about" ? "page" : undefined}>About</Link>
-          <Link className="builder-link" href="/mission-builder" aria-current={path === "/mission-builder" ? "page" : undefined}>Mission Builder</Link>
           <ThemeToggle />
-        </nav>
+          <button type="button" className="icon-button bar-menu" aria-expanded={shown === "all"} aria-controls="module-panel" aria-label={shown === "all" ? "Close menu" : "Open menu"} onClick={() => toggle("all")}>{shown === "all" ? <X size={18} /> : <Menu size={18} />}</button>
+        </div>
       </div>
-      <nav className="workbench-nav" aria-label="Laboratories">
-        <div className="nav-groups" role="group" aria-label="Laboratory group">{LAB_GROUPS.map((item) => (
-          <button type="button" key={item.name} aria-pressed={item.name === open} onClick={() => setPicked({ path, group: item.name })}>{item.name}</button>
-        ))}</div>
-        <div className="nav-labs">{group.labs.map((lab) => <Link key={lab.href} href={lab.href} aria-current={here === lab.href ? "page" : undefined}>{lab.title}</Link>)}</div>
-      </nav>
+      <div id="module-panel" className="bar-panel" hidden={!shown}>{groups.map((group) => (
+        <section key={group.id} data-group={group.id}>
+          <header><h2>{group.name}</h2><p>{group.tagline}</p></header>
+          <ul>{group.labs.map((lab) => (
+            <li key={lab.href}><Link href={lab.href} onClick={() => setOpen(null)} aria-current={path === lab.href ? "page" : undefined}>
+              {group.id === "missions" ? null : <LabArt href={pathOf(lab.href)} />}<span><strong>{lab.title}</strong><small>{lab.question}</small></span>
+            </Link></li>
+          ))}</ul>
+        </section>
+      ))}
+        <p className="bar-panel-links"><Link href="/tools">All modules</Link><Link href="/projects">Technical notes</Link><Link href="/about">About</Link></p>
+      </div>
     </header>
   );
 }

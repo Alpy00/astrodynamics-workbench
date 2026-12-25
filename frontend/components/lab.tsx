@@ -1,8 +1,9 @@
 "use client";
 
 import { AlertCircle, ArrowRight, ChevronDown, LoaderCircle } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
+import { useMeaning } from "@/components/term";
 import { calculate } from "@/lib/api";
 
 export type LabValues = Record<string, number | string | boolean>;
@@ -49,24 +50,7 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
     event.preventDefault();
     void run(values);
   }
-  function control(field: LabField) {
-    const { key, kind = "number" } = field;
-    const value = values[key];
-    const set = (next: number | string | boolean) => setValues({ ...values, [key]: next });
-    if (kind === "check") return <label className="lab-check" key={key}><input type="checkbox" checked={value as boolean} onChange={(event) => set(event.target.checked)} /><span>{field.label}{field.hint ? <small>{field.hint}</small> : null}</span></label>;
-    return (
-      <label key={key} className={field.wide || kind === "date" || kind === "datetime" ? "wide" : undefined}>
-        <span className="lab-label">{field.label}{field.unit ? <em>{field.unit}</em> : null}</span>
-        {kind === "select"
-          ? <select value={value as string | number} onChange={(event) => set(typeof value === "number" ? Number(event.target.value) : event.target.value)}>{field.options?.map(([option, text]) => <option key={option} value={option}>{text}</option>)}</select>
-          : <input type={kind === "datetime" ? "datetime-local" : kind} required step={kind === "number" ? "any" : undefined}
-              min={kind === "number" ? field.min : "1972-01-01" + (kind === "datetime" ? "T00:00" : "")} max={kind === "number" ? field.max : "2099-12-30" + (kind === "datetime" ? "T23:59" : "")}
-              value={Number.isNaN(value) ? "" : value as string | number}
-              onChange={(event) => set(kind === "number" ? event.target.valueAsNumber : event.target.value)} />}
-        {field.hint ? <small>{field.hint}</small> : null}
-      </label>
-    );
-  }
+  const control = (field: LabField) => <Control key={field.key} field={field} value={values[field.key]} set={(next) => setValues({ ...values, [field.key]: next })} />;
   const dirty = done && JSON.stringify(done.values) !== JSON.stringify(values);
   return (
     <div className="lab">
@@ -94,12 +78,39 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
   );
 }
 
-export function Takeaway({ tone = "plain", title, children }: { tone?: "good" | "warn" | "plain"; title: ReactNode; children: ReactNode }) {
-  return <section className={`takeaway ${tone}`}><h2>{title}</h2><p>{children}</p></section>;
+function Control({ field, value, set }: { field: LabField; value: number | string | boolean; set: (next: number | string | boolean) => void }) {
+  const { kind = "number" } = field;
+  const id = useId();
+  const meaning = useMeaning(field.label);
+  if (kind === "check") return <div className="lab-check"><label><input type="checkbox" checked={value as boolean} onChange={(event) => set(event.target.checked)} /><span>{field.label}{field.hint ? <small>{field.hint}</small> : null}</span></label>{meaning.button}{meaning.text}</div>;
+  return (
+    <div className={field.wide || kind === "date" || kind === "datetime" ? "wide" : undefined}>
+      <div className="lab-label"><label htmlFor={id}>{field.label}</label>{meaning.button}{field.unit ? <em>{field.unit}</em> : null}</div>
+      {kind === "select"
+        ? <select id={id} aria-describedby={meaning.id} value={value as string | number} onChange={(event) => set(typeof value === "number" ? Number(event.target.value) : event.target.value)}>{field.options?.map(([option, text]) => <option key={option} value={option}>{text}</option>)}</select>
+        : <input id={id} aria-describedby={meaning.id} type={kind === "datetime" ? "datetime-local" : kind} required step={kind === "number" ? "any" : undefined}
+            min={kind === "number" ? field.min : "1972-01-01" + (kind === "datetime" ? "T00:00" : "")} max={kind === "number" ? field.max : "2099-12-30" + (kind === "datetime" ? "T23:59" : "")}
+            value={Number.isNaN(value) ? "" : value as string | number}
+            onChange={(event) => set(kind === "number" ? event.target.valueAsNumber : event.target.value)} />}
+      {field.hint ? <small>{field.hint}</small> : null}
+      {meaning.text}
+    </div>
+  );
 }
 
-export function Stats({ items }: { items: { label: string; value: ReactNode; unit?: string; note?: ReactNode }[] }) {
-  return <dl className="stats">{items.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}{item.unit ? <small>{item.unit}</small> : null}</dd>{item.note ? <dd className="stat-note">{item.note}</dd> : null}</div>)}</dl>;
+export function Takeaway({ tone = "plain", title, children }: { tone?: "good" | "warn" | "plain"; title: ReactNode; children: ReactNode }) {
+  return <section className={tone === "plain" ? "takeaway" : `takeaway ${tone}`}><h2>{title}</h2><p>{children}</p></section>;
+}
+
+export interface Stat { label: string; value: ReactNode; unit?: string; note?: ReactNode }
+
+function StatCell({ item }: { item: Stat }) {
+  const meaning = useMeaning(item.label);
+  return <div><dt>{item.label} {meaning.button}{meaning.text}</dt><dd>{item.value}{item.unit ? <small>{item.unit}</small> : null}</dd>{item.note ? <dd className="stat-note">{item.note}</dd> : null}</div>;
+}
+
+export function Stats({ items }: { items: Stat[] }) {
+  return <dl className="stats">{items.map((item) => <StatCell key={item.label} item={item} />)}</dl>;
 }
 
 export function ChartPanel({ title, children, note, action }: { title: string; children: ReactNode; note?: ReactNode; action?: ReactNode }) {
@@ -112,6 +123,13 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
 
 export function Readout({ items }: { items: [string, ReactNode][] }) {
   return <>{items.map(([label, value]) => <div key={label}><small>{label}</small><strong>{value}</strong></div>)}</>;
+}
+
+/** Everyday number: no exponents, no minus zero. */
+export function plain(value: number | null | undefined, digits = 0): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  const rounded = Number(value.toFixed(digits));
+  return (rounded === 0 ? 0 : rounded).toLocaleString("en-US", { maximumFractionDigits: digits });
 }
 
 export function day(iso: string): string {

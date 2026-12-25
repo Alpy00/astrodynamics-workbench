@@ -1,19 +1,32 @@
-# Astrodynamics Workbench
+# Trajectarium
 
-Astrodynamics Workbench contains twenty educational laboratories and a Mission Builder. Change the
-inputs, watch the orbit in an interactive 3D scene, and read how each number was calculated.
+*Space flight you can try yourself. Formerly Astrodynamics Workbench.*
 
-| Orbits | Earth operations | Interplanetary | Cislunar |
-| --- | --- | --- | --- |
-| Orbital elements | Ground tracks and station contacts | Earth–Mars transfer search | Sun, Earth and Moon (live or any date) |
-| Hohmann, bi-elliptic and plane-change maneuvers | Eclipse and power | Venus gravity assist | Earth–Moon transfers and departure window |
-| Numerical propagation | Orbital rendezvous | Low-thrust transfer | Earth–Moon orbits and station keeping |
-| Perturbations (J₂, drag, Moon, Sun) | Orbit determination | Mars arrival and aerobraking | Lunar landing |
-| | Collision avoidance | Delivery accuracy (Monte Carlo) | Moon mission budget |
-| | Lifetime and disposal | | |
+Trajectarium has 24 modules in five groups. Each one starts with a question in plain words, shows a
+computed result in an interactive scene, and keeps the full maths one click away.
 
-The home page opens on the orbital-elements workspace. Every laboratory lists its equations, units,
+| Orbit basics | Around the Earth | To the Moon | To the planets | Real missions |
+| --- | --- | --- | --- | --- |
+| Orbit gallery | Ground tracks | Landing simulator | Mission Builder | Apollo 11 |
+| Orbital elements | Eclipse and power | Sun, Earth and Moon | Earth–Mars transfers | Artemis I and II |
+| Maneuvers | Rendezvous | Earth–Moon transfers | Venus gravity assist | CAPSTONE |
+| Propagation | Orbit determination | Earth–Moon orbits | Low-thrust transfer | Voyager 1 and 2 |
+| Perturbations | Collision avoidance | Lunar landing | Mars arrival | Perseverance |
+| | Lifetime and disposal | Moon mission budget | Delivery accuracy | |
+
+Every module lists its equations, units,
 reference frame and limits. The models are for learning and preliminary study, not flight operations.
+
+## In development
+
+- **Orbit gallery** shows sixteen special orbits around the Earth, the Moon and between them.
+- **Mission replay** flies seven real missions again with the program's own equations and shows how far
+  the result is from the tracked path or the published numbers.
+- **Landing simulator** lets you fly a lander to the Moon's surface, or watch the autopilot do it.
+- A new design: five colour-coded groups, plain-language introductions, meanings for technical words and
+  the full derivation under **Go deeper**.
+
+Models and checks are in [docs/ORBITS_MISSIONS_AND_LANDING.md](docs/ORBITS_MISSIONS_AND_LANDING.md).
 
 ## New in 1.0.0
 
@@ -75,14 +88,14 @@ Models, default cases and checks are in [docs/ADVANCED_LABS.md](docs/ADVANCED_LA
 
 ## Download the desktop application
 
-Download the ZIP for your system from [GitHub Releases](https://github.com/Alpy00/astrodynamics-workbench/releases/latest) and extract the entire archive.
+Download the ZIP for your system from [GitHub Releases](https://github.com/Alpy00/astrodynamics-workbench/releases/latest) and extract the entire archive. Version 1.0 and earlier are named Astrodynamics Workbench.
 
 | Platform | Open after extraction |
 | --- | --- |
-| macOS 14 or later on Apple Silicon (M-series) | Move **Astrodynamics Workbench.app** to Applications and double-click it. |
-| Windows 10 or 11 x64 | Open **Astrodynamics Workbench.exe** inside the extracted folder. Keep the runtime and web folders beside it. |
+| macOS 14 or later on Apple Silicon (M-series) | Move **Trajectarium.app** to Applications and double-click it. |
+| Windows 10 or 11 x64 | Open **Trajectarium.exe** inside the extracted folder. Keep the runtime and web folders beside it. |
 
-Both packages include Python, the scientific libraries, Mission Builder and all twenty laboratories. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
+Both packages include Python, the scientific libraries, Mission Builder and every other module. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
 
 ## Try Mars 2033
 
@@ -103,7 +116,7 @@ The reference uses solar gravity alone. The uncorrected spacecraft starts with t
 
 ## Run the source checkout on macOS
 
-Double-click **Workbench Başlat.command** in this folder. The launcher checks dependencies,
+Double-click **Trajectarium Başlat.command** in this folder. The launcher checks dependencies,
 starts both services, and opens http://localhost:3000. Keep its terminal open while working;
 Ctrl+C stops the services it started. The first launch builds the interface. After
 editing source, rebuild with `cd frontend && npm run build` before using this launcher again.

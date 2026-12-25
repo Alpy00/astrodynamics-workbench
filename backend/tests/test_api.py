@@ -12,7 +12,7 @@ def test_health_endpoint() -> None:
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",
-        "service": "astrodynamics-workbench-api",
+        "service": "trajectarium-api",
         "version": "1.0.0",
     }
 

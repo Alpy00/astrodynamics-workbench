@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { DispersionLab } from "@/components/labs/dispersion";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Delivery accuracy", description: "No launch is perfect. Fly many slightly wrong spacecraft to Mars, correct their course twice, and see how many arrive where you wanted." };
+export const metadata = moduleMetadata("/tools/dispersion");
 
 const guide: LabGuide = {
-  title: "Delivery accuracy",
   lead: "No launch is perfect. Fly many slightly wrong spacecraft to Mars, correct their course twice, and see how many arrive where you wanted.",
   intro: "One planned transfer is repeated many times with random errors. The spread of outcomes shows how much correction the mission needs.",
   steps: [
@@ -31,5 +29,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><DispersionLab /></LabPage>;
+  return <LabPage path="/tools/dispersion" guide={guide}><DispersionLab /></LabPage>;
 }

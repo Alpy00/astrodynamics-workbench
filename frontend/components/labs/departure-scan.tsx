@@ -19,8 +19,8 @@ function Charts({ scan }: { scan: Scan }) {
     const delta = (key: "tli_delta_v_km_s" | "loi_delta_v_km_s" | "total_delta_v_km_s") => scan.dates.map((row) => row.solved ? (row[key]! - best[key]!) * 1000 : null);
     return [
       { name: "Total", values: delta("total_delta_v_km_s"), slot: 1 as const },
-      { name: "TLI", values: delta("tli_delta_v_km_s"), slot: 2 as const, dashed: true },
-      { name: "LOI", values: delta("loi_delta_v_km_s"), slot: 3 as const, dashed: true },
+      { name: "Departure burn (TLI)", values: delta("tli_delta_v_km_s"), slot: 2 as const, dashed: true },
+      { name: "Braking burn (LOI)", values: delta("loi_delta_v_km_s"), slot: 3 as const, dashed: true },
     ];
   }, [scan, best]);
   const distance = useMemo(() => [{ name: "Moon distance at arrival", values: scan.dates.map((row) => row.solved ? row.moon_distance_km! / 1000 : null), slot: 4 as const }], [scan]);
@@ -29,7 +29,7 @@ function Charts({ scan }: { scan: Scan }) {
   return <>
     <p className="study-lead">Cheapest departure: <strong>{date(best.departure_utc)}</strong>, {format(best.total_delta_v_km_s! * 1000, 0)} m/s in total (TLI {format(best.tli_delta_v_km_s! * 1000, 0)} m/s, LOI {format(best.loi_delta_v_km_s! * 1000, 0)} m/s). {failed.length ? `${failed.length} date${failed.length > 1 ? "s" : ""} had no solution: ${failed.map((row) => date(row.departure_utc)).join(", ")}.` : "Every date had a solution."}</p>
     <div className="chart-pair">
-      <ChartPanel title="Extra Δv compared with the best date" note="TLI is cheapest when the Moon is close; LOI is cheapest when it is far and moves slowly. The two pull in opposite directions, so the total changes by only tens of m/s.">
+      <ChartPanel title="Extra Δv compared with the best date" note="Leaving is cheapest when the Moon is close; braking is cheapest when it is far and moves slowly. The two pull in opposite directions, so the total changes by only tens of m/s.">
         <LineChart title="Δv relative to the cheapest departure" x={x} series={relative} xLabel="Departure date" unit="m/s" zero digits={1} formatX={formatX} />
       </ChartPanel>
       <ChartPanel title="Where the Moon is at arrival" note="The Moon’s distance changes by about 50,000 km between perigee and apogee every 27.6 days.">

@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { SunEarthMoonLab } from "@/components/labs/sun-earth-moon";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Sun, Earth and Moon", description: "See where the Earth and the Moon are right now, or on any date, with their true orientation and sunlight." };
+export const metadata = moduleMetadata("/tools/sun-earth-moon");
 
 const guide: LabGuide = {
-  title: "Sun, Earth and Moon",
   lead: "See where the Earth and the Moon are right now, or on any date between 1972 and 2099, with their true orientation and sunlight.",
   intro: "Every frame starts from a planetary ephemeris: tables of where the Sun, Earth and Moon are at any instant. Rotation models then turn each globe to face the right way, and the Sun’s direction lights it.",
   steps: [
@@ -35,5 +33,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><SunEarthMoonLab /></LabPage>;
+  return <LabPage path="/tools/sun-earth-moon" guide={guide}><SunEarthMoonLab /></LabPage>;
 }

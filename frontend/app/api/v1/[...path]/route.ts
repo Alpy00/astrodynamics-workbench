@@ -12,6 +12,7 @@ const endpoints = new Set([
   "maneuvers/analyze", "propagation/analyze", "perturbations/analyze", "ground-tracks/analyze",
   "lunar-transfer/scan", "lunar-landing/plan", "lunar-mission/plan", "cislunar/station-keeping",
   "conjunction/assess", "orbit-determination/fit", "orbit-lifetime/plan",
+  "orbit-gallery/explore", "missions/replay", "landing-simulator/prepare", "landing-simulator/step",
 ]);
 
 export async function POST(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
@@ -32,6 +33,6 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   } catch {
-    return NextResponse.json({ detail: "The calculation service is unavailable. Start the workbench and retry." }, { status: 503 });
+    return NextResponse.json({ detail: "The calculation service is unavailable. Restart Trajectarium and try again." }, { status: 503 });
   }
 }

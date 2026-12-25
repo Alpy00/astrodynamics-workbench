@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { OrbitLifetimeLab } from "@/components/labs/orbit-lifetime";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Orbit lifetime and disposal", description: "Predict how long atmospheric drag keeps a satellite in low Earth orbit, check the 5- and 25-year disposal rules and size the burn that meets them." };
+export const metadata = moduleMetadata("/tools/orbit-lifetime");
 
 const guide: LabGuide = {
-  title: "Orbit lifetime and disposal",
   lead: "Predict how long atmospheric drag keeps a satellite in low Earth orbit, check the 5- and 25-year disposal rules and size the burn that meets them.",
   intro: "A satellite in low orbit must leave it after its mission. Regulators require re-entry within a set time; mission designers must show how. This lab follows the decay under drag and finds the smallest perigee-lowering burn that complies.",
   steps: [
@@ -33,5 +31,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><OrbitLifetimeLab /></LabPage>;
+  return <LabPage path="/tools/orbit-lifetime" guide={guide}><OrbitLifetimeLab /></LabPage>;
 }

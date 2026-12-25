@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { MarsArrivalLab } from "@/components/labs/mars-arrival";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Mars arrival", description: "Choose where to aim, then decide how to slow down: one large engine burn, or a small one followed by months of skimming the atmosphere." };
+export const metadata = moduleMetadata("/tools/mars-arrival");
 
 const guide: LabGuide = {
-  title: "Mars arrival",
   lead: "Choose where to aim, then decide how to slow down: one large engine burn, or a small one followed by months of skimming the atmosphere.",
   intro: "Aiming and braking are separate steps. Aiming sets how close the spacecraft passes. Braking sets the orbit it ends up in.",
   steps: [
@@ -32,5 +30,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><MarsArrivalLab /></LabPage>;
+  return <LabPage path="/tools/mars-arrival" guide={guide}><MarsArrivalLab /></LabPage>;
 }

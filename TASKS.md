@@ -1,4 +1,16 @@
-# Workbench tasks
+# Tasks
+
+## Now
+
+- Publish the next release under the new name, Trajectarium, and rename the GitHub repository.
+
+## Completed — 2026-12-25 (not released)
+
+- Orbit gallery: sixteen orbits around the Earth, the Moon and between them, with a tilt experiment.
+- Mission replay: Apollo 11, Artemis I and II, CAPSTONE, Voyager 1 and 2, Perseverance, each compared
+  with tracked paths or published numbers.
+- Landing simulator: three starts, two landers, manual flight and autopilot.
+- New design with five colour-coded groups, plain-language introductions, a glossary and "Go deeper".
 
 ## Completed — 2026-12-19 (1.0.0)
 

@@ -3,34 +3,25 @@ import { connection } from "next/server";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { BRAND, TAGLINE } from "@/lib/brand";
 
+import "@fontsource-variable/archivo/wdth.css";
 import "./globals.css";
+import "./design.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   if (process.env.WORKBENCH_DESKTOP !== "1") await connection();
   const metadataBase = new URL(process.env.SITE_URL ?? "http://localhost:3000");
   const description =
-    "Interactive orbital mechanics laboratories with documented equations, units, reference frames, and model assumptions.";
+    "Fly real orbits, Moon landings and space missions. Every path is calculated, explained in plain words, and backed by the full maths.";
+  const images = [{ url: "/og.png", width: 1200, height: 630, alt: `${BRAND}: ${TAGLINE}` }];
 
   return {
     metadataBase,
-    title: {
-      default: "Astrodynamics Workbench",
-      template: "%s · Astrodynamics Workbench",
-    },
+    title: { default: `${BRAND} · ${TAGLINE}`, template: `%s · ${BRAND}` },
     description,
-    openGraph: {
-      type: "website",
-      title: "Astrodynamics Workbench",
-      description,
-      images: [{ url: "/og.png", width: 1731, height: 909, alt: "Earth–Mars Mission Design" }],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "Astrodynamics Workbench",
-      description,
-      images: ["/og.png"],
-    },
+    openGraph: { type: "website", title: BRAND, description, images },
+    twitter: { card: "summary_large_image", title: BRAND, description, images: ["/og.png"] },
   };
 }
 
@@ -38,7 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <body>
-        <a className="skip-link" href="#main-content">Skip to workbench</a>
+        <a className="skip-link" href="#main-content">Skip to content</a>
         <SiteHeader />
         <main id="main-content">{children}</main>
         <SiteFooter />

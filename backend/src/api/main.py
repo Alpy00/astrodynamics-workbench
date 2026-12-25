@@ -16,7 +16,7 @@ from astrodynamics.exceptions import AstrodynamicsError
 settings = get_settings()
 
 app = FastAPI(
-    title="Astrodynamics Workbench API",
+    title="Trajectarium API",
     version="1.0.0",
     description=(
         "Documented scientific API. Internal units: km, km/s, s, rad, km^3/s^2; "

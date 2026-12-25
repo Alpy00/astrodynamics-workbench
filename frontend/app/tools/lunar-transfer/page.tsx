@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { LunarTransferLab } from "@/components/labs/lunar-transfer";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Earth–Moon transfers", description: "Design a fast direct transfer and a low-energy ballistic transfer to the same lunar orbit, then compare their burns, flight times and sensitivity." };
+export const metadata = moduleMetadata("/tools/lunar-transfer");
 
 const guide: LabGuide = {
-  title: "Earth–Moon transfers",
   lead: "Design a fast direct transfer and a low-energy ballistic transfer to the same lunar orbit, then compare their burns, flight times and sensitivity.",
   intro: "Both routes start with the same burn from a low parking orbit and end with a braking burn into a circular lunar orbit. The direct route takes a few days. The low-energy route goes about four times farther than the Moon, lets the Sun’s pull reshape the orbit, and returns months later moving almost with the Moon.",
   steps: [
@@ -35,5 +33,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><LunarTransferLab /></LabPage>;
+  return <LabPage path="/tools/lunar-transfer" guide={guide}><LunarTransferLab /></LabPage>;
 }

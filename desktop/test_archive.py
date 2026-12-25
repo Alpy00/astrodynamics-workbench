@@ -9,13 +9,13 @@ from pathlib import Path
 
 
 def main(archive):
-    name = "Astrodynamics Workbench"
-    with tempfile.TemporaryDirectory(prefix="Workbench release test ") as temp:
+    name = "Trajectarium"
+    with tempfile.TemporaryDirectory(prefix="Trajectarium release test ") as temp:
         destination = Path(temp)
         if sys.platform == "darwin":
             subprocess.run(["ditto", "-x", "-k", archive, destination], check=True)
             app = destination / f"{name}.app/Contents"
-            command = app / "MacOS/Workbench"
+            command = app / "MacOS" / name
             resources = app / "Resources"
             log = Path.home() / "Library/Logs" / name / "desktop.log"
         elif sys.platform == "win32":
@@ -27,8 +27,8 @@ def main(archive):
         else:
             raise SystemExit("Run this check on the operating system targeted by the archive.")
 
-        if len(list((resources / "web/tools").glob("*/index.html"))) != 20:
-            raise RuntimeError("The archive must contain all twenty laboratory pages.")
+        if len(list((resources / "web/tools").glob("*/index.html"))) != 23:
+            raise RuntimeError("The archive must contain all 23 module pages.")
         if not (resources / "web/mission-builder/index.html").is_file():
             raise RuntimeError("The archive must contain Mission Builder.")
         try:

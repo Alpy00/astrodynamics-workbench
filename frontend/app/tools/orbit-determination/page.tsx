@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { OrbitDeterminationLab } from "@/components/labs/orbit-determination";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Orbit determination", description: "Simulate range and range-rate tracking from real ground-station sites, fit the orbit by batch least squares and watch its uncertainty grow." };
+export const metadata = moduleMetadata("/tools/orbit-determination");
 
 const guide: LabGuide = {
-  title: "Orbit determination",
   lead: "Simulate range and range-rate tracking from real ground-station sites, fit the orbit by batch least squares and watch its uncertainty grow.",
   intro: "Every manoeuvre plan starts from an orbit that someone measured. Flight dynamics teams fit the orbit to tracking data and then rely on its covariance. This lab creates that data from a known truth, so you can see both the estimate and how wrong it really is.",
   steps: [
@@ -34,5 +32,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><OrbitDeterminationLab /></LabPage>;
+  return <LabPage path="/tools/orbit-determination" guide={guide}><OrbitDeterminationLab /></LabPage>;
 }

@@ -1,4 +1,4 @@
-"""Open the exported workbench and its scientific API in one native window."""
+"""Open the exported interface and its scientific API in one native window."""
 
 import ctypes
 import os
@@ -12,7 +12,7 @@ from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from pathlib import Path
 from threading import Thread
 
-TITLE = "Astrodynamics Workbench"
+TITLE = "Trajectarium"
 
 
 @contextmanager
@@ -44,9 +44,22 @@ def local_service(web_root):
             thread.join(timeout=5)
 
 
+def follow(window, selector):
+    """Click a link of the interface once it is on the page."""
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        if window.evaluate_js(
+            f"(link => link ? (link.click(), true) : false)(document.querySelector('{selector}'))"
+        ):
+            return
+        time.sleep(0.2)
+    raise RuntimeError(f"The interface has no link for {selector}.")
+
+
 def check_mission(window):
     """Open the exported builder, verify the Mars 2033 response and scrub to arrival."""
-    window.evaluate_js("document.querySelector('a.builder-link').click()")
+    follow(window, 'header a[href^="/tools"]')
+    follow(window, 'main a[href^="/mission-builder"]')
     deadline = time.monotonic() + 35
     while time.monotonic() < deadline:
         value = window.evaluate_js("""
@@ -90,6 +103,7 @@ def check_window(window, completed):
             raise RuntimeError("The native window did not load the home page.")
         if TITLE not in window.evaluate_js("document.title"):
             raise RuntimeError("Unexpected home page title.")
+        follow(window, 'main a[href^="/tools/orbital-elements"]')
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
             value = window.evaluate_js("""
@@ -140,7 +154,7 @@ def open_workbench():
     resources = Path(sys.base_prefix).parent
     with local_service(resources / "web") as origin:
         window = webview.create_window(
-            TITLE, origin, width=1280, height=840, min_size=(720, 480), background_color="#0d100f"
+            TITLE, origin, width=1280, height=840, min_size=(720, 480), background_color="#0a0d16"
         )
         gui = "edgechromium" if sys.platform == "win32" else "cocoa"
         if "--smoke-test" in sys.argv:
@@ -170,7 +184,7 @@ def main():
         except Exception:
             traceback.print_exc()
             if "--smoke-test" not in sys.argv:
-                message = f"Could not open the workbench. See {log_path} for details."
+                message = f"Could not open {TITLE}. See {log_path} for details."
                 if sys.platform == "win32":
                     ctypes.windll.user32.MessageBoxW(0, message, TITLE, 16)
                 else:

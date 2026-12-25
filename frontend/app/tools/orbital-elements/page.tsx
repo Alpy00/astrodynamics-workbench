@@ -1,38 +1,25 @@
-import { ScientificSources } from "@/components/scientific-sources";
-import type { Metadata } from "next";
-
 import { CalculationWalkthrough } from "@/components/calculation-walkthrough";
 import { OrbitalElementsTool } from "@/components/orbital-elements-tool";
+import { ScientificSources } from "@/components/scientific-sources";
+import { ModulePage } from "@/components/module-page";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Orbital Elements" };
+export const metadata = moduleMetadata("/tools/orbital-elements");
 
 export default function OrbitalElementsPage() {
   return (
-    <div className="page-shell mission-page orbital-page">
-      <header className="tool-intro">
-        <div>
-          <h1>Orbital elements</h1>
-          <p className="lead">Turn state vectors into orbit geometry. Explore the elements, inspect the invariants, and follow the mathematics.</p>
-        </div>
-        <div className="model-card">
-          <span>Model</span>
-          <dl><div><dt>Dynamics</dt><dd>Point-mass two-body</dd></div><div><dt>Input frame</dt><dd>Central-body inertial</dd></div><div><dt>Distance</dt><dd>km</dd></div><div><dt>Velocity</dt><dd>km/s</dd></div><div><dt>Internal angles</dt><dd>radians</dd></div><div><dt>Conics</dt><dd>Elliptic · parabolic · hyperbolic</dd></div></dl>
-        </div>
-      </header>
-      <OrbitalElementsTool />
-      <section className="methodology section">
-        <div className="section-heading"><div><h2>From vectors to orbit geometry.</h2></div><p>Classical elements describe the instantaneous two-body conic. They do not include perturbations or guarantee future ephemeris accuracy.</p></div>
-        <div className="method-grid">
-          <article><span>01</span><h3>Angular momentum</h3><p>The orbit normal comes from h = r × v. Its direction defines inclination and the line of nodes; its magnitude defines semi-latus rectum.</p><div className="equation">h = r × v<br />p = h² / μ</div></article>
-          <article><span>02</span><h3>Eccentricity</h3><p>The eccentricity vector points toward periapsis. Its magnitude classifies circular, elliptic, parabolic, and hyperbolic motion.</p><div className="equation">e = ((v² − μ/r)r − (r·v)v) / μ</div></article>
-          <article><span>03</span><h3>Orientation angles</h3><p>Inclination, right ascension of the ascending node, and argument of periapsis orient the perifocal conic inside the supplied inertial frame.</p></article>
-          <article><span>04</span><h3>Position on the conic</h3><p>True anomaly measures the current position from periapsis in the direction of motion. The radius follows the polar conic equation.</p><div className="equation">r = p / (1 + e cos ν)</div></article>
-          <article><span>05</span><h3>Reverse conversion</h3><p>The state is first formed in perifocal coordinates, then rotated by Ω, i, and ω into the central-body-centered inertial frame.</p></article>
-          <article><span>06</span><h3>Singular cases</h3><p>When circularity or equatorial geometry makes classical angles undefined, the tool uses explicit zero-angle conventions and substitutes argument of latitude, longitude of periapsis, or true longitude.</p></article>
-        </div>
-        <div className="limitations panel"><h3>Assumptions & limitations</h3><p>The input position and velocity must share one central-body-centered inertial Cartesian frame and one epoch. The model assumes a point-mass central body and an osculating two-body conic. It excludes J2, drag, third bodies, thrust, body-fixed frames, and uncertainty. Conics with |e − 1| ≤ 10⁻⁸ use the parabolic convention and have no reported finite semi-major axis. Finite-a input excludes this band. Circular classification uses e &lt; 10⁻¹⁰.</p></div>
+    <ModulePage path="/tools/orbital-elements" className="orbital-page" deeper={<>
+        <p className="deeper-lead">Turn state vectors into orbit geometry. Explore the elements, inspect the invariants, and follow the mathematics. Classical elements describe the instantaneous two-body conic. They do not include perturbations or guarantee future ephemeris accuracy.</p>
+        <section><h3>The model at a glance</h3><dl className="glance"><div><dt>Dynamics</dt><dd>Point-mass two-body</dd></div><div><dt>Input frame</dt><dd>Central-body inertial</dd></div><div><dt>Distance</dt><dd>km</dd></div><div><dt>Velocity</dt><dd>km/s</dd></div><div><dt>Internal angles</dt><dd>radians</dd></div><div><dt>Conics</dt><dd>Elliptic · parabolic · hyperbolic</dd></div></dl></section>
+        <section><h3>Key ideas</h3><div className="method-grid">
+          <article><h4>Angular momentum</h4><p>The orbit normal comes from h = r × v. Its direction defines inclination and the line of nodes; its magnitude defines semi-latus rectum.</p><div className="equation">h = r × v<br />p = h² / μ</div></article>
+          <article><h4>Eccentricity</h4><p>The eccentricity vector points toward periapsis. Its magnitude classifies circular, elliptic, parabolic, and hyperbolic motion.</p><div className="equation">e = ((v² − μ/r)r − (r·v)v) / μ</div></article>
+          <article><h4>Orientation angles</h4><p>Inclination, right ascension of the ascending node, and argument of periapsis orient the perifocal conic inside the supplied inertial frame.</p></article>
+          <article><h4>Position on the conic</h4><p>True anomaly measures the current position from periapsis in the direction of motion. The radius follows the polar conic equation.</p><div className="equation">r = p / (1 + e cos ν)</div></article>
+          <article><h4>Reverse conversion</h4><p>The state is first formed in perifocal coordinates, then rotated by Ω, i, and ω into the central-body-centered inertial frame.</p></article>
+          <article><h4>Singular cases</h4><p>When circularity or equatorial geometry makes classical angles undefined, the tool uses explicit zero-angle conventions and substitutes argument of latitude, longitude of periapsis, or true longitude.</p></article>
+        </div></section>
         <CalculationWalkthrough
-          title="Orbital elements calculation step by step"
           intro="The forward calculation turns one Cartesian state into six classical elements. The reverse calculation reconstructs the same state by building it in the orbital plane and rotating it into the supplied inertial frame."
           symbols={[
             { symbol: "r, v", meaning: "Position vector (km) and velocity vector (km/s) at one common epoch" },
@@ -111,8 +98,10 @@ export default function OrbitalElementsPage() {
             },
           ]}
         />
+        <section><h3>What the model leaves out</h3><p>The input position and velocity must share one central-body-centered inertial Cartesian frame and one epoch. The model assumes a point-mass central body and an osculating two-body conic. It excludes J2, drag, third bodies, thrust, body-fixed frames, and uncertainty. Conics with |e − 1| ≤ 10⁻⁸ use the parabolic convention and have no reported finite semi-major axis. Finite-a input excludes this band. Circular classification uses e &lt; 10⁻¹⁰.</p></section>
         <ScientificSources />
-      </section>
-    </div>
+      </>}>
+      <OrbitalElementsTool />
+    </ModulePage>
   );
 }

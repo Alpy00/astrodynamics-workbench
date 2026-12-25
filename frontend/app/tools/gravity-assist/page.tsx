@@ -1,12 +1,10 @@
-import type { Metadata } from "next";
-
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { GravityAssistLab } from "@/components/labs/gravity-assist";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Venus gravity assist", description: "Fly from Earth to Mars by way of Venus. Search every launch date in a window and see when the detour is worth it." };
+export const metadata = moduleMetadata("/tools/gravity-assist");
 
 const guide: LabGuide = {
-  title: "Venus gravity assist",
   lead: "Fly from Earth to Mars by way of Venus. Search every launch date in a window and see when the detour is worth it.",
   intro: "Each leg is a Lambert arc around the Sun. The flyby joins them, and the cheapest valid pair wins.",
   steps: [
@@ -31,5 +29,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage guide={guide}><GravityAssistLab /></LabPage>;
+  return <LabPage path="/tools/gravity-assist" guide={guide}><GravityAssistLab /></LabPage>;
 }

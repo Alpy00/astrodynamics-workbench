@@ -1,38 +1,25 @@
-import { ScientificSources } from "@/components/scientific-sources";
-import type { Metadata } from "next";
-
 import { CalculationWalkthrough } from "@/components/calculation-walkthrough";
 import { MissionDesigner } from "@/components/mission-designer";
+import { ScientificSources } from "@/components/scientific-sources";
+import { ModulePage } from "@/components/module-page";
+import { moduleMetadata } from "@/lib/labs";
 
-export const metadata: Metadata = { title: "Earth–Mars Mission Designer" };
+export const metadata = moduleMetadata("/tools/earth-mars");
 
 export default function EarthMarsPage() {
   return (
-    <div className="page-shell mission-page">
-      <header className="tool-intro">
-        <div>
-          <h1>Earth–Mars transfers</h1>
-          <p className="lead">Search launch windows, compare zero-revolution Lambert transfers, and inspect a selected heliocentric trajectory.</p>
-        </div>
-        <div className="model-card">
-          <span>Model</span>
-          <dl><div><dt>Departure</dt><dd>Earth</dd></div><div><dt>Arrival</dt><dd>Mars</dd></div><div><dt>Central body</dt><dd>Sun</dd></div><div><dt>Frame</dt><dd>Heliocentric · ICRS axes</dd></div><div><dt>Ephemeris</dt><dd>Astropy built-in</dd></div><div><dt>Lambert branch</dt><dd>M = 0 · prograde · low path</dd></div></dl>
-        </div>
-      </header>
-      <MissionDesigner />
-      <section className="methodology section" id="methodology">
-        <div className="section-heading"><div><h2>What the analysis computes.</h2></div><p>The model is useful for preliminary design and learning. It is not a high-fidelity operational navigation product.</p></div>
-        <div className="method-grid">
-          <article><span>01</span><h3>Heliocentric ephemeris</h3><p>Earth and Mars barycentric ICRS states are evaluated by Astropy at each TDB instant. The Sun state is subtracted, producing a Sun-centered inertial origin while retaining ICRS-parallel axes.</p></article>
-          <article><span>02</span><h3>Lambert’s problem</h3><p>Given departure position r₁, arrival position r₂, flight time Δt, and solar μ, the Izzo solver finds transfer velocities v₁ and v₂ for the zero-revolution, prograde, low-path branch.</p></article>
-          <article><span>03</span><h3>Departure energy</h3><p>Departure hyperbolic excess is the transfer velocity relative to Earth. Characteristic energy is its squared magnitude.</p><div className="equation">v∞,dep = ‖v₁ − vEarth‖<br />C3 = v²∞,dep</div></article>
-          <article><span>04</span><h3>Arrival conditions</h3><p>Arrival hyperbolic excess is the difference between transfer and Mars heliocentric velocities at the common arrival epoch.</p><div className="equation">v∞,arr = ‖v₂ − vMars‖</div></article>
-          <article><span>05</span><h3>Porkchop plot</h3><p>Every departure-date/flight-time cell becomes one candidate. Arrival date equals departure date plus time of flight. Low-energy islands reveal favorable launch opportunities; high values can be masked without deleting results.</p></article>
-          <article><span>06</span><h3>Trajectory sampling</h3><p>The spacecraft state is propagated under solar point-mass gravity with numerical integration. Earth and Mars tracks come from ephemeris samples over the same interval.</p></article>
-        </div>
-        <div className="limitations panel"><h3>Assumptions & limitations</h3><p>Point-mass solar gravity for the transfer arc; no planetary sphere-of-influence modeling, launch-site rotation, parking-orbit injection, finite burns, perturbations, navigation uncertainty, or differential correction. Astropy’s built-in ephemeris is deterministic and convenient but lower fidelity than a selected JPL SPK kernel. Dates enter as UTC civil midnights and are evaluated at the corresponding TDB instants. Mars uses the approximate PLAN94 ephemeris: differences from JPL Horizons can reach tens of thousands of kilometres. Numerical endpoint closure measures solver consistency, not physical position accuracy. Departure and arrival dates are limited to 1972–2099. Future UTC conversion uses the installed leap-second table.</p></div>
+    <ModulePage path="/tools/earth-mars" className="" deeper={<>
+        <p className="deeper-lead">Search launch windows, compare zero-revolution Lambert transfers, and inspect a selected heliocentric trajectory. The model is useful for preliminary design and learning. It is not a high-fidelity operational navigation product.</p>
+        <section><h3>The model at a glance</h3><dl className="glance"><div><dt>Departure</dt><dd>Earth</dd></div><div><dt>Arrival</dt><dd>Mars</dd></div><div><dt>Central body</dt><dd>Sun</dd></div><div><dt>Frame</dt><dd>Heliocentric · ICRS axes</dd></div><div><dt>Ephemeris</dt><dd>Astropy built-in</dd></div><div><dt>Lambert branch</dt><dd>M = 0 · prograde · low path</dd></div></dl></section>
+        <section><h3>Key ideas</h3><div className="method-grid">
+          <article><h4>Heliocentric ephemeris</h4><p>Earth and Mars barycentric ICRS states are evaluated by Astropy at each TDB instant. The Sun state is subtracted, producing a Sun-centered inertial origin while retaining ICRS-parallel axes.</p></article>
+          <article><h4>Lambert’s problem</h4><p>Given departure position r₁, arrival position r₂, flight time Δt, and solar μ, the Izzo solver finds transfer velocities v₁ and v₂ for the zero-revolution, prograde, low-path branch.</p></article>
+          <article><h4>Departure energy</h4><p>Departure hyperbolic excess is the transfer velocity relative to Earth. Characteristic energy is its squared magnitude.</p><div className="equation">v∞,dep = ‖v₁ − vEarth‖<br />C3 = v²∞,dep</div></article>
+          <article><h4>Arrival conditions</h4><p>Arrival hyperbolic excess is the difference between transfer and Mars heliocentric velocities at the common arrival epoch.</p><div className="equation">v∞,arr = ‖v₂ − vMars‖</div></article>
+          <article><h4>Porkchop plot</h4><p>Every departure-date/flight-time cell becomes one candidate. Arrival date equals departure date plus time of flight. Low-energy islands reveal favorable launch opportunities; high values can be masked without deleting results.</p></article>
+          <article><h4>Trajectory sampling</h4><p>The spacecraft state is propagated under solar point-mass gravity with numerical integration. Earth and Mars tracks come from ephemeris samples over the same interval.</p></article>
+        </div></section>
         <CalculationWalkthrough
-          title="Earth to Mars calculation step by step"
           intro="Follow one cell of the porkchop plot from a departure date and flight time to its C3 and arrival velocity. The full search repeats these same steps for every grid cell."
           symbols={[
             { symbol: "rE, vE", meaning: "Earth heliocentric position (km) and velocity (km/s) at departure" },
@@ -92,8 +79,10 @@ export default function EarthMarsPage() {
             },
           ]}
         />
+        <section><h3>What the model leaves out</h3><p>Point-mass solar gravity for the transfer arc; no planetary sphere-of-influence modeling, launch-site rotation, parking-orbit injection, finite burns, perturbations, navigation uncertainty, or differential correction. Astropy’s built-in ephemeris is deterministic and convenient but lower fidelity than a selected JPL SPK kernel. Dates enter as UTC civil midnights and are evaluated at the corresponding TDB instants. Mars uses the approximate PLAN94 ephemeris: differences from JPL Horizons can reach tens of thousands of kilometres. Numerical endpoint closure measures solver consistency, not physical position accuracy. Departure and arrival dates are limited to 1972–2099. Future UTC conversion uses the installed leap-second table.</p></section>
         <ScientificSources />
-      </section>
-    </div>
+      </>}>
+      <MissionDesigner />
+    </ModulePage>
   );
 }

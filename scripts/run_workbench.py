@@ -1,4 +1,4 @@
-"""Start this checkout's local services and open the workbench on macOS."""
+"""Start this checkout's local services and open Trajectarium on macOS."""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -20,10 +21,28 @@ def healthy(url: str, *, api: bool = False) -> bool:
     try:
         with urllib.request.urlopen(url, timeout=2) as response:
             if api:
-                return json.load(response).get("service") == "astrodynamics-workbench-api"
-            return response.status == 200 and b"Astrodynamics" in response.read(65536)
+                return json.load(response).get("service") == "trajectarium-api"
+            page = response.read(65536)
+            return response.status == 200 and b"Trajectarium" in page
     except (OSError, ValueError, urllib.error.URLError):
         return False
+
+
+def port_taken(port: int) -> bool:
+    with socket.socket() as probe:
+        probe.settimeout(1)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def build_is_current(frontend: Path) -> bool:
+    """True when the production build is newer than every source file of the interface."""
+    build = frontend / ".next/BUILD_ID"
+    if not build.exists():
+        return False
+    sources = [frontend / "package-lock.json", frontend / "next.config.ts"]
+    for folder in ("app", "components", "lib", "public"):
+        sources += (path for path in (frontend / folder).rglob("*") if path.is_file())
+    return build.stat().st_mtime >= max(path.stat().st_mtime for path in sources)
 
 
 def main() -> int:
@@ -37,17 +56,25 @@ def main() -> int:
         print("Node.js ve uv gerekli. Kurulum ayrıntıları README.md dosyasında.")
         return 1
     if healthy("http://localhost:3000") and healthy("http://127.0.0.1:8000/health", api=True):
-        print("Astrodynamics Workbench hazır: http://localhost:3000")
+        print("Trajectarium hazır: http://localhost:3000")
         if not args.no_open:
             subprocess.run(["open", "http://localhost:3000"], check=False)
         return 0
+
+    if (port_taken(3000) and not healthy("http://localhost:3000")) or (
+        port_taken(8000) and not healthy("http://127.0.0.1:8000/health", api=True)
+    ):
+        print("3000 ya da 8000 portunda başka bir program açık. Bu, uygulamanın eski sürümü olabilir.")
+        print("Onu çalıştıran Terminal penceresini kapatın ve bu dosyayı yeniden açın.")
+        return 1
 
     backend = ROOT / "backend"
     frontend = ROOT / "frontend"
     subprocess.run([uv, "sync", "--frozen"], cwd=backend, check=True)
     if not (frontend / "node_modules").exists():
         subprocess.run([npm, "ci"], cwd=frontend, check=True)
-    if not (frontend / ".next/BUILD_ID").exists():
+    if not build_is_current(frontend):
+        print("Arayüz derleniyor. Bu yaklaşık bir dakika sürer.")
         subprocess.run([npm, "run", "build"], cwd=frontend, check=True)
     standalone = frontend / ".next/standalone"
     shutil.copytree(frontend / "public", standalone / "public", dirs_exist_ok=True)
@@ -83,7 +110,7 @@ def main() -> int:
         else:
             print("Başlatma zaman aşımına uğradı.")
             return 1
-        print("\nAstrodynamics Workbench: http://localhost:3000\nKapatmak için bu pencerede Ctrl+C.")
+        print("\nTrajectarium: http://localhost:3000\nKapatmak için bu pencerede Ctrl+C.")
         if not args.no_open:
             subprocess.run(["open", "http://localhost:3000"], check=False)
         while children and all(child.poll() is None for child in children):
