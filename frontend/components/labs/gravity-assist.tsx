@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { Choice, ChartPanel, day, Lab, Readout, Stats, Takeaway, type LabResultBase } from "@/components/lab";
-import { format, LineChart } from "@/components/line-chart";
+import { format, LineChart, steady } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { SpaceScene } from "@/components/space-scene";
 
@@ -53,14 +53,14 @@ function Results({ data }: { data: Result }) {
           body={{ name: "Sun", radius: 695700, minimum: 13, texture: "sun", glow: "#ffcc66" }}
           movers={[{ name: "Earth", points: data.planets_km.earth, color: "#6db7ee" }, { name: "Venus", points: data.planets_km.venus, color: "#e8c27a" }, { name: "Mars", points: data.planets_km.mars, color: "#f0805a", size: 7 }, { name: "Spacecraft", points: data.spacecraft_km, color: "#cfec92", ship: true }]}
           markers={[{ name: "Flyby", at: data.spacecraft_km[data.flyby_index], color: "#ffffff", shape: "ring" }]}
-          overlay={<Readout items={[["Date", day(data.epochs_utc[now])], ["Phase", now < data.flyby_index ? "Earth to Venus" : "Venus to Mars"], ["Speed", `${format(data.speed_km_s[now], 2)} km/s`], ["From the Sun", `${format(data.sun_distance_km[now] / AU, 2)} au`]]} />}
+          overlay={<Readout items={[["Date", day(data.epochs_utc[now])], ["Phase", now < data.flyby_index ? "Earth to Venus" : "Venus to Mars"], ["Speed", `${steady(data.speed_km_s[now], 2)} km/s`], ["From the Sun", `${steady(data.sun_distance_km[now] / AU, 2)} au`]]} />}
           note="Sun and planets are enlarged. Distances between them are to scale." />
-        <PlaybackBar play={play} name="journey" label={`Day ${format(data.elapsed_days[now], 0)} of ${best.leg_1_days + best.leg_2_days}`} events={[{ frame: data.flyby_index, label: "Venus flyby" }]} />
+        <PlaybackBar play={play} name="journey" label={`Day ${steady(data.elapsed_days[now], 0)} of ${best.leg_1_days + best.leg_2_days}`} events={[{ frame: data.flyby_index, label: "Venus flyby" }]} />
       </> : <>
         <SpaceScene label="Venus flyby hyperbola" frame={passPlay.frame} tall top azimuth={-90} tracks={[{ name: "Flyby path", points: pass, color: "#cfec92", width: 3, trail: true }]}
           body={{ name: "Venus", radius: data.venus_radius_km, texture: "venus" }} centerOnBody={false}
           movers={[{ name: "Spacecraft", points: pass, color: "#cfec92", ship: true }]}
-          overlay={<Readout items={[["Speed relative to Venus, far away", `${format(best.flyby_v_inf_in_km_s, 2)} km/s`], ["Speed around the Sun, before", `${format(data.heliocentric_speed_before_km_s, 2)} km/s`], ["Speed around the Sun, after", `${format(data.heliocentric_speed_after_km_s, 2)} km/s`]]} />}
+          overlay={<Readout items={[["Speed relative to Venus, far away", `${steady(best.flyby_v_inf_in_km_s, 2)} km/s`], ["Speed around the Sun, before", `${steady(data.heliocentric_speed_before_km_s, 2)} km/s`], ["Speed around the Sun, after", `${steady(data.heliocentric_speed_after_km_s, 2)} km/s`]]} />}
           note="Drawn to scale in the flyby plane. Motion follows equal angles, not equal times." />
         <PlaybackBar play={passPlay} name="flyby" label={passPlay.frame < passPlay.last / 2 ? "Approaching" : "Departing"} />
       </>}

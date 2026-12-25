@@ -263,6 +263,56 @@ def rtn(state):
     return np.vstack((radial, np.cross(normal, radial), normal))
 
 
+def knowledge(design, rows, times, moments, transitions, states):
+    """1-sigma position uncertainty (m, RTN) at ``moments`` from the tracking done until then.
+
+    ``rows`` are the weighted measurement partials at epoch, in time order. The first guess
+    enters as a Gaussian prior, so the answer exists before the first pass.
+    """
+    units = np.array([1.0, 1.0, 1.0, 1e-3, 1e-3, 1e-3])  # km and m/s keep the matrix balanced
+    scaled = rows * units
+    collected = np.cumsum(np.einsum("ni,nj->nij", scaled, scaled), axis=0)
+    collected = np.concatenate((np.zeros((1, 6, 6)), collected))
+    guess = np.repeat([max(design.initial_error_km, 1e-3), max(design.initial_error_m_s, 1e-3)], 3)
+    prior = np.diag(3 / guess**2)  # the stated error is the length of a 3-vector
+    information = prior + collected[np.searchsorted(times, moments, side="right")]
+    covariance = np.linalg.inv(information) * np.outer(units, units)
+    result = []
+    for phi, p, state in zip(transitions, covariance, states, strict=True):
+        basis = rtn(state) @ phi[:3]
+        result.append(np.sqrt(np.diag(basis @ p @ basis.T)) * 1000)
+    return np.array(result)
+
+
+def _scene(design: TrackingDesign, states, moments, known):
+    """Earth-fixed satellite path (km), stations, and which of them track at each moment.
+
+    ``known`` is the 1-sigma position uncertainty (m, RTN) from the tracking done until then.
+    """
+    result = {
+        "hours": np.round(moments / 3600, 4).tolist(),
+        "known_to_m": np.round(np.linalg.norm(known, axis=1), 3).tolist(),
+        "stations": [],
+        "position_km": None,
+    }
+    for key in design.stations:
+        name, lat, lon, height = STATIONS[key]
+        station = GroundStation(lat, lon, height, design.min_elevation_deg)
+        _, _, c2t, precession = station_states(design, station, moments)
+        fixed = np.einsum("nij,nj->ni", c2t, states[:, :3] @ precession)
+        elevation, _, _ = station_observables(fixed, station)
+        seen = (elevation >= design.min_elevation_deg) & (moments <= design.tracking_hours * 3600)
+        result["position_km"] = np.round(fixed, 1).tolist()
+        result["stations"].append(
+            {
+                "name": name.split(",")[0],
+                "position_km": np.round(station.ecef(), 1).tolist(),
+                "tracking": seen.tolist(),
+            }
+        )
+    return result
+
+
 def _estimate(design: TrackingDesign):
     orbit = design.validate()
     data, passes, geometry, _, truth = _tracking(design)
@@ -384,6 +434,23 @@ def _estimate(design: TrackingDesign):
         sigma.append(np.sqrt(np.diag(b @ p @ b.T)) * 1000)
         actual.append(b @ (predicted_states[k, :3] - true_future[k, :3]) * 1000)
     sigma, actual = np.array(sigma), np.array(actual)
+    fitted = propagate_universal(np.repeat(x[None], len(times), 0), times, EARTH_MU)
+    d_range, d_rate = partials(fitted, position, velocity)
+    local = np.where(kinds[:, None] == 0, d_range, d_rate)
+    to_epoch = transition_matrices(np.repeat(x[None], len(times), 0), times, EARTH_MU)
+    rows = np.einsum("ni,nij->nj", local, to_epoch) * weights[:, None]
+    # Fine enough to draw round laps: 48 samples each, within a limit for long studies.
+    count = int(np.clip(np.ceil(end / orbit.period_s * 48), 240, 1800)) + 1
+    moments = np.linspace(0, end, count)
+    start = np.repeat(x[None], count, 0)
+    known = knowledge(
+        design,
+        rows,
+        times,
+        moments,
+        transition_matrices(start, moments, EARTH_MU),
+        propagate_universal(start, moments, EARTH_MU),
+    )
     epoch_sigma = np.sqrt(np.diag(basis @ covariance[:3, :3] @ basis.T)) * 1000
     epoch_sigma_v = np.sqrt(np.diag(basis @ covariance[3:, 3:] @ basis.T)) * 1e6
     names = [STATIONS[key][0] for key in design.stations]
@@ -420,6 +487,7 @@ def _estimate(design: TrackingDesign):
             "error_rtn_m": np.round(actual, 3).tolist(),
             "tracking_end_h": design.tracking_hours,
         },
+        "scene": _scene(design, truth_states(design, moments), moments, known),
         "estimated_state_km_km_s": np.round(x, 9).tolist(),
         "true_state_km_km_s": np.round(true0, 9).tolist(),
         "orbit_period_min": round(orbit.period_s / 60, 3),

@@ -40,6 +40,7 @@ class PowerSystem:
     battery_wh: float = 300.0
     charge_efficiency: float = 0.9
     initial_charge_percent: float = 100.0
+    depth_limit_percent: float = 40.0
 
     def validate(self):
         for label, value, low, high in (
@@ -49,6 +50,7 @@ class PowerSystem:
             ("Battery (Wh)", self.battery_wh, 1, 1e7),
             ("Charge efficiency", self.charge_efficiency, 0.1, 1),
             ("Initial charge (%)", self.initial_charge_percent, 0, 100),
+            ("Deepest discharge (%)", self.depth_limit_percent, 5, 100),
         ):
             if not np.isfinite(value) or not low <= value <= high:
                 raise ValidationError(f"{label} must be between {low:g} and {high:g}.")
@@ -102,6 +104,40 @@ def _windows(grid, margin, function):
     if start is not None:
         result.append((start, float(grid[-1])))
     return result
+
+
+def size_power(grid, generated, orbit: EarthOrbit, system: PowerSystem) -> dict:
+    """Smallest array and battery that keep this load running, over whole orbits.
+
+    The array is scaled until the energy stored in sunlight, after charging losses, equals
+    the energy drawn in the dark. The battery then covers the largest dip of the balanced
+    charge curve without going deeper than the chosen limit.
+    """
+    laps = np.floor(grid[-1] / orbit.period_s + 1e-9)
+    end = laps * orbit.period_s if laps >= 1 else grid[-1]
+    inside = grid <= end + 1e-6
+    t, power = grid[inside] / 3600, generated[inside]
+
+    def stored(scale):
+        net = power * scale - system.load_w
+        flow = np.where(net > 0, net * system.charge_efficiency, net)
+        return np.concatenate(([0.0], np.cumsum((flow[1:] + flow[:-1]) / 2 * np.diff(t))))
+
+    if system.load_w <= 0 or power.max() <= 0:
+        return {"array_area_m2": None, "battery_wh": None, "depth_limit_percent": None}
+    high = 1.0
+    while stored(high)[-1] < 0 and high < 1e6:
+        high *= 2
+    if stored(high)[-1] < 0:
+        return {"array_area_m2": None, "battery_wh": None, "depth_limit_percent": None}
+    scale = brentq(lambda k: stored(k)[-1], 0, high, xtol=1e-9)
+    curve = stored(scale)
+    dip = float(np.max(np.maximum.accumulate(curve) - curve))
+    return {
+        "array_area_m2": float(scale * system.array_area_m2),
+        "battery_wh": dip / (system.depth_limit_percent / 100),
+        "depth_limit_percent": system.depth_limit_percent,
+    }
 
 
 def yearly_survey(orbit: EarthOrbit, days: int = 366) -> dict:
@@ -213,6 +249,7 @@ def analyze_eclipse_power(orbit: EarthOrbit, system: PowerSystem) -> dict:
         "battery_change_wh": final - start_charge,
         "unmet_energy_wh": unmet,
         "period_s": float(orbit.period_s),
+        "sizing": size_power(grid, generated, orbit, system),
         "year": yearly_survey(orbit),
         "frame": FRAME,
         "epoch_utc": parse_epoch(orbit.epoch_utc).utc.isot + "Z",
@@ -222,5 +259,7 @@ def analyze_eclipse_power(orbit: EarthOrbit, system: PowerSystem) -> dict:
             "precession, a circular mean orbit and a cylindrical shadow.",
             "Constant array efficiency and load; no temperature, ageing or self-shading.",
             "Discharge is lossless; the charge efficiency applies to all stored energy.",
+            "The suggested sizes balance the energy of this study exactly. They hold no margin for "
+            "ageing, failures or a darker season.",
         ],
     }

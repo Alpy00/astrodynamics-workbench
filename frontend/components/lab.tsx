@@ -1,14 +1,18 @@
 "use client";
 
-import { AlertCircle, ArrowRight, ChevronDown, LoaderCircle } from "lucide-react";
+import { AlertCircle, ArrowRight, ChevronDown, LoaderCircle, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { useMeaning } from "@/components/term";
 import { calculate } from "@/lib/api";
 
 export type LabValues = Record<string, number | string | boolean>;
-export interface LabField { key: string; label: string; unit?: string; min?: number; max?: number; kind?: "number" | "date" | "datetime" | "check" | "select"; options?: [string | number, string][]; hint?: string; wide?: boolean }
-export interface LabGroup { title: string; fields: LabField[]; advanced?: boolean }
+export interface LabField { key: string; label: string; unit?: string; min?: number; max?: number; kind?: "number" | "date" | "datetime" | "check" | "select"; options?: [string | number, string][]; hint?: string; wide?: boolean;
+  /** Show this input only for matching values, for example a custom place. */
+  when?: (values: LabValues) => boolean }
+export interface LabGroup { title: string; fields: LabField[]; advanced?: boolean;
+  /** Something to click instead of typing, for example a map. It changes several values at once. */
+  picker?: (values: LabValues, change: (next: LabValues) => void) => ReactNode }
 export interface LabPreset { name: string; values: LabValues }
 export interface LabResultBase { notices: string[]; frame: string }
 
@@ -20,6 +24,7 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
   const [done, setDone] = useState<{ result: T; values: LabValues; run: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [wide, setWide] = useState(false);
   const revision = useRef(0);
   const first = useRef({ path, body: payload(defaults), defaults });
 
@@ -51,22 +56,25 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
     void run(values);
   }
   const control = (field: LabField) => <Control key={field.key} field={field} value={values[field.key]} set={(next) => setValues({ ...values, [field.key]: next })} />;
+  const visible = groups.map((group) => ({ ...group, fields: group.fields.filter((field) => field.when?.(values) ?? true) })).filter((group) => group.fields.length);
   const dirty = done && JSON.stringify(done.values) !== JSON.stringify(values);
   return (
-    <div className="lab">
+    <div className={wide ? "lab wide" : "lab"}>
       <form className="panel lab-form" onSubmit={submit}>
+        <button type="button" className="lab-toggle" onClick={() => setWide(true)}><PanelLeftClose size={16} />Hide inputs for a wider view</button>
         {presets.length ? <div className="lab-presets"><span>Try an example</span><div>{presets.map((preset) => {
           const next = { ...defaults, ...preset.values };
           return <button type="button" key={preset.name} disabled={loading} aria-pressed={JSON.stringify(next) === JSON.stringify(values)}
             onClick={() => { setValues(next); void run(next); }}>{preset.name}</button>;
         })}</div></div> : null}
-        {groups.map((group) => group.advanced
+        {visible.map((group) => group.advanced
           ? <details key={group.title} className="lab-group"><summary>{group.title}<ChevronDown size={15} /></summary><div className="lab-fields">{group.fields.map(control)}</div></details>
-          : <fieldset key={group.title} className="lab-group"><legend>{group.title}</legend><div className="lab-fields">{group.fields.map(control)}</div></fieldset>)}
+          : <fieldset key={group.title} className="lab-group"><legend>{group.title}</legend>{group.picker?.(values, (next) => setValues({ ...values, ...next }))}<div className="lab-fields">{group.fields.map(control)}</div></fieldset>)}
         <button className="button run-button" type="submit" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={17} />{waiting}</> : <>{action}<ArrowRight size={17} /></>}</button>
         {dirty && !loading ? <p className="lab-dirty" role="status">Inputs changed. Run again to update the results.</p> : null}
       </form>
       <div className="lab-results" aria-busy={loading}>
+        {wide ? <button type="button" className="lab-toggle" onClick={() => setWide(false)}><PanelLeftOpen size={16} />Show inputs</button> : null}
         {error ? <div className="error-banner lab-error" role="alert"><AlertCircle size={18} /><span>{error}</span></div> : null}
         {!done && loading ? <div className="panel lab-loading" role="status"><div className="orbit-loader"><i /><i /></div><h2>{waiting}</h2></div> : null}
         {done ? <div key={done.run} className={`lab-output${loading || error ? " stale" : ""}`}>

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { ChartPanel, Choice, Lab, Readout, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
-import { format, LineChart } from "@/components/line-chart";
+import { format, LineChart, steady } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { SpaceScene } from "@/components/space-scene";
 
@@ -110,10 +110,10 @@ function Results({ data }: { data: Result }) {
             markers={[{ name: "DOI", at: data.scene.coast_km[0], color: "#ffb35c", shape: "ring" }, { name: "PDI", at: d.position_km[0], color: "#ffb35c", shape: "ring" }, { name: "Landing site", at: d.position_km[d.position_km.length - 1], color: "#ffffff", shape: "diamond" }]}
             movers={[{ name: "Lander", points: d.position_km, color: DESCENT, ship: true, label: false }]}
             fit={data.scene.orbit_km}
-            overlay={<Readout items={[["Time", `${format(d.time_s[now] / 60, 1)} min`], ["Altitude", `${format(d.altitude_km[now], 2)} km`], ["Throttle", `${format(d.throttle[now] * 100, 0)} %`]]} />}
+            overlay={<Readout items={[["Time", `${steady(d.time_s[now] / 60, 1)} min`], ["Altitude", `${steady(d.altitude_km[now], 2)} km`], ["Throttle", `${steady(d.throttle[now] * 100, 0)} %`]]} />}
             note="Seen from above the orbit plane. The descent hugs the surface: 15 km is under 1% of the Moon’s radius." />}
-      {view === "profile" ? <div className="stage-readout"><Readout items={[["Time", `${format(d.time_s[now] / 60, 1)} min`], ["Altitude", `${format(d.altitude_km[now], 2)} km`], ["Speed", `${format(Math.hypot(d.horizontal_speed_m_s[now], d.vertical_speed_m_s[now]), 0)} m/s`], ["Throttle", `${format(d.throttle[now] * 100, 0)} %`], ["Mass", `${format(d.mass_kg[now], 0)} kg`]]} /></div> : null}
-      <PlaybackBar play={play} name="descent" label={`${format(d.time_s[now] / 60, 1)} of ${format(data.braking.duration_s / 60, 1)} min of braking`} />
+      {view === "profile" ? <div className="stage-readout"><Readout items={[["Time", `${steady(d.time_s[now] / 60, 1)} min`], ["Altitude", `${steady(d.altitude_km[now], 2)} km`], ["Speed", `${steady(Math.hypot(d.horizontal_speed_m_s[now], d.vertical_speed_m_s[now]), 0)} m/s`], ["Throttle", `${steady(d.throttle[now] * 100, 0)} %`], ["Mass", `${steady(d.mass_kg[now], 0)} kg`]]} /></div> : null}
+      <PlaybackBar play={play} name="descent" label={`${steady(d.time_s[now] / 60, 1)} of ${steady(data.braking.duration_s / 60, 1)} min of braking`} />
     </section>
     <Stats items={[
       { label: "Descent orbit insertion", value: format(data.doi.delta_v_m_s, 1), unit: "m/s", note: `Then ${format(data.doi.coast_min, 0)} min of coasting` },

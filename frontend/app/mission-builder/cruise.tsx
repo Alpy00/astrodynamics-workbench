@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { LoaderCircle, Pause, Play, RotateCcw } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
+import { PlaybackBar, usePlayback } from "@/components/playback";
 import { compareCruise, type CruiseComparison, type TrajectoryData } from "@/lib/api";
 import { displayDate } from "./timeline";
 import styles from "./mission.module.css";
@@ -12,8 +13,8 @@ export function CruisePanel({ track }: { track: TrajectoryData }) {
   const [buffer, setBuffer] = useState(5);
   const [attempt, setAttempt] = useState(0);
   return (
-    <section className={styles.timeline}>
-      <header className={styles.row}>
+    <section className={`stage ${styles.cruise}`}>
+      <header>
         <div>
           <h2>Gravity during cruise</h2>
           <span>{displayDate(track.departure_date)} → {displayDate(track.arrival_date)}</span>
@@ -105,26 +106,14 @@ function Chart({ data, index, orbit, velocity }: {
 function CruiseResults({ data }: { data: CruiseComparison }) {
   const { baseline, uncorrected, corrected, epochs_utc: dates } = data;
   const last = dates.length - 1;
-  const [index, setIndex] = useState(last);
-  const [playing, setPlaying] = useState(false);
+  const play = usePlayback(last + 1, { seconds: 14, start: last, auto: false });
+  const index = Math.min(last, Math.round(play.frame));
   const [view, setView] = useState("Position");
-  useEffect(() => {
-    if (!playing) return;
-    const timer = window.setTimeout(() => {
-      setIndex(index + 1);
-      if (index + 1 >= last) setPlaying(false);
-    }, 90);
-    return () => window.clearTimeout(timer);
-  }, [playing, index, last]);
-  function seek(i: number) {
-    setPlaying(false);
-    setIndex(i);
-  }
   const stamp = dates[index];
   const finalGap = uncorrected.position_gap_km[last];
   return (
     <div data-cruise-gap={finalGap} data-buffer={data.buffer_days}>
-      <div className={styles.space}>
+      <div>
         <div className={styles.chartHead}>
           <div>{displayDate(stamp)} · {stamp.slice(11,19)} UTC</div>
           <div>{["Position", "Velocity", "Orbits"].map(name =>
@@ -145,16 +134,7 @@ function CruiseResults({ data }: { data: CruiseComparison }) {
           ))}
         </div>
       </div>
-      <div className={styles.transport}>
-        <button aria-label={playing ? "Pause cruise" : "Play cruise"} onClick={() => {
-          if (index === last) setIndex(0);
-          setPlaying(!playing);
-        }}>{playing ? <Pause size={15}/> : <Play size={15}/>}</button>
-        <button aria-label="Restart cruise" onClick={() => seek(0)}><RotateCcw size={16}/></button>
-        <input aria-label="Cruise time" type="range" value={index} min={0} max={last}
-          aria-valuetext={stamp} onChange={e => seek(Number(e.target.value))} />
-        <span>Day {data.elapsed_days[index].toFixed(2)}</span>
-      </div>
+      <PlaybackBar play={play} name="cruise" label={`Day ${data.elapsed_days[index].toFixed(0)}`} />
       <div className={styles.findings}>
         <h2>At cruise exit · {displayDate(dates[last])}</h2>
         <p>Starting from the same position and velocity, the paths separate by <b>{km(finalGap)}</b> at this checkpoint.

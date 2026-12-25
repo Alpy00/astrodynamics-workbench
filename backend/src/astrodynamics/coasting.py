@@ -13,15 +13,20 @@ from astrodynamics.exceptions import PropagationError
 from astrodynamics.lunar_transfer import acceleration, earth_true_of_date_axes
 
 
-def coast(ephemeris, state, start, end):
-    """Dense path from ``start`` to ``end`` (s), forward or backward. Call it with a time."""
+def coast(ephemeris, state, start, end, bulge=True):
+    """Dense path from ``start`` to ``end`` (s), forward or backward. Call it with a time.
+
+    ``bulge=False`` leaves out J2, for states that were designed without it.
+    """
     bodies = ephemeris.bodies
     axes = earth_true_of_date_axes(ephemeris.time((start + end) / 2))
 
     def derivative(t, y):
         near = bodies(t)
-        bulge = j2_acceleration(axes @ y[:3]) @ axes
-        return np.concatenate([y[3:], acceleration(y[:3], near[:3], near[3:]) + bulge])
+        pull = acceleration(y[:3], near[:3], near[3:])
+        if bulge:
+            pull = pull + j2_acceleration(axes @ y[:3]) @ axes
+        return np.concatenate([y[3:], pull])
 
     solution = solve_ivp(
         derivative, (start, end), state, method="DOP853", rtol=1e-10, atol=1e-7, dense_output=True

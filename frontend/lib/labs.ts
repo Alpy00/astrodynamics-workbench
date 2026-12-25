@@ -3,6 +3,8 @@
  * `question`, `what`, `how` and `tryIt` are written for someone who has never studied orbits.
  * Technical detail belongs in the "Go deeper" part of each page, not here.
  */
+import { MISSIONS } from "@/lib/missions";
+
 export interface Module { title: string; href: string; question: string; what: string; how: string; tryIt: string }
 export interface ModuleGroup { id: GroupId; name: string; short: string; tagline: string; range: string; labs: Module[] }
 export type GroupId = "basics" | "earth" | "moon" | "planets" | "missions";
@@ -38,36 +40,36 @@ export const GROUPS: ModuleGroup[] = [
       tryIt: "Turn on only the Earth's bulge. The orbit keeps its shape but slowly turns." },
   ] },
   { id: "earth", name: "Around the Earth", short: "Earth", tagline: "Keeping satellites useful, powered and safe", range: "200 to 100,000 km up", labs: [
-    { title: "Ground tracks", href: "/tools/ground-tracks",
+    { title: "Satellite passes", href: "/tools/ground-tracks",
       question: "When does a satellite pass over you?",
-      what: "Draws the line a satellite traces over the map and lists when a ground station can talk to it.",
-      how: "The satellite goes around while the Earth turns underneath, so each pass lands further west. A station sees it only while it is high enough above the horizon.",
-      tryIt: "Move the station to your own town and find the longest pass." },
+      what: "Tells you when to look up, in which direction and for how long, for the Space Station and other real satellites.",
+      how: "It uses today's public orbit data. A satellite is easy to see when it is still in sunlight while your own sky is already dark.",
+      tryIt: "Choose your city and go outside for the next visible pass of the Space Station." },
     { title: "Eclipse & power", href: "/tools/eclipse-power",
       question: "Will the battery last through the night side?",
-      what: "Finds when the satellite is in the Earth's shadow and follows its battery charge.",
+      what: "Follows a satellite through light and shadow, and tells you how large its panels and battery must be.",
       how: "Solar panels work only in sunlight. In every shadow the battery empties, and in sunlight it must fill up again before the next one.",
-      tryIt: "Make the battery smaller until it runs out, then make the panels bigger." },
-    { title: "Rendezvous", href: "/tools/rendezvous",
-      question: "How do two spacecraft meet?",
-      what: "Plans two burns that bring one spacecraft to a waiting point next to another.",
-      how: "Speeding up lifts you to a slower orbit, so flying straight at the target does not work. The path curves, and the plan uses that curve.",
-      tryIt: "Shorten the flight time and see how much harder the engines must work." },
-    { title: "Orbit determination", href: "/tools/orbit-determination",
+      tryIt: "Pick the example with too little battery and watch the charge fall. Then give it what the page suggests." },
+    { title: "Docking", href: "/tools/rendezvous",
+      question: "How does a spacecraft catch up with a station and dock?",
+      what: "Flies a whole docking, from hundreds of kilometres behind to a gentle touch, and lets you look out of the window.",
+      how: "A lower orbit is faster, so the ship catches up from below. Close to the station it moves in small hops and stops to check before each one.",
+      tryIt: "Follow the six steps. Then open “What if…” and see why flying straight at the station does not work." },
+    { title: "Satellite tracking", href: "/tools/orbit-determination",
       question: "How do we know where a satellite is?",
-      what: "Finds an orbit from distance and speed measurements made on the ground.",
-      how: "Every measurement has a small error. The program looks for the one orbit that fits all of them best, and tells you how sure it is.",
-      tryIt: "Use fewer stations and see the uncertainty grow." },
+      what: "Shows antennas measuring a passing satellite, and how a rough guess of a few kilometres shrinks to centimetres.",
+      how: "Every measurement has a small error. The program looks for the one orbit that fits all of them best, and knows how sure it is.",
+      tryIt: "Leave only one station and compare how well the position is known." },
     { title: "Collision avoidance", href: "/tools/conjunction",
       question: "Will these two satellites hit each other?",
-      what: "Gives the chance of a collision and finds the smallest burn that makes the pass safe.",
+      what: "Tells you whether to move out of the way, and the smallest push that makes the pass safe.",
       how: "Nobody knows a position exactly, so each satellite is a small cloud of possible places. The risk is how much the two clouds overlap.",
-      tryIt: "Burn earlier. A push of a few centimetres per second can be enough." },
+      tryIt: "Open the real case of 2009. The forecast said 584 metres apart, and still the two satellites collided." },
     { title: "Lifetime & disposal", href: "/tools/orbit-lifetime",
       question: "When will an old satellite fall down?",
-      what: "Predicts how many years a satellite stays up, and the burn that brings it down on time.",
+      what: "Shows an orbit sinking year by year, and the last burn that brings the satellite down on time.",
       how: "There is still a trace of air hundreds of kilometres up. It brakes the satellite a little on every lap, and faster and faster as it sinks.",
-      tryIt: "Compare 400 km with 800 km. A few weeks or months turn into centuries." },
+      tryIt: "Compare the Space Station without boosts with a dead satellite at 800 km." },
   ] },
   { id: "moon", name: "To the Moon", short: "Moon", tagline: "Getting there, staying there and landing", range: "384,400 km away", labs: [
     { title: "Landing simulator", href: "/tools/landing-simulator",
@@ -95,6 +97,11 @@ export const GROUPS: ModuleGroup[] = [
       what: "Plans a full landing from orbit to touchdown, and shows what happens when the lander misjudges its height.",
       how: "The computer keeps asking one question: how hard must I push now to stop exactly at the surface? It needs to know its height to get that right.",
       tryIt: "Give it a wrong height reading of a few kilometres and follow the fall." },
+    { title: "Launch from the Moon", href: "/tools/lunar-ascent",
+      question: "How do you get off the Moon again?",
+      what: "Flies a ship from any place on the Moon to the orbit you choose, and tells you the engine time, the propellant and the best day to leave.",
+      how: "There is no air, so the ship tips over seconds after lift-off and spends its engine on speed rather than height. The latitude of your site decides which orbits you can reach directly.",
+      tryIt: "Click a place on the far side of the Moon, then launch. Next, take away some propellant." },
     { title: "Moon mission budget", href: "/tools/moon-mission",
       question: "How heavy a rocket load does a Moon landing need?",
       what: "Adds up every burn from Earth orbit to the surface and works out how much fuel to carry.",
@@ -133,18 +140,11 @@ export const GROUPS: ModuleGroup[] = [
       how: "An error of a few metres per second at the start becomes a huge miss months later. Small corrections on the way bring the flight back.",
       tryIt: "Turn up the launch error and see how much correction fuel you need." },
   ] },
-  { id: "missions", name: "Real missions", short: "Real missions", tagline: "Flights that happened, computed again and checked", range: "From the Moon to Neptune", labs: [
-    { title: "Apollo 11", href: `${REPLAY}?mission=apollo-11`, question: "1969: the first people on the Moon", what: "", how: "", tryIt: "" },
-    { title: "Artemis I", href: `${REPLAY}?mission=artemis-1`, question: "2022: an empty ship far beyond the Moon", what: "", how: "", tryIt: "" },
-    { title: "Artemis II", href: `${REPLAY}?mission=artemis-2`, question: "2026: four people around the Moon", what: "", how: "", tryIt: "" },
-    { title: "CAPSTONE", href: `${REPLAY}?mission=capstone`, question: "2022: the long, cheap way to the Moon", what: "", how: "", tryIt: "" },
-    { title: "Voyager 2", href: `${REPLAY}?mission=voyager-2`, question: "1977–1989: four giant planets in one flight", what: "", how: "", tryIt: "" },
-    { title: "Voyager 1", href: `${REPLAY}?mission=voyager-1`, question: "1977–1980: the fast lane to Saturn", what: "", how: "", tryIt: "" },
-    { title: "Perseverance", href: `${REPLAY}?mission=perseverance`, question: "2020–2021: a rover's trip to Mars", what: "", how: "", tryIt: "" },
-  ] },
+  { id: "missions", name: "Real missions", short: "Real missions", tagline: "Flights that happened, computed again and checked", range: "From the Moon to Neptune",
+    labs: MISSIONS.map(({ key, name, agency, when, question }) => ({ title: name, href: `${REPLAY}?mission=${key}`, question: `${question}. ${agency}, ${when.match(/\d{4}/)![0]}`, what: "", how: "", tryIt: "" })) },
 ];
 
-/** The page behind the seven missions. */
+/** The page behind all real missions. */
 export const REPLAY_MODULE: Module = {
   title: "Mission replay", href: REPLAY,
   question: "Did these flights really follow the same laws?",

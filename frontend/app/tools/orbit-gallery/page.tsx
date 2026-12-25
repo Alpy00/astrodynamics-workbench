@@ -31,7 +31,6 @@ const guide: LabGuide = {
     ["JPL three-body periodic orbits", "https://ssd.jpl.nasa.gov/tools/periodic_orbits.html"],
     ["Ely (2005), frozen lunar orbits", "https://doi.org/10.1007/BF03546355"],
     ["MIT, gravitational perturbations", "https://ocw.mit.edu/courses/16-346-astrodynamics-fall-2008/resources/lec_30/"],
-    ["Natural Earth coastlines", "https://www.naturalearthdata.com/about/terms-of-use/"],
   ],
 };
 

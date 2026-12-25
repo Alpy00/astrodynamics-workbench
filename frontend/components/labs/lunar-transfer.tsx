@@ -4,7 +4,7 @@ import { LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { ChartPanel, Choice, Lab, Readout, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
-import { format, LineChart } from "@/components/line-chart";
+import { format, LineChart, steady } from "@/components/line-chart";
 import { DepartureScan } from "@/components/labs/departure-scan";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { sampleAt, SpaceScene, type SceneArrow, type SceneMover, type SceneTrack } from "@/components/space-scene";
@@ -91,7 +91,7 @@ function Scene({ shown, view }: { shown: Transfer[]; view: Exclude<View, "arriva
       frame={play.frame} tall top azimuth={-90} elevation={90} fit={scene.fit}
       body={{ name: "Earth", radius: 6378.137, texture: "earth", minimum: 5, light: scene.sun }}
       tracks={scene.tracks} movers={scene.movers} arrows={scene.arrows}
-      overlay={<Readout items={[["Day", format(t, 1)], [`${NAMES[lead.kind]} from Earth`, km(norm(ship))], ["From the Moon", km(norm(minus(ship, moon)))]]} />}
+      overlay={<Readout items={[["Day", steady(t, 1)], [`${NAMES[lead.kind]} from Earth`, km(norm(ship))], ["From the Moon", km(norm(minus(ship, moon)))]]} />}
       note={note} />
     <PlaybackBar play={play} name="transfer" label={`${days(t)} of ${days(lead.flight_days)}`} />
   </>;

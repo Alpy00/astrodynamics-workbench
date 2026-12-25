@@ -1,9 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
-import { ChartPanel, Lab, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
+import { ChartPanel, Choice, Lab, plain, Readout, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
 import { format, LineChart } from "@/components/line-chart";
+import { PlaybackBar, usePlayback } from "@/components/playback";
+import { SpaceScene } from "@/components/space-scene";
+import { SATELLITE } from "@/lib/craft-models";
 
 interface History { years: number[]; perigee_km: number[]; apogee_km: number[] }
 interface Result extends LabResultBase {
@@ -15,68 +18,112 @@ interface Result extends LabResultBase {
   curve: { altitude_km: number[]; factors: Record<"low" | "mean" | "high", number>; lifetime_years: Record<"low" | "mean" | "high", (number | null)[]> };
   density_profile: { altitude_km: number[]; density_kg_m3: number[] };
 }
+const EARTH = 6378.137, SCALE = 6, FRAMES = 420;
 
 /** Durations from hours to centuries in the unit a reader expects. */
 export function duration(years: number | null, cap = 200): string {
-  if (years == null) return `over ${cap} years`;
-  if (years < 1 / 365.25) return `${format(years * 8766, 2)} hours`;
-  if (years < 0.25) return `${format(years * 365.25, 2)} days`;
-  if (years < 2) return `${format(years * 12, 2)} months`;
-  return `${format(years, 3)} years`;
+  if (years == null) return `more than ${cap} years`;
+  if (years < 2 / 365.25) return `${plain(years * 8766)} hours`;
+  if (years < 0.25) return `${plain(years * 365.25)} days`;
+  if (years < 2) return `${plain(years * 12, years < 0.5 ? 1 : 0)} months`;
+  return `${plain(years, years < 20 ? 1 : 0)} years`;
+}
+
+/** Heights at one moment of the calculated history. */
+function heights(history: History, year: number) {
+  const last = history.years.length - 1;
+  const found = history.years.findIndex((value) => value >= year);
+  const next = found < 0 ? last : Math.max(1, found);
+  const share = Math.min(1, Math.max(0, (year - history.years[next - 1]) / (history.years[next] - history.years[next - 1] || 1)));
+  const mix = (values: number[]) => values[next - 1] + share * (values[next] - values[next - 1]);
+  return { low: mix(history.perigee_km), high: mix(history.apogee_km) };
+}
+/** One lap as a closed curve, with the height above the ground drawn larger. */
+function lap(low: number, high: number, samples = 121) {
+  return Array.from({ length: samples }, (_, index) => {
+    const angle = index * 2 * Math.PI / (samples - 1);
+    const [near, far] = [EARTH + low, EARTH + high], e = (far - near) / (far + near);
+    const height = near * (1 + e) / (1 + e * Math.cos(angle)) - EARTH, r = EARTH + height * SCALE;
+    return [r * Math.cos(angle), r * Math.sin(angle), 0];
+  });
+}
+const heat = (low: number) => low > 450 ? "#8fd0ff" : low > 300 ? "#ffd36b" : "#ff8a5c";
+
+function Fall({ data, start }: { data: Result; start: string }) {
+  const [plan, setPlan] = useState<"natural" | "burn">("natural");
+  const { disposal } = data;
+  const history = plan === "burn" && disposal ? disposal.history : data.history;
+  const play = usePlayback(FRAMES, { seconds: 20 });
+  // Height is lost ever faster, so the clock slows down toward the end: equal steps of height, not of time.
+  const scene = useMemo(() => {
+    const total = history.years[history.years.length - 1];
+    const drop = history.perigee_km[0] + history.apogee_km[0] - history.perigee_km[history.years.length - 1] - history.apogee_km[history.years.length - 1];
+    const at = (year: number) => { const now = heights(history, year); return now.low + now.high; };
+    const years = Array.from({ length: FRAMES }, (_, index) => {
+      const share = index / (FRAMES - 1);
+      if (drop < 5) return share * total;
+      const goal = at(0) - drop * (0.25 * share + 0.75 * share ** 1.5);
+      let [a, b] = [0, total];
+      for (let step = 0; step < 24; step += 1) { const middle = (a + b) / 2; if (at(middle) > goal) a = middle; else b = middle; }
+      return 0.35 * share * total + 0.65 * b;
+    });
+    const path = years.map((year, index) => { const { low, high } = heights(history, year); return lap(low, high, 41)[Math.round(index * 1.6) % 40]; });
+    return { years, path };
+  }, [history]);
+  const year = scene.years[play.index];
+  const now = heights(history, year);
+  const left = history.years[history.years.length - 1] - year;
+  const ring = useMemo(() => lap(now.low, now.high), [now.low, now.high]);
+  const first = useMemo(() => lap(history.perigee_km[0], history.apogee_km[0]), [history]);
+  const air = useMemo(() => lap(120, 120), []);
+  const fallen = play.frame >= play.last - 1 && (plan === "burn" || data.lifetime_years !== null);
+  // The craft circles once every few seconds of the clip. Real laps take about 90 minutes.
+  const spot = ring[Math.round(play.frame * 1.7) % 120];
+  const date = new Date(Date.parse(start) + year * 365.25 * 86400000).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  return <section className="stage">
+    <header><h2>Falling back to the Earth</h2>{disposal ? <Choice label="Plan" value={plan} onChange={(next) => { setPlan(next); play.seek(0); }} options={[["natural", "Do nothing"], ["burn", "With a final burn"]]} /> : null}</header>
+    <SpaceScene label="The orbit shrinking year by year" frame={0} tall azimuth={-70} elevation={48} fit={first} centerOnBody
+      body={{ name: "Earth", radius: EARTH, texture: "earth" }}
+      tracks={[{ name: "Orbit at the start", points: first, color: "#7f8cb0", width: 1.4, dash: [4, 6] }, { name: "Orbit now", points: ring, color: heat(now.low), width: 3 }, { name: "Edge of the dense air, 120 km", points: air, color: "#ff8a5c", width: 1.2, dash: [2, 5] }]}
+      movers={[{ name: "Satellite", points: [spot], color: heat(now.low), model: SATELLITE, pixels: 80 }]}
+      markers={fallen ? [{ name: "Burns up", at: spot, color: "#ff8a5c", shape: "flash" }] : []}
+      overlay={<><div className="step-text"><strong>{fallen ? "Re-entry" : date}</strong><p>{fallen ? "Below about 120 km the air is dense enough to pull it down within hours." : left < 0.12 && (plan === "burn" || data.lifetime_years !== null) ? "The fall speeds up. The end is weeks or days away." : now.low > 450 ? "Almost no air. The orbit shrinks very slowly." : now.high - now.low > 150 ? "It meets thicker air only at its lowest point. Each time, the highest point comes down a little." : "Thicker air. Every lap brakes it a little more."}</p></div>
+        <Readout items={[["Time since the start", duration(year)], [now.high - now.low > 15 ? "Lowest and highest point" : "Height", now.high - now.low > 15 ? `${plain(now.low)} and ${plain(now.high)} km` : `${plain(now.low)} km`]]} /></>}
+      note={`Heights are drawn ${SCALE} times larger. The satellite circles about 15 times a day, far too often to show every lap.`} />
+    <PlaybackBar play={play} name="fall" label={duration(year)} />
+  </section>;
 }
 
 function Results({ data, values }: { data: Result; values: LabValues }) {
-  const decay = useMemo(() => {
-    const plan = data.disposal;
-    if (!plan) return { x: data.history.years, series: [
-      { name: "Apogee", values: data.history.apogee_km, slot: 2 as const },
-      { name: "Perigee", values: data.history.perigee_km, slot: 1 as const },
-    ] };
-    // Merge both histories on one time axis; each series is null where it has ended.
-    const x = [...new Set([...data.history.years, ...plan.history.years])].sort((a, b) => a - b);
-    const at = (h: History, key: "perigee_km" | "apogee_km") => x.map((year) => {
-      const last = h.years[h.years.length - 1];
-      if (year > last + 1e-9) return null;
-      const i = h.years.findIndex((t) => t >= year);
-      if (i <= 0) return h[key][Math.max(i, 0)];
-      const f = (year - h.years[i - 1]) / (h.years[i] - h.years[i - 1]);
-      return h[key][i - 1] + f * (h[key][i] - h[key][i - 1]);
-    });
-    return { x, series: [
-      { name: "Perigee, no disposal", values: at(data.history, "perigee_km"), slot: 3 as const, dashed: true },
-      { name: "Perigee after the burn", values: at(plan.history, "perigee_km"), slot: 1 as const },
-      { name: "Apogee after the burn", values: at(plan.history, "apogee_km"), slot: 2 as const },
-    ] };
-  }, [data]);
-  const curve = useMemo(() => [
-    { name: `Solar maximum (×${format(data.curve.factors.high, 2)})`, values: data.curve.lifetime_years.high, slot: 3 as const },
-    { name: `Mean (×${format(data.curve.factors.mean, 2)})`, values: data.curve.lifetime_years.mean, slot: 1 as const },
-    { name: `Solar minimum (×${format(data.curve.factors.low, 2)})`, values: data.curve.lifetime_years.low, slot: 2 as const },
-  ], [data]);
-  const density = useMemo(() => [{ name: "Density", values: data.density_profile.density_kg_m3, slot: 4 as const, area: true }], [data]);
   const plan = data.disposal;
-  const limits = useMemo(() => data.rules.map((rule) => ({ value: rule.years, label: rule.name })), [data]);
+  const charts = useMemo(() => {
+    const at = (history: History, x: number[]) => x.map((year) => year > history.years[history.years.length - 1] + 1e-9 ? null : heights(history, year).low);
+    const x = plan ? [...new Set([...data.history.years, ...plan.history.years])].sort((a, b) => a - b) : data.history.years;
+    return {
+      x, fall: [{ name: "Do nothing", values: at(data.history, x), slot: 3 as const, dashed: Boolean(plan) }, ...(plan ? [{ name: "With a final burn", values: at(plan.history, x), slot: 1 as const }] : [])],
+      curve: [{ name: "Quiet Sun", values: data.curve.lifetime_years.low, slot: 2 as const }, { name: "Average", values: data.curve.lifetime_years.mean, slot: 1 as const }, { name: "Active Sun", values: data.curve.lifetime_years.high, slot: 3 as const }],
+    };
+  }, [data, plan]);
+  const limits = useMemo(() => data.rules.map((rule) => ({ value: rule.years, label: `${rule.years} years` })), [data]);
   const mean = (Number(values.perigee) + Number(values.apogee)) / 2;
+  const when = data.reentry_utc ? new Date(data.reentry_utc).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : null;
   return <>
-    <Takeaway tone={data.rule.compliant ? "good" : "warn"} title={data.rule.compliant ? `Re-enters in ${duration(data.lifetime_years)}: meets the ${data.rule.name}` : `Stays up ${duration(data.lifetime_years)}: breaks the ${data.rule.name}`}>
-      {plan
-        ? <>Lowering the perigee to {format(plan.target_perigee_km, 1)} km with a {format(plan.delta_v_m_s, 2)} m/s burn at apogee brings re-entry inside {data.rule.years} years and costs {format(plan.propellant_kg, 3)} kg of propellant. A direct re-entry would need {format(plan.direct_deorbit_delta_v_m_s, 0)} m/s.</>
-        : <>No disposal burn is needed. Atmospheric drag alone brings the satellite down{data.reentry_utc ? <> around {new Date(data.reentry_utc).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}</> : null}.</>}
+    <Takeaway tone={data.rule.compliant ? "good" : "warn"} title={data.lifetime_years === null ? `It stays up for ${duration(null)}` : `It falls back after about ${duration(data.lifetime_years)}`}>
+      {when ? <>That is around {when} with average solar activity. </> : null}
+      {data.rule.compliant ? <>It is gone within the {data.rule.years} years that the {data.rule.name.replace(/ (five|25)-year.*/, "")} rule allows, without any help.</> : plan ? <>The {data.rule.name} allows {data.rule.years} years. One last burn of {plain(plan.delta_v_m_s)} m/s, with {plain(plan.propellant_kg, plan.propellant_kg < 10 ? 1 : 0)} kg of propellant, lowers one side of the orbit to {plain(plan.target_perigee_km)} km and brings it down in time.</> : null}
     </Takeaway>
+    <Fall key={data.lifetime_years} data={data} start={`${values.start}T00:00:00Z`} />
     <Stats items={[
-      { label: "Natural lifetime", value: duration(data.lifetime_years), note: data.reentry_utc ? `Re-entry ${new Date(data.reentry_utc).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}` : "Beyond the horizon" },
-      { label: "Ballistic coefficient", value: format(data.ballistic_coefficient_kg_m2, 1), unit: "kg/m²", note: "Mass over drag coefficient × area" },
-      ...data.rules.map((rule) => ({ label: rule.name, value: rule.compliant ? "Meets" : "Fails", note: `${rule.years} years after end of mission` })),
+      { label: "Without a burn", value: duration(data.lifetime_years), note: when ? `Down around ${when}` : "Longer than this calculation runs" },
+      ...data.rules.map((rule) => ({ label: rule.years === 5 ? "US rule: 5 years" : "World guideline: 25 years", value: rule.compliant ? "Met" : "Missed", note: rule.years === 5 ? "FCC, for satellites that serve the US" : "IADC, voluntary" })),
+      plan ? { label: "Bring it down at once", value: plain(plan.direct_deorbit_delta_v_m_s), unit: "m/s", note: `${plain(plan.direct_deorbit_propellant_kg, 1)} kg of propellant` } : { label: "Ballistic coefficient", value: format(data.ballistic_coefficient_kg_m2, 1), unit: "kg/m²", note: "Heavy and compact falls later" },
     ]} />
-    <ChartPanel title={plan ? "Decay with and without the disposal burn" : "Decay of the orbit"} note="Drag is strongest at perigee, so it first lowers the apogee and circularizes the orbit. Once circular, decay speeds up quickly towards the end.">
-      <LineChart title="Perigee and apogee altitude" x={decay.x} series={decay.series} xLabel="Years after the start" unit="km" digits={4} formatX={(v) => format(v, v < 2 ? 2 : 1)} />
-    </ChartPanel>
     <div className="chart-pair">
-      <ChartPanel title="Lifetime against circular altitude" note={`Same spacecraft in circular orbits. The solar cycle alone moves the answer by a factor of several. Your orbit has a mean altitude of ${format(mean, 0)} km.`}>
-        <LineChart title="Lifetime of a circular orbit" x={data.curve.altitude_km} series={curve} xLabel="Altitude (km)" unit="years" log limits={limits} cursor={mean} digits={3} formatX={(v) => format(v, 0)} />
+      <ChartPanel title="Height over the years" note="It sinks slowly at first and then faster and faster, because the air gets thicker on the way down.">
+        <LineChart title="Lowest height over time" x={charts.x} series={charts.fall} xLabel="Years after the start" unit="km" digits={0} formatX={(v) => format(v, v < 2 ? 2 : 1)} />
       </ChartPanel>
-      <ChartPanel title="Atmospheric density" note="Vallado’s exponential table times your solar-activity factor. Every 100 km higher, density falls by roughly a factor of five to ten.">
-        <LineChart title="Density against altitude" x={data.density_profile.altitude_km} series={density} xLabel="Altitude (km)" unit="kg/m³" log cursor={Number(values.perigee)} digits={3} formatX={(v) => format(v, 0)} />
+      <ChartPanel title="Every extra 100 km counts" note={`How long this satellite would last from other heights. Yours starts at ${plain(mean)} km. An active Sun heats and swells the upper air, so the same satellite falls several times sooner.`}>
+        <LineChart title="Lifetime by starting height" x={data.curve.altitude_km} series={charts.curve} xLabel="Starting height, km" unit="years" log limits={limits} cursor={mean} digits={2} formatX={(v) => format(v, 0)} />
       </ChartPanel>
     </div>
   </>;
@@ -88,18 +135,19 @@ const payload = (v: LabValues) => ({
 });
 
 export function OrbitLifetimeLab() {
-  return <Lab<Result> path="orbit-lifetime/plan" action="Predict the lifetime" waiting="Integrating the decay…" payload={payload}
+  return <Lab<Result> path="orbit-lifetime/plan" action="Predict the fall" waiting="Following the orbit down…" payload={payload}
     defaults={{ perigee: 550, apogee: 550, mass: 150, area: 1, cd: 2.2, factor: 1, start: "2027-01-01", rule: "fcc-5", isp: 220 }}
     presets={[
-      { name: "Small satellite at 550 km", values: {} },
+      { name: "Small satellite", values: {} },
       { name: "CubeSat at 450 km", values: { perigee: 450, apogee: 450, mass: 4, area: 0.03 } },
-      { name: "Elliptical transfer stage", values: { perigee: 250, apogee: 1500, mass: 1500, area: 8 } },
-      { name: "Solar maximum", values: { factor: 3 } },
-      { name: "IADC 25 years from 700 km", values: { perigee: 700, apogee: 700, rule: "iadc-25" } },
+      { name: "Space Station without boosts", values: { perigee: 420, apogee: 420, mass: 420000, area: 1500, rule: "iadc-25" } },
+      { name: "Dead satellite at 800 km", values: { perigee: 800, apogee: 800, mass: 900, area: 6, rule: "iadc-25" } },
+      { name: "Rocket stage, long orbit", values: { perigee: 250, apogee: 1500, mass: 1500, area: 8 } },
     ]}
     groups={[
-      { title: "Orbit", fields: [{ key: "perigee", label: "Perigee altitude", unit: "km", min: 150, max: 5000 }, { key: "apogee", label: "Apogee altitude", unit: "km", min: 150, max: 5000 }, { key: "start", label: "End of mission", kind: "date" }] },
-      { title: "Spacecraft", fields: [{ key: "mass", label: "Mass", unit: "kg", min: 0.1, max: 50000 }, { key: "area", label: "Mean drag area", unit: "m²", min: 0.001, max: 1000 }, { key: "cd", label: "Drag coefficient", min: 1, max: 4 }, { key: "isp", label: "Thruster Isp", unit: "s", min: 100, max: 500 }] },
-      { title: "Environment and rule", fields: [{ key: "factor", label: "Solar activity factor", min: 0.1, max: 10, hint: "1 = table; about 0.3 at minimum, 3 at maximum" }, { key: "rule", label: "Disposal rule", kind: "select", options: [["fcc-5", "FCC: 5 years"], ["iadc-25", "IADC: 25 years"]] }] },
+      { title: "Orbit", fields: [{ key: "perigee", label: "Lowest point", unit: "km", min: 150, max: 5000 }, { key: "apogee", label: "Highest point", unit: "km", min: 150, max: 5000 }, { key: "start", label: "Mission ends", kind: "date" }] },
+      { title: "Satellite", fields: [{ key: "mass", label: "Mass", unit: "kg", min: 0.1, max: 500000 }, { key: "area", label: "Area facing the air", unit: "m²", min: 0.001, max: 2000 }] },
+      { title: "Sun and rule", fields: [{ key: "factor", label: "Solar activity", kind: "select", wide: true, options: [[0.3, "Quiet Sun: thin upper air"], [1, "Average"], [3, "Active Sun: swollen upper air"]] }, { key: "rule", label: "Rule to meet", kind: "select", wide: true, options: [["fcc-5", "US rule: gone within 5 years"], ["iadc-25", "World guideline: 25 years"]] }] },
+      { title: "More settings", advanced: true, fields: [{ key: "cd", label: "Drag coefficient", min: 1, max: 4 }, { key: "isp", label: "Specific impulse", unit: "s", min: 100, max: 500 }] },
     ]}>{(data, values) => <Results data={data} values={values} />}</Lab>;
 }

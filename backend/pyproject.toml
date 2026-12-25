@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
   "astropy>=7.0,<9",
+  "certifi>=2025.1.31",
   "fastapi>=0.116,<1",
   "lamberthub==1.0.0",
   "numpy>=2.0,<3",

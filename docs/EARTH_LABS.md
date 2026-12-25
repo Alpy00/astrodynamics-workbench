@@ -1,4 +1,55 @@
-# Earth laboratory contracts — 2026-09-05
+# Earth laboratory contracts
+
+The six modules under **Around the Earth** answer one question each:
+
+| Module | Page | Question | Science |
+|---|---|---|---|
+| Satellite passes | `/tools/ground-tracks` | When does a satellite pass over you, and can you see it? | `satellite_passes.py`, `sgp4.py` |
+| Eclipse & power | `/tools/eclipse-power` | Which solar panel and battery does the satellite need? | `eclipse_power.py` |
+| Docking | `/tools/rendezvous` | How does a ship reach a station, step by step? | `docking.py` |
+| Satellite tracking | `/tools/orbit-determination` | How well do we know where a satellite is? | `orbit_determination.py` |
+| Collision avoidance | `/tools/conjunction` | Must this satellite move? | `conjunction.py` |
+| Lifetime & disposal | `/tools/orbit-lifetime` | When does it fall, and does it follow the rules? | `orbit_lifetime.py` |
+
+The last three are described in [MISSION_OPERATIONS_LABS.md](MISSION_OPERATIONS_LABS.md).
+
+## Satellite passes — `POST /api/v1/ground-tracks/passes`
+
+- **Orbit data:** public mean elements from [CelesTrak](https://celestrak.org/) for six satellites: the
+  International Space Station, Tiangong, Hubble, Landsat 9, Sentinel-2A and NOAA-20. The server sends only the catalogue
+  number and reuses each answer for two hours. This is the only calculation that needs the internet. **My own
+  satellite** works offline.
+- **Motion:** SGP4, near-Earth branch only (periods under 225 minutes). Elements older than 30 days are refused.
+- **Your place:** a city list or your own coordinates. The first city comes from the computer's time zone.
+  Nothing is looked up or sent.
+- **Visible by eye:** the satellite is in sunlight, the Sun is at least 6° below your horizon and the satellite
+  is above the chosen height. Brightness, clouds, hills and refraction are left out.
+- **Checks:** the published SGP4 test case of satellite 00005 (1 mm), and azimuth, elevation and range of the
+  Space Station from Greenwich against JPL Horizons (0.01°, 2 km).
+
+## Docking — `POST /api/v1/rendezvous/docking`
+
+- **Phases:** catch up on a lower orbit, two-burn climb to a hold point, half-orbit hop, then a straight
+  final approach from behind or from below. Each phase reports its speed change.
+- **What if the engine stops?** The ship drifts for one orbit from the end of each phase, and the closest
+  distance to the station is reported.
+- **Model:** exact two-body motion up to the last few hundred metres. The final line uses the
+  Clohessy–Wiltshire equations for its thrust. Drag, J₂, plume limits and navigation errors are left out.
+- **Pictures:** the Space Station, Tiangong and Hubble have simple solid models with their real main sizes. They are not
+  CAD copies, and the ports are placed for the picture.
+- **Default:** 13.6 m/s and 6.6 hours from a lower orbit to contact at 0.1 m/s.
+- **Checks:** burns against vis-viva, arrival at the hold point, a continuous path to the port, speed as the
+  derivative of distance, and a warning when the ship drifts into the station.
+
+The two-burn study from 0.6.0 stays available at `POST /api/v1/rendezvous/plan`.
+
+## Eclipse & power: sizes
+
+The answer now includes the smallest panel and battery that keep the load running. The panel is scaled until
+charging in sunlight, after losses, equals use in the dark over whole laps. The battery then covers the
+largest dip without passing the chosen depth of discharge (40% by default). There is no margin for ageing.
+
+# Propagation, perturbations and station access — 2026-09-05
 
 ## Routes
 
@@ -6,10 +57,10 @@
 |---|---|---|
 | Orbit propagation | `/tools/orbit-propagation` | `/api/v1/propagation/analyze` |
 | Perturbations | `/tools/perturbations` | `/api/v1/perturbations/analyze` |
-| Ground tracks & visibility | `/tools/ground-tracks` | `/api/v1/ground-tracks/analyze` |
+| Ground tracks & station access | API only since 2026-12-25 | `/api/v1/ground-tracks/analyze` |
 
 All requests are JSON; unsupported fields and invalid domains return HTTP 422 with `detail`.
-The Next.js proxy permits these three endpoints alongside the original five calculation routes.
+The Next.js proxy forwards only the listed calculation routes.
 A missing calculation service produces a clear HTTP 503 response.
 
 ## Common input
@@ -100,7 +151,5 @@ The event grid is independent of display samples with steps <=min(20 s, period/3
 are refined before bracketed elevation root finding; roots use 0.005 s absolute numerical tolerance.
 The tolerance does not remove Earth-orientation approximations or promise physical timing accuracy.
 
-The equirectangular map uses local Natural Earth 1:110m land outlines, rounded to 0.001° for display:
-[original dataset](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson),
-[public-domain terms](https://www.naturalearthdata.com/about/terms-of-use/).
-The map is context for the returned scientific coordinates, not a terrain or navigation product.
+Maps use the bundled NASA Blue Marble picture. They give context for the returned coordinates and are not a
+terrain or navigation product.

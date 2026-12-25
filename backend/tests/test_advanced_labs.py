@@ -440,6 +440,21 @@ def test_advanced_routes_explain_domain_errors():
     assert "inclinations from" in response.json()["detail"]
 
 
+def test_suggested_power_sizes_balance_the_orbit():
+    from dataclasses import replace
+
+    orbit = EarthOrbit(500, 500, 51.6, 40, 0, 0, 24, 1441, "2026-12-16T00:00:00Z")
+    system = PowerSystem()
+    sizing = analyze_eclipse_power(orbit, system)["sizing"]
+    exact = replace(system, array_area_m2=sizing["array_area_m2"], battery_wh=sizing["battery_wh"])
+    balanced = analyze_eclipse_power(orbit, exact)
+    # The charge returns to its start after every lap and dips to the chosen limit, 40 %.
+    assert balanced["minimum_battery_percent"] == pytest.approx(60, abs=1.5)
+    assert balanced["unmet_energy_wh"] == 0
+    smaller = replace(exact, array_area_m2=0.9 * exact.array_area_m2)
+    assert analyze_eclipse_power(orbit, smaller)["minimum_battery_percent"] < 50
+
+
 @pytest.mark.parametrize("lab", ["propagation", "ground-tracks", "perturbations", "eclipse-power"])
 def test_study_may_end_inside_a_leap_second(lab):
     response = client.post(

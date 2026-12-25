@@ -1,11 +1,12 @@
 "use client";
 
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 
-import { ChartPanel, Lab, Readout, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
-import { format, LineChart, niceTicks, useWidth } from "@/components/line-chart";
+import { ChartPanel, Choice, Lab, plain, Readout, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
+import { format, LineChart, niceTicks, useWidth, steady } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
-import { SpaceScene } from "@/components/space-scene";
+import { sampleAt, SpaceScene } from "@/components/space-scene";
+import { SATELLITE } from "@/lib/craft-models";
 
 interface Plan { delta_v_m_s: number; direction: "along-track" | "radial"; burn_utc: string; exact_miss_distance_m: number; exact_tca_shift_s: number; pc_after: number; linear_miss_m: number[]; exact_miss_m: number[] }
 interface Result extends LabResultBase {
@@ -16,6 +17,7 @@ interface Result extends LabResultBase {
   maneuver: { lead_hours: number[]; along_track_m_s: (number | null)[]; radial_m_s: (number | null)[]; chosen: Plan | null };
   approaches: { hours: number; distance_km: number }[];
   approach: { seconds: number[]; distance_km: number[] };
+  close_up: { seconds: number[]; other_km: number[][]; other_after_burn_km: number[][] | null; own_cloud_km: number[][][]; other_cloud_km: number[][][] };
   scene: { minutes: number[]; primary_km: number[][]; secondary_km: number[][]; primary_orbit_km: number[][]; secondary_orbit_km: number[][] };
 }
 
@@ -32,8 +34,17 @@ export function probability(value: number): string {
   const mantissa = value / 10 ** exponent;
   return `${format(mantissa, 1)} × 10${String(exponent).split("").map((c) => SUPERSCRIPT[c]).join("")}`;
 }
-const speed = (m_s: number) => Math.abs(m_s) < 0.1 ? `${format(m_s * 1000, 1)} mm/s` : `${format(m_s * 100, 1)} cm/s`;
-const when = (iso: string) => `${new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "UTC" })} UTC`;
+/** A probability the way people say it: "1 in 380". */
+export function odds(value: number): string {
+  if (!Number.isFinite(value)) return "—";
+  if (value <= 1e-9) return "less than 1 in a billion";
+  if (value >= 0.2) return `${plain(value * 100)}%`;
+  const one = Number((1 / value).toPrecision(2));
+  return `1 in ${one >= 2e6 ? `${plain(one / 1e6)} million` : plain(one, one < 10 ? 1 : 0)}`;
+}
+const push = (m_s: number) => m_s < 0.001 ? `${format(m_s * 1000, 1)} mm/s` : m_s < 1 ? `${plain(m_s * 100, 1)} cm/s` : `${format(m_s, 1)} m/s`;
+const gap = (km: number) => km >= 10 ? `${plain(km)} km` : km >= 1 ? `${plain(km, 1)} km` : `${plain(km * 1000)} m`;
+const when = (iso: string) => `${new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC`;
 
 /** Encounter plane: x along the miss vector, y completing the plane. Equal scales on both axes. */
 const EncounterPlane = memo(function EncounterPlane({ data }: { data: Result }) {
@@ -59,91 +70,123 @@ const EncounterPlane = memo(function EncounterPlane({ data }: { data: Result }) 
       {gridY.map((tick) => <g key={`y${tick}`}><line className="chart-grid" x1={0} x2={width} y1={sy(tick)} y2={sy(tick)} /><text className="chart-tick" x={6} y={sy(tick) - 4}>{format(tick, 0)}</text></g>)}
       {data.covariance_ellipses_m.map((ellipse, index) => <polygon key={index} className={`ep-ellipse sigma-${index + 1}`} points={ellipse.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} />)}
       <circle className="ep-body" cx={sx(0)} cy={sy(0)} r={ring} />
-      <text className="ep-label" x={sx(0) + ring + 6} y={sy(0) - ring - 4}>Collision if the miss falls here</text>
+      <text className="ep-label" x={sx(0) + ring + 6} y={sy(0) - ring - 4}>A hit, if it crosses here</text>
       <circle className="ep-miss" cx={sx(miss[0])} cy={sy(miss[1])} r={5} />
-      <text className="ep-label" x={sx(miss[0]) + 9} y={sy(miss[1]) + 16}>Predicted miss</text>
-      {after ? <><line className="ep-shift" x1={sx(miss[0])} y1={sy(miss[1])} x2={sx(after[0])} y2={sy(after[1])} /><circle className="ep-after" cx={sx(after[0])} cy={sy(after[1])} r={5} /><text className="ep-label" x={sx(after[0]) + 9} y={sy(after[1]) + 4}>After the burn</text></> : null}
+      <text className="ep-label" x={sx(miss[0]) + 9} y={sy(miss[1]) + 16}>Best guess</text>
+      {after ? <><line className="ep-shift" x1={sx(miss[0])} y1={sy(miss[1])} x2={sx(after[0])} y2={sy(after[1])} /><circle className="ep-after" cx={sx(after[0])} cy={sy(after[1])} r={5} /><text className="ep-label" x={sx(after[0]) + 9} y={sy(after[1]) + 4}>After the push</text></> : null}
       <text className="chart-axis" x={width - 8} y={height - 26} textAnchor="end">along the miss, m →</text>
-      <text className="chart-axis" x={8} y={16}>↑ across, m</text>
+      <text className="chart-axis" x={8} y={16}>m</text>
     </svg> : null}
   </div>;
 });
 
+function Pass({ data }: { data: Result }) {
+  const [view, setView] = useState<"close" | "earth">("close");
+  const [plan, setPlan] = useState<"stay" | "push">("stay");
+  const near = view === "close", close = data.close_up;
+  const pushed = plan === "push" && close.other_after_burn_km !== null;
+  const path = pushed ? close.other_after_burn_km! : close.other_km;
+  const play = usePlayback(near ? close.seconds.length : data.scene.minutes.length, { seconds: near ? 9 : 14, holds: near ? [80] : undefined });
+  const now = play.index, at = sampleAt(path, Math.min(play.frame, path.length - 1));
+  const least = pushed ? data.maneuver.chosen!.exact_miss_distance_m : data.miss_distance_m;
+  const reach = useMemo(() => {
+    const size = Math.max(...[...close.own_cloud_km, ...close.other_cloud_km].flat().map((point) => Math.hypot(...point)), least / 1000);
+    return [[size, 0, 0], [-size, 0, 0], [0, 0, size * 0.75], [0, 0, -size * 0.75]].map((point) => point.map((value) => value * 1.05));
+  }, [close, least]);
+  const passed = play.frame > 80;
+  const minutes = data.scene.minutes, apart = near ? Math.hypot(...at) : Math.hypot(...data.scene.primary_km[now].map((value, axis) => value - data.scene.secondary_km[now][axis]));
+  const change = (next: "close" | "earth") => { setView(next); play.seek(0); };
+  return <section className="stage">
+    <header><h2>{near ? "The moment they pass" : "The last lap before they pass"}</h2>
+      {near && close.other_after_burn_km ? <Choice label="Plan" value={plan} onChange={setPlan} options={[["stay", "Do nothing"], ["push", "With the push"]]} /> : null}
+      <Choice label="View" value={view} onChange={change} options={[["close", "Close up"], ["earth", "Around the Earth"]]} /></header>
+    {near ? <SpaceScene key="close" label="Both satellites and the clouds of places where they may be" frame={play.frame} tall unit="m" azimuth={-62} elevation={24} fit={reach}
+      tracks={[
+        { name: "Where yours may be", points: close.own_cloud_km[2], color: PRIMARY, width: 1.3 }, ...close.own_cloud_km.filter((_, index) => index !== 2).map((ring) => ({ name: "Where yours may be", points: ring, color: PRIMARY, width: 0.8, legend: false })),
+        ...close.other_cloud_km.map((ring, index) => ({ name: "Where the other may be", points: ring.map((point) => point.map((value, axis) => value + at[axis])), color: SECONDARY, width: index === 2 ? 1.3 : 0.8, legend: index === 2 })),
+        { name: "Path of the other object", points: path, color: SECONDARY, width: 1.6, dash: [5, 6] },
+        ...(pushed ? [{ name: "Path without the push", points: close.other_km, color: "#8f98b3", width: 1.2, dash: [2, 6] }] : []),
+      ]}
+      movers={[{ name: "Your satellite", points: [[0, 0, 0]], color: PRIMARY, model: SATELLITE, pixels: 78, pose: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }, { name: "Other object", points: path, color: SECONDARY, size: 5 }]}
+      overlay={<><div className="step-text"><strong>{passed ? "Passed" : pushed ? "The clouds stay apart" : data.action_needed ? "The clouds overlap" : "A safe distance"}</strong><p>Each satellite is somewhere inside its cloud. The risk is how often two random places, one from each cloud, are the same place.</p></div><Readout items={[["Distance", gap(apart)], ["Closest", gap(least / 1000)]]} /></>}
+      note={`True distances, seen from your satellite; the satellite itself is drawn far larger than life. Each cloud holds 97% of the possible places. In reality this scene lasts ${format(close.seconds[close.seconds.length - 1] * 2, 2)} seconds.`} />
+    : <SpaceScene key="earth" label="Both orbits around the Earth" frame={play.frame} tall elevation={25} azimuth={-60}
+      body={{ name: "Earth", radius: EARTH_RADIUS_KM, texture: "earth" }}
+      tracks={[{ name: "Your satellite", points: data.scene.primary_orbit_km, color: PRIMARY, width: 2 }, { name: "Other object", points: data.scene.secondary_orbit_km, color: SECONDARY, width: 2, dash: [6, 5] }]}
+      movers={[{ name: "Your satellite", points: data.scene.primary_km, color: PRIMARY, model: SATELLITE, pixels: 72, chase: true }, { name: "Other object", points: data.scene.secondary_km, color: SECONDARY }]}
+      markers={[{ name: "Where they pass", at: data.scene.primary_km[Math.max(0, minutes.findIndex((m) => m >= 0))], color: "#ffffff", shape: "ring" }]}
+      fit={data.scene.primary_orbit_km}
+      overlay={<Readout items={[["Until they pass", `${plain(-minutes[now])} min`], ["Distance", gap(apart)]]} />}
+      note={`Orbits are to scale. They meet at an angle of ${plain(data.crossing_angle_deg)}° and close in at ${format(data.relative_speed_km_s, 1)} km every second.`} />}
+    <PlaybackBar play={play} name="pass" label={near ? `${steady(close.seconds[Math.min(now, close.seconds.length - 1)] * 1000, 0)} ms` : `${plain(minutes[Math.min(now, minutes.length - 1)])} min`} />
+  </section>;
+}
+
 function Results({ data, values }: { data: Result; values: LabValues }) {
-  const play = usePlayback(data.scene.minutes.length, { seconds: 10 });
-  const now = play.index;
-  const plan = data.maneuver.chosen;
-  const lead = Number(values.lead);
+  const plan = data.maneuver.chosen, lead = Number(values.lead);
+  const real = String(values.epoch).startsWith("2009-02-09") && Number(values.altitude) === 789;
   const charts = useMemo(() => ({
     burns: [
-      { name: "Along-track burn", values: data.maneuver.along_track_m_s.map((v) => v == null ? null : Math.max(v * 1000, 1e-3)), slot: 1 as const },
-      { name: "Radial burn", values: data.maneuver.radial_m_s.map((v) => v == null ? null : Math.max(v * 1000, 1e-3)), slot: 2 as const },
+      { name: "Push along the path", values: data.maneuver.along_track_m_s.map((v) => v == null ? null : Math.max(v * 1000, 1e-3)), slot: 1 as const },
+      { name: "Push up or down", values: data.maneuver.radial_m_s.map((v) => v == null ? null : Math.max(v * 1000, 1e-3)), slot: 2 as const },
     ],
-    dilution: { x: data.dilution.scale.map(Math.log10), series: [{ name: "Pc", values: data.dilution.pc.map((v) => v >= 1e-10 ? v : null), slot: 3 as const }], limits: [{ value: data.pc_threshold, label: "Threshold" }] },
-    approach: { x: data.approach.seconds, series: [{ name: "Distance", values: data.approach.distance_km, slot: 1 as const }] },
+    dilution: { x: data.dilution.scale.map(Math.log10), series: [{ name: "Chance of a hit", values: data.dilution.pc.map((v) => v >= 1e-10 ? v : null), slot: 3 as const }], limits: [{ value: data.pc_threshold, label: "Your limit" }] },
   }), [data]);
-  const ratio = data.pc / data.pc_threshold;
-  const fixed = plan && plan.pc_after <= data.pc_threshold;
+  const fixed = plan && plan.pc_after <= data.pc_threshold * 1.0001;
   return <>
-    <Takeaway tone={data.action_needed ? "warn" : "good"} title={data.action_needed ? `Collision probability ${probability(data.pc)}: ${format(ratio, ratio < 10 ? 1 : 0)} times the threshold` : `Collision probability ${probability(data.pc)}: below the threshold, no manoeuvre needed`}>
-      The objects pass {format(data.miss_distance_m, 0)} m apart at {format(data.relative_speed_km_s, 2)} km/s on {when(data.tca_utc)}. {data.action_needed && plan ? <>{fixed ? "An" : "Even an"} {plan.direction} burn of {speed(Math.abs(plan.delta_v_m_s))} {format(lead, 1)} hours earlier moves the miss to {format(plan.exact_miss_distance_m, 0)} m and lowers the probability to {probability(plan.pc_after)}.</> : data.action_needed ? <>No {values.direction} burn under 2 m/s at this lead time is enough; try burning earlier.</> : null}
+    <Takeaway tone={data.action_needed ? "warn" : "good"} title={data.action_needed ? `Move out of the way: the chance of a hit is ${odds(data.pc)}` : `Stay where you are: the chance of a hit is ${odds(data.pc)}`}>
+      {data.action_needed && plan ? <>Your limit is {odds(data.pc_threshold)}. A push of only {push(Math.abs(plan.delta_v_m_s))}, {plain(lead, 1)} hours before they pass, moves the best guess from {plain(data.miss_distance_m)} m to {gap(plan.exact_miss_distance_m / 1000)} apart{fixed ? " and brings the risk down to that limit" : ", which still leaves " + odds(plan.pc_after)}.</> : data.action_needed ? <>No push below 2 m/s at this moment is enough. Try moving earlier.</> : <>That is below your limit of {odds(data.pc_threshold)}. The best guess is that they pass {plain(data.miss_distance_m)} m apart on {when(data.tca_utc)}.</>}
     </Takeaway>
-    <section className="stage">
-      <header><h2>The last orbit before closest approach</h2></header>
-      <SpaceScene label="Orbits of both objects around Earth before the closest approach" frame={play.frame} tall elevation={25} azimuth={-60}
-        body={{ name: "Earth", radius: EARTH_RADIUS_KM, texture: "earth" }}
-        tracks={[{ name: "Your satellite", points: data.scene.primary_orbit_km, color: PRIMARY, width: 1.6 }, { name: "Other object", points: data.scene.secondary_orbit_km, color: SECONDARY, width: 1.6, dash: [6, 5] }]}
-        movers={[{ name: "Your satellite", points: data.scene.primary_km, color: PRIMARY, ship: true }, { name: "Other object", points: data.scene.secondary_km, color: SECONDARY }]}
-        markers={[{ name: "Closest approach", at: data.scene.primary_km[Math.max(0, data.scene.minutes.findIndex((m) => m >= 0))], color: "#ffffff", shape: "ring" }]}
-        fit={data.scene.primary_orbit_km}
-        overlay={<Readout items={[["Time to closest approach", `${format(-data.scene.minutes[now], 1)} min`], ["Separation", `${format(Math.hypot(...data.scene.primary_km[now].map((v, i) => v - data.scene.secondary_km[now][i])), 0)} km`]]} />}
-        note="Positions to scale. Near the closest approach the two objects close at several kilometres per second." />
-      <PlaybackBar play={play} name="approach" label={`${format(data.scene.minutes[now], 1)} min from closest approach`} />
-    </section>
+    {real ? <div className="panel real-case"><h2>This one really happened</h2><p>On 10 February 2009 the satellites Iridium 33 and Cosmos 2251 hit each other 789 km above Siberia. The public forecast that afternoon said they would miss by 584 m. That number looked safe, but it was only the middle of a large cloud.</p><p className="chart-note">Height, tilts and the 584 m are from the sources below. The size of the clouds, the split of the 584 m into up and sideways, and the crossing angle are our assumptions; the crossing angle was chosen to match the reported 11.7 km/s.</p></div> : null}
+    <Pass data={data} />
     <Stats items={[
-      { label: "Miss distance", value: format(data.miss_distance_m, 0), unit: "m", note: `Crossing at ${format(data.crossing_angle_deg, 0)}°` },
-      { label: "Probability of collision", value: probability(data.pc), note: `Chan’s series: ${probability(data.pc_chan)}` },
-      { label: "Combined uncertainty", value: `${format(data.combined_sigma_m[0], 0)} × ${format(data.combined_sigma_m[1], 0)}`, unit: "m", note: "1σ in the encounter plane" },
-      { label: "Avoidance burn", value: plan ? speed(Math.abs(plan.delta_v_m_s)) : "—", note: plan ? `${plan.direction}, ${format(lead, 1)} h before` : "Not needed" },
+      { label: "Chance of a hit", value: odds(data.pc), note: `Your limit: ${odds(data.pc_threshold)}` },
+      { label: "Best guess", value: plain(data.miss_distance_m), unit: "m apart", note: when(data.tca_utc) },
+      { label: "Speed toward each other", value: format(data.relative_speed_km_s, 1), unit: "km/s", note: `Crossing at ${plain(data.crossing_angle_deg)}°` },
+      { label: "Smallest push that helps", value: plan ? push(Math.abs(plan.delta_v_m_s)) : "None", note: plan ? `${plan.direction === "radial" ? "Up or down" : "Along the path"}, ${plain(lead, 1)} h before` : data.action_needed ? "Not possible under 2 m/s" : "No need to move" },
     ]} />
-    <ChartPanel title="Encounter plane" note={<>Seen along the relative velocity. The ellipses hold the combined position uncertainty at 1, 2 and 3σ around the predicted miss. The probability is the share of that cloud that falls inside the small {format(data.hard_body_radius_m, 0)} m circle around the other object.</>}>
+    <ChartPanel title="Where the other object may cross" note={<>Looking along its flight, with a hit in the middle. It crosses somewhere in the blue cloud: 39% of cases fall in the inner ring, 86% in the second and 99% in the outer one. The orange circle is where the two bodies would touch, {plain(data.hard_body_radius_m)} m wide on each side.</>}>
       <EncounterPlane data={data} />
     </ChartPanel>
     <div className="chart-pair">
-      <ChartPanel title="Burn needed against warning time" note="Along-track burns grow the miss every orbit, so earlier burns are much cheaper. A radial burn only shifts the orbit and its effect comes and goes with each revolution.">
-        <LineChart title="Smallest burn that meets the threshold" x={data.maneuver.lead_hours} series={charts.burns} xLabel="Hours before closest approach" unit="mm/s" log cursor={lead} digits={2} formatX={(v) => format(v, 0)} />
+      <ChartPanel title="Move early, push less" note="A push along the path changes how long a lap takes, so the gap grows with every lap. Pushing up or down only shifts the orbit back and forth.">
+        <LineChart title="Smallest push that is enough" x={data.maneuver.lead_hours} series={charts.burns} xLabel="Hours before they pass" unit="mm/s" log cursor={lead} digits={2} formatX={(v) => format(v, 0)} />
       </ChartPanel>
-      <ChartPanel title="What if the uncertainty were different?" note={<>Scaling every error by the same factor first <em>raises</em> the probability as the cloud reaches the object, then lowers it as the cloud spreads thin. Highest possible: {probability(data.dilution.max_pc)} at {format(data.dilution.scale_at_max, 2)}× the given uncertainty. Low probabilities from very uncertain data can therefore be misleading.</>}>
-        <LineChart title="Collision probability for scaled covariance" x={charts.dilution.x} series={charts.dilution.series} xLabel="Uncertainty scale factor (1 = as given)" unit="Pc" log limits={charts.dilution.limits} cursor={0} formatX={(v) => format(10 ** v, v < 0 ? 2 : 0)} />
+      <ChartPanel title="A low number can also mean poor data" note={<>If the clouds were larger, the risk would first rise and then fall again, because the possible places spread out. The worst case for this pass is {odds(data.dilution.max_pc)}. Better tracking, not a bigger cloud, makes a pass safe.</>}>
+        <LineChart title="Chance of a hit for larger and smaller clouds" x={charts.dilution.x} series={charts.dilution.series} xLabel="Size of the clouds (1 = yours)" unit="chance" log limits={charts.dilution.limits} cursor={0} formatX={(v) => format(10 ** v, v < 0 ? 2 : 0)} />
       </ChartPanel>
     </div>
-    <ChartPanel title="Distance around closest approach" note={plan ? `After the burn, closest approach moves by ${format(plan.exact_tca_shift_s, 3)} s.` : undefined}>
-      <LineChart title="Distance between the objects" x={charts.approach.x} series={charts.approach.series} xLabel="Seconds from closest approach" unit="km" zero digits={3} formatX={(v) => format(v, 0)} />
-    </ChartPanel>
   </>;
 }
+
+/** Typical 1σ position errors in metres: up, along the path, sideways. */
+const TRACKING: Record<string, number[]> = { sharp: [10, 80, 8], usual: [40, 400, 30], poor: [300, 4000, 250] };
+const sigma = (v: LabValues, who: "1" | "2") => TRACKING[String(v[`known${who}`])] ?? [v[`r${who}`], v[`t${who}`], v[`n${who}`]];
+const LEVELS: [string, string][] = [["sharp", "Very well: it reports its own position"], ["usual", "Well: tracked by radar"], ["poor", "Poorly: small debris"], ["own", "My own numbers"]];
 
 const payload = (v: LabValues) => ({
   epoch_utc: `${v.epoch}:00Z`, hours_to_tca: v.hours, altitude_km: v.altitude,
   primary_inclination_deg: v.i1, primary_raan_deg: v.raan1, secondary_inclination_deg: v.i2, secondary_raan_deg: v.raan2,
-  miss_radial_m: v.radial, miss_cross_m: v.cross,
-  primary_sigma_m: [v.r1, v.t1, v.n1], secondary_sigma_m: [v.r2, v.t2, v.n2],
+  miss_radial_m: v.radial, miss_cross_m: v.cross, primary_sigma_m: sigma(v, "1"), secondary_sigma_m: sigma(v, "2"),
   hard_body_radius_m: v.hbr, pc_threshold: Number(v.threshold), lead_hours: v.lead, burn_direction: v.direction,
 });
 
 export function ConjunctionLab() {
-  return <Lab<Result> path="conjunction/assess" action="Assess the conjunction" waiting="Screening and computing Pc…" payload={payload}
-    defaults={{ epoch: "2027-03-01T00:00", hours: 30, altitude: 550, i1: 53, raan1: 0, i2: 97.6, raan2: 40, radial: 60, cross: 120, r1: 10, t1: 80, n1: 8, r2: 40, t2: 400, n2: 30, hbr: 15, threshold: "0.0001", lead: 12, direction: "along-track" }}
+  return <Lab<Result> path="conjunction/assess" action="Check the risk" waiting="Comparing the two clouds…" payload={payload}
+    defaults={{ epoch: "2027-03-01T00:00", hours: 30, altitude: 550, i1: 53, raan1: 0, i2: 97.6, raan2: 40, radial: 60, cross: 120, known1: "sharp", known2: "usual", r1: 10, t1: 80, n1: 8, r2: 40, t2: 400, n2: 30, hbr: 15, threshold: "0.0001", lead: 12, direction: "along-track" }}
     presets={[
-      { name: "Close pass", values: {} },
-      { name: "Poorly tracked debris", values: { r2: 300, t2: 4000, n2: 250, radial: 300, cross: 500 } },
-      { name: "Head-on, little warning", values: { i2: 127, raan2: 180, lead: 2 } },
-      { name: "Radial burn", values: { direction: "radial", lead: 6 } },
+      { name: "A close pass", values: {} },
+      { name: "Comfortably far", values: { radial: 900, cross: 1500 } },
+      { name: "Small debris, poorly known", values: { known2: "poor", radial: 300, cross: 500 } },
+      { name: "Only 2 hours’ warning", values: { i2: 127, raan2: 180, lead: 2 } },
+      { name: "Real case: Iridium and Cosmos, 2009", values: { epoch: "2009-02-09T16:56", hours: 24, altitude: 789, i1: 86, raan1: 106, i2: 74, raan2: 0, radial: 100, cross: 575.4, known1: "own", known2: "own", r1: 100, t1: 1000, n1: 100, r2: 100, t2: 1000, n2: 100, hbr: 10 } },
     ]}
     groups={[
-      { title: "Encounter", fields: [{ key: "epoch", label: "Screening epoch", unit: "UTC", kind: "datetime" }, { key: "hours", label: "Time to closest approach", unit: "h", min: 2, max: 72 }, { key: "altitude", label: "Altitude", unit: "km", min: 200, max: 2000 }, { key: "radial", label: "Miss, radial", unit: "m", min: -5000, max: 5000 }, { key: "cross", label: "Miss, across", unit: "m", min: -5000, max: 5000 }, { key: "hbr", label: "Combined object radius", unit: "m", min: 0.1, max: 100 }] },
-      { title: "Orbits", fields: [{ key: "i1", label: "Your inclination", unit: "deg", min: 0, max: 180 }, { key: "raan1", label: "Your node", unit: "deg", min: -360, max: 360 }, { key: "i2", label: "Other inclination", unit: "deg", min: 0, max: 180 }, { key: "raan2", label: "Other node", unit: "deg", min: -360, max: 360 }] },
-      { title: "Avoidance", fields: [{ key: "lead", label: "Burn before closest approach", unit: "h", min: 0.1, max: 71 }, { key: "direction", label: "Burn direction", kind: "select", options: [["along-track", "Along-track"], ["radial", "Radial"]] }, { key: "threshold", label: "Manoeuvre threshold", kind: "select", options: [["0.001", "1 in 1,000"], ["0.0001", "1 in 10,000"], ["0.00001", "1 in 100,000"]], wide: true }] },
-      { title: "Position uncertainty, 1σ", advanced: true, fields: [{ key: "r1", label: "Yours, radial", unit: "m", min: 0.1, max: 20000 }, { key: "t1", label: "Yours, along-track", unit: "m", min: 0.1, max: 20000 }, { key: "n1", label: "Yours, cross-track", unit: "m", min: 0.1, max: 20000, wide: true }, { key: "r2", label: "Other, radial", unit: "m", min: 0.1, max: 20000 }, { key: "t2", label: "Other, along-track", unit: "m", min: 0.1, max: 20000 }, { key: "n2", label: "Other, cross-track", unit: "m", min: 0.1, max: 20000, wide: true }] },
+      { title: "The forecast", fields: [{ key: "radial", label: "Gap, up or down", unit: "m", min: -5000, max: 5000 }, { key: "cross", label: "Gap, sideways", unit: "m", min: -5000, max: 5000 }, { key: "altitude", label: "Height", unit: "km", min: 200, max: 2000 }, { key: "hours", label: "Time left", unit: "h", min: 2, max: 72 }] },
+      { title: "How well do you know the positions?", fields: [{ key: "known1", label: "Your satellite", kind: "select", wide: true, options: LEVELS }, { key: "known2", label: "The other object", kind: "select", wide: true, options: LEVELS }] },
+      { title: "Your 1σ error", fields: [{ key: "r1", label: "Up", unit: "m", min: 0.1, max: 20000, when: (v) => v.known1 === "own" }, { key: "t1", label: "Along the path", unit: "m", min: 0.1, max: 20000, when: (v) => v.known1 === "own" }, { key: "n1", label: "Sideways", unit: "m", min: 0.1, max: 20000, wide: true, when: (v) => v.known1 === "own" }] },
+      { title: "Other object’s 1σ error", fields: [{ key: "r2", label: "Up", unit: "m", min: 0.1, max: 20000, when: (v) => v.known2 === "own" }, { key: "t2", label: "Along the path", unit: "m", min: 0.1, max: 20000, when: (v) => v.known2 === "own" }, { key: "n2", label: "Sideways", unit: "m", min: 0.1, max: 20000, wide: true, when: (v) => v.known2 === "own" }] },
+      { title: "Your move", fields: [{ key: "lead", label: "Push this long before", unit: "h", min: 0.1, max: 71, wide: true }, { key: "threshold", label: "Risk you accept", kind: "select", options: [["0.001", "1 in 1,000"], ["0.0001", "1 in 10,000 (usual)"], ["0.00001", "1 in 100,000"]], wide: true }] },
+      { title: "More settings", advanced: true, fields: [{ key: "epoch", label: "Forecast made", unit: "UTC", kind: "datetime" }, { key: "direction", label: "Push direction", kind: "select", wide: true, options: [["along-track", "Along the path"], ["radial", "Up or down"]] }, { key: "hbr", label: "Combined object radius", unit: "m", min: 0.1, max: 100, wide: true }, { key: "i1", label: "Your orbit tilt", unit: "deg", min: 0, max: 180 }, { key: "raan1", label: "Your node", unit: "deg", min: -360, max: 360 }, { key: "i2", label: "Other orbit tilt", unit: "deg", min: 0, max: 180 }, { key: "raan2", label: "Other node", unit: "deg", min: -360, max: 360 }] },
     ]}>{(data, values) => <Results data={data} values={values} />}</Lab>;
 }

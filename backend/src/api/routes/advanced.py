@@ -11,10 +11,12 @@ from astrodynamics.cislunar import CislunarDesign, analyze_cislunar_orbit
 from astrodynamics.conjunction import ConjunctionDesign, assess_conjunction
 from astrodynamics.cr3bp import NRHO_9_2_PERIOD_DAYS
 from astrodynamics.dispersion import DispersionStudy, simulate_dispersion
+from astrodynamics.docking import DockingDesign, plan_docking
 from astrodynamics.eclipse_power import PowerSystem, analyze_eclipse_power
 from astrodynamics.gravity_assist import search_gravity_assist
 from astrodynamics.landing_simulator import FlightState, prepare_landing, step_landing
 from astrodynamics.low_thrust import LowThrustDesign, design_low_thrust
+from astrodynamics.lunar_ascent import AscentDesign, plan_lunar_ascent
 from astrodynamics.lunar_landing import LandingDesign, plan_lunar_landing
 from astrodynamics.lunar_mission import MissionDesign, plan_lunar_mission
 from astrodynamics.lunar_transfer import (
@@ -101,6 +103,18 @@ class RendezvousRequest(StrictRequest):
     keep_out_km: float = 0.2
 
 
+class DockingRequest(StrictRequest):
+    station_altitude_km: float = 420
+    behind_km: float = 600
+    below_km: float = 20
+    hold_km: float = 2
+    near_m: float = 250
+    side: Literal["behind", "below"] = "behind"
+    contact_speed_m_s: float = 0.1
+    mass_kg: float = 12000
+    isp_s: float = 300
+
+
 class CislunarRequest(StrictRequest):
     point: int = 2
     family: str = "southern-halo"
@@ -144,6 +158,7 @@ class EclipsePowerRequest(EarthOrbitRequest):
     battery_wh: float = 300
     charge_efficiency: float = 0.9
     initial_charge_percent: float = 100
+    depth_limit_percent: float = 40
 
 
 @router.post("/missions/earth-venus-mars/search")
@@ -176,6 +191,11 @@ def dispersion(request: DispersionRequest):
 @router.post("/rendezvous/plan")
 def rendezvous(request: RendezvousRequest):
     return plan_rendezvous(RendezvousDesign(**request.model_dump()))
+
+
+@router.post("/rendezvous/docking")
+def docking(request: DockingRequest):
+    return plan_docking(DockingDesign(**request.model_dump()))
 
 
 @router.post("/eclipse-power/analyze")
@@ -233,6 +253,29 @@ class LunarLandingRequest(StrictRequest):
 @router.post("/lunar-landing/plan")
 def lunar_landing(request: LunarLandingRequest):
     return plan_lunar_landing(LandingDesign(**request.model_dump()))
+
+
+class LunarAscentRequest(StrictRequest):
+    launch_utc: str = "2028-03-10T12:00:00Z"
+    latitude_deg: float = 0.674
+    longitude_deg: float = 23.473
+    orbit_altitude_km: float = 100
+    inclination_deg: float = 90
+    heading: Literal["north", "south"] = "north"
+    waiting_ship: bool = False
+    node_longitude_deg: float = 0
+    wait_for_plane: bool = True
+    insertion_altitude_km: float = 18
+    mass_kg: float = 4960
+    propellant_kg: float = 2350
+    thrust_n: float = 15570
+    isp_s: float = 311
+    rise_s: float = 10
+
+
+@router.post("/lunar-ascent/plan")
+def lunar_ascent(request: LunarAscentRequest):
+    return plan_lunar_ascent(AscentDesign(**request.model_dump()))
 
 
 class ConjunctionRequest(StrictRequest):

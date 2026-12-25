@@ -27,6 +27,8 @@ const guide: LabGuide = {
     ["NASA Conjunction Assessment and Collision Avoidance Best Practices Handbook (2026)", "https://ntrs.nasa.gov/citations/20260000453"],
     ["Alfano, Relating position uncertainty to maximum conjunction probability (2005)", "https://doi.org/10.1007/bf03546350"],
     ["Chan, Spacecraft Collision Probability (AIAA 2008)", "https://doi.org/10.2514/4.989186"],
+    ["CelesTrak: Iridium 33 and Cosmos 2251 collision (2009)", "https://celestrak.org/events/collision/"],
+    ["2009 satellite collision, height and speed", "https://en.wikipedia.org/wiki/2009_satellite_collision"],
     ["Collision avoidance (spacecraft)", "https://en.wikipedia.org/wiki/Collision_avoidance_(spacecraft)"],
   ],
 };

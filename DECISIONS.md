@@ -1,5 +1,28 @@
 # Architecture decision log
 
+## 2026-12-25 — Better views, useful Earth modules, lunar launch and more missions
+
+- **Camera:** One shared control for every 3D view. The wheel zooms only when the gesture starts on the view, so the
+  page never gets stuck. Panels fill the width, float their text over the picture and can fill the screen.
+- **Earth modules:** Rebuild them around a question a user has. Ground tracks becomes **Satellite passes**,
+  Rendezvous becomes **Docking** and Orbit determination becomes **Satellite tracking**. Page addresses stay the
+  same, so old links work. The old API routes stay.
+- **Live orbit data:** Allow one internet request, to CelesTrak, because passes of a real satellite cannot be computed
+  from old data. It lives in the API layer, not in the scientific package. Every other module still works offline,
+  and so does a satellite described by the user.
+- **SGP4:** Implement the near-Earth branch in the project instead of adding a dependency, and test it against the
+  published case. Public mean elements must be used with SGP4 only.
+- **Lunar launch:** Use linear-tangent steering solved for five numbers, tested against the Apollo plan in
+  NASA TN D-6846. The default plane is the one closest to the wanted tilt that contains the site.
+- **Missions:** Grow from seven to seventeen, with a source for each fact. Missions without a public tracking
+  file are solved from published numbers, and the page says so and shows the difference. Tianwen-1's path in
+  Horizons is unofficial and labelled as such.
+- **Tracking gaps:** Artemis I and II continue from their last tracked point to the air by calculation alone.
+- **Moon map:** Replace the 1280×640 map with 4096×2048 and 2048×1024 versions of the same NASA CGI Moon Kit
+  map. The contrast is raised for display; colours are not measurements.
+- **Drawings:** Pictures of paths on cards come from computed results, so they cannot be wrong by hand.
+- **Dependency:** `certifi` supplies certificates for the CelesTrak request inside the desktop package.
+
 ## 2026-12-19 — Version 1.0: mission design and operations laboratories
 
 - **Decision:** Add lunar landing, Moon mission budget, collision avoidance, orbit determination, and

@@ -4,6 +4,18 @@
 
 - Rename the GitHub repository to match the new name, Trajectarium.
 
+## Completed — 2026-12-25 (after 1.1.0, not released yet)
+
+- Playback speed in Mission Builder's timeline and every other animation.
+- One camera control for all 3D views, a full-screen button and larger panels.
+- Orbit gallery: Moon picture on the globe and a Moon map for orbits around the Moon.
+- Earth modules rebuilt: Satellite passes, Eclipse & power with sizes, Docking, Satellite tracking,
+  Collision avoidance with a close-up, Lifetime & disposal.
+- Launch from the Moon: any site, any tilt, a waiting ship, and a check against the Apollo plan.
+- Real missions: ten more, from ISRO, KARI, ispace, Intuitive Machines, the UAE, CNSA, ESA, JAXA, SpaceX and
+  NASA with ESA and ASI. Sources in `docs/REAL_MISSIONS.md`.
+- Card and menu drawings of paths come from computed results.
+
 ## Completed — 2026-12-25 (1.1.0)
 
 - Orbit gallery: sixteen orbits around the Earth, the Moon and between them, with a tilt experiment.
@@ -63,6 +75,8 @@
 
 ## Next
 
+- Join the launch from the Moon with docking, so the ship also meets the waiting ship at the right moment.
+- SGP4 deep-space branch, for navigation and TV satellites in Satellite passes.
 - Model finite-distance departure and encounter states before including correction reserves in the budget.
 - Earth–Moon transfer that arrives on a halo orbit or NRHO instead of a circular lunar orbit.
 - Refine station keeping in an ephemeris model (Sun, lunar eccentricity).

@@ -1,10 +1,14 @@
-"""Validated transport contracts for the three Earth-orbit laboratories."""
+"""Validated transport contracts for the Earth-orbit laboratories."""
+
+from datetime import UTC, datetime
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
+from api.satellite_data import current_elements
 from astrodynamics.earth_labs import EarthOrbit, analyze_earth_orbit
 from astrodynamics.ground_tracks import GroundStation, analyze_ground_track
+from astrodynamics.satellite_passes import CircularOrbit, find_passes
 
 router = APIRouter(prefix="/api/v1", tags=["Earth-orbit laboratories"])
 
@@ -45,6 +49,39 @@ class GroundTrackRequest(EarthOrbitRequest):
     station_longitude_deg: float = Field(default=29, ge=-180, le=180)
     station_altitude_km: float = Field(default=0, ge=-0.5, le=10)
     minimum_elevation_deg: float = Field(default=10, ge=0, le=89)
+
+
+class PassRequest(BaseModel):
+    """A listed satellite, or ``own`` with a circular orbit. No start time means now."""
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+    satellite: str = "iss"
+    latitude_deg: float = 41.01
+    longitude_deg: float = 28.98
+    altitude_km: float = 0
+    minimum_elevation_deg: float = 10
+    start_utc: str | None = None
+    days: float = 5
+    orbit_height_km: float = 550
+    orbit_tilt_deg: float = 53
+
+
+@router.post("/ground-tracks/passes")
+def satellite_passes(request: PassRequest):
+    start = request.start_utc or datetime.now(UTC).isoformat(timespec="seconds")
+    if request.satellite == "own":
+        name = "Your satellite"
+        elements = CircularOrbit(request.orbit_height_km, request.orbit_tilt_deg).elements(start)
+    else:
+        name, elements = current_elements(request.satellite)
+    station = GroundStation(
+        request.latitude_deg,
+        request.longitude_deg,
+        request.altitude_km,
+        request.minimum_elevation_deg,
+    )
+    result = find_passes(elements, station, start, request.days)
+    return {"satellite": name, "live_data": request.satellite != "own", **result}
 
 
 @router.post("/propagation/analyze")

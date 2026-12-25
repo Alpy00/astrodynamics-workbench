@@ -354,7 +354,7 @@ export async function analyzeManeuvers(
   return parseResponse<ManeuverAnalysis>(response);
 }
 
-export async function requestEarthLab<T>(lab: "propagation" | "perturbations" | "ground-tracks", payload: unknown): Promise<T> {
+export async function requestEarthLab<T>(lab: "propagation" | "perturbations", payload: unknown): Promise<T> {
   return parseResponse<T>(await requestApi(`${API_URL}/api/v1/${lab}/analyze`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
   }));

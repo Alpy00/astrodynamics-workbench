@@ -5,8 +5,9 @@ export function OrbitFigure({ figure, className = "" }: { figure: Figure; classN
   return (
     <svg className={`orbit-figure ${className}`} viewBox="0 0 240 124" aria-hidden="true">
       {figure.equator ? <path d={figure.equator} className="figure-dim" /> : null}
+      {figure.rings?.map((ring, index) => <path key={index} d={ring} className="figure-ring" />)}
       <path d={figure.path} className="figure-path" />
-      {figure.bodies.map(([body, x, y, r]) => <circle key={body} cx={x} cy={y} r={r} data-body={body} />)}
+      {figure.bodies.map(([body, x, y, r], index) => <circle key={index} cx={x} cy={y} r={r} data-body={body} />)}
     </svg>
   );
 }
@@ -41,5 +42,12 @@ export function GroupFigure({ group }: { group: string }) {
       </svg><figcaption>Venus, the Earth and Mars around the Sun, and the path the Perseverance rover flew between two of them.</figcaption></figure>
     );
   }
-  return <figure className="group-figure"><OrbitFigure figure={FIGURES.missions["artemis-2"]} /><figcaption>Artemis II, seen from a frame that turns with the Moon: out from the Earth, around the far side and home again.</figcaption></figure>;
+  const { path, bodies } = FIGURES.missions["artemis-2"];
+  return (
+    <figure className="group-figure"><svg viewBox="0 0 240 124" aria-hidden="true">
+      <path d={path} className="figure-path" />
+      {bodies.map(([body, x, y, r]) => <g key={body}><circle cx={x} cy={y} r={r} />
+        <text x={body === "earth" ? x : x - 7} y={body === "earth" ? y + 15 : y + 2.5} textAnchor={body === "earth" ? "middle" : "end"}>{body === "earth" ? "Earth" : "Moon"}</text></g>)}
+    </svg><figcaption>Artemis II in April 2026, seen from a frame that turns with the Moon: out from the Earth, around the far side and home again.</figcaption></figure>
+  );
 }

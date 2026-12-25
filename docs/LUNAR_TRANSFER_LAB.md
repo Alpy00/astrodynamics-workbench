@@ -20,7 +20,7 @@ compares them.
 | `parking_inclination_deg` | Parking-orbit inclination to Earth's true equator of date | 2–178 | 28.5 |
 | `lunar_altitude_km` | Circular lunar-orbit altitude | 20–5000 | 100 |
 | `lunar_inclination_deg` | Lunar-orbit inclination to the Moon's IAU equator | 10–170 | 90 |
-| `direct_days` | Direct flight time, TLI to perilune (ignored for `low-energy`) | 2.5–6 | 4.5 |
+| `direct_days` | Direct flight time, TLI to perilune (ignored for `low-energy`) | 2.5–6.5 | 4.5 |
 | `spacecraft_mass_kg`, `isp_s` | Mass before LOI and the LOI engine's specific impulse | 10–100,000; 50–500 | 1000; 320 |
 
 A failed search returns HTTP 422 with the reason. That is not an error in the request: no transfer

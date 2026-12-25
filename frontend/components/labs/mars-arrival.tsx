@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { ChartPanel, Choice, day, Lab, Readout, Stats, Takeaway, type LabResultBase } from "@/components/lab";
 import { BPlane } from "@/components/labs/b-plane";
-import { format, LineChart } from "@/components/line-chart";
+import { format, LineChart, steady } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { SpaceScene } from "@/components/space-scene";
 
@@ -44,12 +44,12 @@ function Results({ data }: { data: Result }) {
           tracks={[{ name: "Approach", points: data.approach_km, color: "#cfec92", width: 3, trail: true }, { name: "Target orbit", points: data.final_orbit_km, color: "#6db7ee", width: 2 }, { name: "Capture orbit", points: data.capture_orbit_km, color: "#8fa0a8", width: 1.4, dash: [6, 6] }]}
           body={{ name: "Mars", radius: data.mars_radius_km, texture: "mars" }}
           movers={[{ name: "Spacecraft", points: data.approach_km, color: "#cfec92", ship: true }]}
-          overlay={<Readout items={[["Time to closest approach", `${format(-data.approach_hours[now], 2)} h`], ["Altitude", `${format(data.approach_altitude_km[now], 0)} km`], ["Speed", `${format(data.approach_speed_km_s[now], 2)} km/s`]]} />}
+          overlay={<Readout items={[["Time to closest approach", `${steady(-data.approach_hours[now], 2)} h`], ["Altitude", `${steady(data.approach_altitude_km[now], 0)} km`], ["Speed", `${steady(data.approach_speed_km_s[now], 2)} km/s`]]} />}
           note="Mars and the orbits are to scale. Surface detail is illustrative." />
-        <PlaybackBar play={approach} name="approach" label={`${format(-data.approach_hours[now], 2)} h to go`} />
+        <PlaybackBar play={approach} name="approach" label={`${steady(-data.approach_hours[now], 2)} h to go`} />
       </> : <>
         <SpaceScene label="Aerobraking orbits around Mars" tall elevation={18} tracks={tracks} fit={data.capture_orbit_km} centerOnBody={false} body={{ name: "Mars", radius: data.mars_radius_km, texture: "mars" }}
-          overlay={<Readout items={[["Pass", `${pass} of ${aero.pass_count}`], ["Day", format(aero.day[pass - 1], 0)], ["Highest point", `${format(aero.apoapsis_altitude_km[pass - 1], 0)} km`], ["Orbit period", `${format(aero.period_h[pass - 1], 1)} h`]]} />}
+          overlay={<Readout items={[["Pass", `${pass} of ${aero.pass_count}`], ["Day", steady(aero.day[pass - 1], 0)], ["Highest point", `${steady(aero.apoapsis_altitude_km[pass - 1], 0)} km`], ["Orbit period", `${steady(aero.period_h[pass - 1], 1)} h`]]} />}
           note={`${data.aerobraking_orbits_km.length} of ${aero.pass_count} orbits drawn, to scale.`} />
         <PlaybackBar play={campaign} name="aerobraking" label={`Pass ${pass} of ${aero.pass_count}`} />
       </>}

@@ -29,20 +29,8 @@ const content = {
       { title: "Interpret the departure from Kepler", explanation: "The plotted separation includes the effects just added, so it is not an integration-error estimate. Two-body energy and total angular-momentum magnitude need not remain constant. The fitted RAAN trend requires at least two reference periods and includes all selected forces.", equation: "separation(t) = |rselected forces − rKepler|", result: "A force-model comparison with explicit assumptions, rather than an operational orbit forecast." },
     ],
   },
-  "ground-tracks": {
-    subtitle: "Follow the spacecraft over Earth. Place a ground station, set its elevation mask, and find when the orbit comes into view.",
-    scope: [["Trajectory", "Two-body Earth orbit"], ["Surface", "WGS84 ellipsoid"], ["Earth orientation", "UT1 ≈ UTC; xp = yp = 0"], ["Access", "Geometric · Up to 72 h"]],
-    intro: "Orbit propagation, Earth orientation, and station geometry are separate steps. Each must use a consistent frame and time convention.",
-    steps: [
-      { title: "Propagate in fixed inertial axes", explanation: "The elliptic Kepler solution advances the initial orbit with elapsed SI seconds. The UTC input epoch is converted to TT to advance time consistently, including UTC leap-second boundaries.", equation: "M(t) = M₀ + √(μ/a³)t", result: "A two-body Earth-centered position history. This laboratory does not apply perturbations." },
-      { title: "Rotate with Earth", explanation: "Invert the initial mean-of-epoch rotation to obtain GCRS axes, then apply the IAU 2006/2000A celestial-to-terrestrial rotation through ERFA. UT1 is approximated by UTC and polar motion is zero; no measured Earth-orientation service is used.", equation: "rITRS(t) = Ccelestial→terrestrial(t) Pepochᵀ rmean-epoch(t)", result: "Earth-fixed positions with declared orientation approximations." },
-      { title: "Find the geodetic subpoint", explanation: "Convert Cartesian Earth-fixed coordinates to WGS84 longitude, geodetic latitude, and ellipsoid height. Plot segments break at the date line to prevent false lines across the map.", result: "A geographic ground track. Geodetic height differs from the radial altitude used to define the initial orbit." },
-      { title: "Measure elevation from the station", explanation: "Convert the station’s WGS84 geodetic location to Earth-fixed Cartesian coordinates, subtract it from the spacecraft position, and resolve the offset along local east, north, and up.", equation: "ρ = rspacecraft − rstation\nelevation = atan2(ρup, √(ρeast² + ρnorth²))\nazimuth = atan2(ρeast, ρnorth)", result: "Elevation, north-referenced azimuth, slant range, and visibility above the chosen mask." },
-      { title: "Refine rise and set times", explanation: "An independent event grid brackets elevation crossings. Local maxima are refined so a short grazing pass can be found even when graph samples miss it. Root finding refines access boundaries; an active interval at either study boundary is marked as clipped.", equation: "elevation(t) − elevationmask = 0", result: "UTC access windows, durations, and peak elevation. Numerical refinement does not remove Earth-orientation approximations, terrain, refraction, or link constraints." },
-    ],
-  },
 };
-const PATHS = { propagation: "/tools/orbit-propagation", perturbations: "/tools/perturbations", "ground-tracks": "/tools/ground-tracks" };
+const PATHS = { propagation: "/tools/orbit-propagation", perturbations: "/tools/perturbations" };
 const SOURCES = [
   ["NGA WGS84", "https://earth-info.nga.mil/?action=wgs84&dir=wgs84"],
   ["MIT gravitational perturbations", "https://ocw.mit.edu/courses/16-346-astrodynamics-fall-2008/resources/lec_30/"],

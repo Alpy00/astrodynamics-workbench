@@ -1,11 +1,14 @@
 "use client";
 
-import { AlertCircle, ChevronDown, ChevronsLeft, ChevronsRight, ChevronLeft, ChevronRight, LoaderCircle, Minus, Pause, Play, Plus, Radio, ScanLine } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { AlertCircle, ChevronDown, ChevronsLeft, ChevronsRight, ChevronLeft, ChevronRight, LoaderCircle, Minus, Pause, Play, Plus, Radio, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { ExpandButton } from "@/components/expand-button";
 import { Choice, Stats } from "@/components/lab";
 import { calculate } from "@/lib/api";
-import { cross, dot, loadSurface, mapImage, nightMask, norm, paintGlobe, unit, type Vec, type View as Basis } from "@/lib/globe";
+import { cross, dot, loadSurface, mapImage, nightMask, norm, unit, type Vec, type View as Basis } from "@/lib/globe";
+import { drawGlobe, onSurfaceReady } from "@/lib/globe-view";
+import { attachView } from "@/lib/view-input";
 
 // Display only: every position, orientation and lighting value comes from the API. Between two
 // API samples the page blends values linearly so the motion is smooth.
@@ -29,7 +32,8 @@ interface Snap {
   subsolar: number[]; sublunar: number[]; libration: number[];
 }
 type ViewName = "earth" | "system" | "sun" | "moon" | "map";
-interface Camera { azimuth: number; elevation: number; zoom: number }
+/** `x` and `y` move the picture, in pixels at zoom 1. */
+interface Camera { azimuth: number; elevation: number; zoom: number; x: number; y: number }
 
 const DAY = 86_400_000;
 const MIN_MS = Date.UTC(1972, 0, 2);
@@ -37,11 +41,11 @@ const MAX_MS = Date.UTC(2099, 11, 30);
 const SPEEDS = [["1", "Real time"], ["60", "1 min/s"], ["3600", "1 hour/s"], ["86400", "1 day/s"]] as const;
 const VIEWS = [["earth", "Earth"], ["system", "Earth and Moon"], ["sun", "Around the Sun"], ["moon", "Moon from Earth"], ["map", "Day and night"]] as const;
 const DEFAULT_CAMERA: Record<ViewName, Camera> = {
-  earth: { azimuth: 50, elevation: 12, zoom: 1 },
-  system: { azimuth: 0, elevation: 32, zoom: 1 },
-  sun: { azimuth: -90, elevation: 52, zoom: 1 },
-  moon: { azimuth: 0, elevation: 0, zoom: 1 },
-  map: { azimuth: 0, elevation: 0, zoom: 1 },
+  earth: { azimuth: 50, elevation: 12, zoom: 1, x: 0, y: 0 },
+  system: { azimuth: 0, elevation: 32, zoom: 1, x: 0, y: 0 },
+  sun: { azimuth: -90, elevation: 52, zoom: 1, x: 0, y: 0 },
+  moon: { azimuth: 0, elevation: 0, zoom: 1, x: 0, y: 0 },
+  map: { azimuth: 0, elevation: 0, zoom: 1, x: 0, y: 0 },
 };
 const ENLARGE = { system: 10, moonDistance: 40 };
 const COLORS = { moon: "#c9c6bd", track: "#9fb7c9", sun: "#ffd27a", earth: "#7fb6e6", label: "#dce8e4" };
@@ -129,7 +133,7 @@ async function fetchWindow(ms: number, speed: number, forward: boolean): Promise
 
 // ---------------------------------------------------------------- drawing
 
-interface Frame { ctx: CanvasRenderingContext2D; width: number; height: number; ratio: number }
+interface Frame { ctx: CanvasRenderingContext2D; width: number; height: number; ratio: number; cx: number; cy: number }
 
 function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color = COLORS.label, align: CanvasTextAlign = "left") {
   ctx.font = "600 12.5px 'Helvetica Neue', Arial, sans-serif";
@@ -155,8 +159,7 @@ function stars({ ctx, width, height }: Frame, view: Basis) {
   ctx.globalAlpha = 1;
 }
 
-function globe(frame: Frame, key: string, surface: "earth" | "moon", x: number, y: number, radius: number, view: Basis, matrix: number[], sun: Vec) {
-  const pixels = Math.min(900, radius * 2 * frame.ratio);
+function globe(frame: Frame, surface: "earth" | "moon", x: number, y: number, radius: number, view: Basis, matrix: number[], sun: Vec) {
   if (radius < 2.5) {
     frame.ctx.fillStyle = surface === "earth" ? COLORS.earth : COLORS.moon;
     frame.ctx.beginPath();
@@ -164,24 +167,16 @@ function globe(frame: Frame, key: string, surface: "earth" | "moon", x: number, 
     frame.ctx.fill();
     return;
   }
-  const image = paintGlobe(key, surface, pixels, view, matrix, sun);
-  if (image) frame.ctx.drawImage(image, x - radius, y - radius, radius * 2, radius * 2);
+  // A camera 200 radii away with a matching lens: straight-on, without perspective.
+  const { width, height, ratio } = frame;
+  drawGlobe(frame.ctx, { kind: surface, eye: view.toward.map((value) => value * 200), ...view, focal: radius * 200, centre: [x, y], width, height, ratio, rotation: matrix, light: sun, ambient: 0.05 });
 }
 
-function atmosphere({ ctx }: Frame, x: number, y: number, radius: number) {
-  const glow = ctx.createRadialGradient(x, y, radius * 0.98, x, y, radius * 1.09);
-  glow.addColorStop(0, "#6fb3ff55");
-  glow.addColorStop(1, "#6fb3ff00");
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(x, y, radius * 1.09, 0, 7);
-  ctx.fill();
-}
-
-function pointer({ ctx, width, height }: Frame, direction: Vec, view: Basis, distance: number, text: string, color: string) {
+function pointer(frame: Frame, direction: Vec, view: Basis, distance: number, text: string, color: string) {
+  const { ctx, width, height } = frame;
   const [dx, dy] = [dot(direction, view.right), -dot(direction, view.up)];
   const length = Math.hypot(dx, dy);
-  const [cx, cy] = [width / 2, height / 2];
+  const { cx, cy } = frame;
   if (length < 0.08) {
     label(ctx, `${text} ${dot(direction, view.toward) > 0 ? "behind you" : "straight behind"}`, cx, height - 18, color, "center");
     return;
@@ -216,8 +211,7 @@ function drawEarth(frame: Frame, snap: Snap, camera: Camera) {
   const view = basis(longitude(sun) - 90 + camera.azimuth, camera.elevation);
   stars(frame, view);
   const radius = Math.min(width, height) * 0.31 * camera.zoom;
-  const [cx, cy] = [width / 2, height / 2];
-  atmosphere(frame, cx, cy, radius);
+  const { cx, cy } = frame;
   // Spin axis stubs beyond the poles, hidden where Earth covers them.
   const north = column(snap.earthMatrix, 2);
   for (const sign of [1, -1]) {
@@ -236,7 +230,7 @@ function drawEarth(frame: Frame, snap: Snap, camera: Camera) {
     }
     ctx.stroke();
   }
-  globe(frame, "earth-near", "earth", cx, cy, radius, view, snap.earthMatrix, sun);
+  globe(frame, "earth", cx, cy, radius, view, snap.earthMatrix, sun);
   for (const sign of [1, -1]) {
     const p = north.map((value) => value * 1.32 * sign);
     if (Math.hypot(dot(p, view.right), dot(p, view.up)) < 1 && dot(p, view.toward) < 0) continue;
@@ -275,7 +269,7 @@ function drawSystem(frame: Frame, snap: Snap, loaded: Loaded, camera: Camera, tr
   const view = basis(longitude(sun) - 90 + camera.azimuth, camera.elevation);
   stars(frame, view);
   const scale = Math.min(width, height) * 0.45 / 420_000 * camera.zoom;
-  const [cx, cy] = [width / 2, height / 2];
+  const { cx, cy } = frame;
   const project = (p: Vec) => [cx + dot(p, view.right) * scale, cy - dot(p, view.up) * scale];
   const { result, startMs } = loaded;
   const { past, future } = trackPoints(result.moon_track, startMs, snap.ms, 14 * DAY, 14 * DAY);
@@ -289,10 +283,9 @@ function drawSystem(frame: Frame, snap: Snap, loaded: Loaded, camera: Camera, tr
   const earthRadius = result.radii_km.earth * scale * grow, moonRadius = result.radii_km.moon * scale * grow;
   const moonAt = project(snap.moon);
   const moonInFront = dot(snap.moon, view.toward) > 0;
-  const drawMoon = () => globe(frame, "moon-far", "moon", moonAt[0], moonAt[1], moonRadius, view, snap.moonMatrix, unit(snap.sun.map((value, axis) => value - snap.moon[axis])));
+  const drawMoon = () => globe(frame, "moon", moonAt[0], moonAt[1], moonRadius, view, snap.moonMatrix, unit(snap.sun.map((value, axis) => value - snap.moon[axis])));
   if (!moonInFront) drawMoon();
-  if (earthRadius > 4) atmosphere(frame, cx, cy, earthRadius);
-  globe(frame, "earth-far", "earth", cx, cy, earthRadius, view, snap.earthMatrix, sun);
+  globe(frame, "earth", cx, cy, earthRadius, view, snap.earthMatrix, sun);
   if (moonInFront) drawMoon();
   label(ctx, "Earth", cx + Math.max(earthRadius, 3) + 8, cy + 4);
   label(ctx, `Moon · ${Math.round(snap.earthMoon).toLocaleString("en-US")} km`, moonAt[0] + Math.max(moonRadius, 3) + 8, moonAt[1] + 4, COLORS.moon);
@@ -305,7 +298,7 @@ function drawSun(frame: Frame, snap: Snap, loaded: Loaded, camera: Camera, trueS
   const { result, startMs } = loaded;
   const au = result.au_km;
   const scale = Math.min(width, height) * 0.43 / (1.04 * au) * camera.zoom;
-  const [cx, cy] = [width / 2, height / 2];
+  const { cx, cy } = frame;
   const project = (p: Vec) => [cx + dot(p, view.right) * scale, cy - dot(p, view.up) * scale];
   const { past, future } = trackPoints(result.earth_track, startMs, snap.ms, 183 * DAY, 183 * DAY);
   polyline(ctx, [...past, snap.earthHelio].map(project), COLORS.earth, 1.6, 0.65);
@@ -344,9 +337,9 @@ function drawSun(frame: Frame, snap: Snap, loaded: Loaded, camera: Camera, trueS
   const moonOffset = snap.moon.map((value) => value * (trueScale ? 1 : ENLARGE.moonDistance));
   const moonAt = project(snap.earthHelio.map((value, axis) => value + moonOffset[axis]));
   const moonFront = dot(moonOffset, view.toward) > 0;
-  const moon = () => globe(frame, "moon-sun", "moon", moonAt[0], moonAt[1], trueScale ? result.radii_km.moon * scale : 3.5, view, snap.moonMatrix, toSun);
+  const moon = () => globe(frame, "moon", moonAt[0], moonAt[1], trueScale ? result.radii_km.moon * scale : 3.5, view, snap.moonMatrix, toSun);
   if (!moonFront) moon();
-  globe(frame, "earth-sun", "earth", earthAt[0], earthAt[1], earthRadius, view, snap.earthMatrix, toSun);
+  globe(frame, "earth", earthAt[0], earthAt[1], earthRadius, view, snap.earthMatrix, toSun);
   if (moonFront) moon();
   const outward = earthAt[1] >= cy ? 1 : -1;
   label(ctx, `Earth · ${(snap.earthSun / au).toFixed(4)} au`, earthAt[0], earthAt[1] + outward * 24 + 4, COLORS.earth, "center");
@@ -360,9 +353,9 @@ function drawMoon(frame: Frame, snap: Snap, camera: Camera) {
   const view: Basis = { right: cross(up, toward), up, toward };
   stars(frame, view);
   const radius = Math.min(width, height) * 0.36 * camera.zoom;
-  const [cx, cy] = [width / 2, height / 2];
+  const { cx, cy } = frame;
   const light = unit(snap.sun.map((value, axis) => value - snap.moon[axis]));
-  globe(frame, "moon-near", "moon", cx, cy, radius, view, snap.moonMatrix, light);
+  globe(frame, "moon", cx, cy, radius, view, snap.moonMatrix, light);
   // The Moon's mean centre (0°, 0°). Its offset from the disc centre is the libration.
   const centre = column(snap.moonMatrix, 0);
   if (dot(centre, toward) > 0) {
@@ -455,14 +448,16 @@ export function SunEarthMoonLab() {
   const state = useRef({
     ms: 0, speed: 1, playing: true, live: true, view: "earth" as ViewName, trueScale: false,
     loaded: null as Loaded | null, fetching: false, failedAt: 0, dirty: true,
-    cameras: structuredClone(DEFAULT_CAMERA), drag: null as null | { x: number; y: number; azimuth: number; elevation: number },
+    // What is drawn eases towards what was asked for.
+    cameras: structuredClone(DEFAULT_CAMERA), goals: structuredClone(DEFAULT_CAMERA),
   });
 
   useEffect(() => {
     const s = state.current;
     s.ms = Date.now();
     let frameId = 0, last = performance.now(), lastShown = 0, alive = true;
-    void Promise.allSettled([loadSurface("earth"), loadSurface("moon")]).then(() => { s.dirty = true; });
+    void loadSurface("earth").then(() => { s.dirty = true; }, () => undefined);
+    const forget = onSurfaceReady(() => { s.dirty = true; });
 
     function ensure() {
       const { loaded } = s;
@@ -494,11 +489,23 @@ export function SunEarthMoonLab() {
       if (s.live) { s.ms = Date.now(); s.dirty = true; }
       else if (s.playing) { s.ms = Math.max(MIN_MS, Math.min(MAX_MS, s.ms + elapsed * 1000 * s.speed)); s.dirty = true; }
       ensure();
+      const goal = s.goals[s.view], now_ = s.cameras[s.view];
+      if (now_ !== goal) {
+        const pull = 1 - Math.exp(-elapsed * 1000 / 70);
+        const eased = { ...goal };
+        let gap = 0;
+        for (const key of ["azimuth", "elevation", "zoom", "x", "y"] as const) {
+          eased[key] = now_[key] + (goal[key] - now_[key]) * pull;
+          gap = Math.max(gap, Math.abs(goal[key] - eased[key]) / (key === "zoom" ? goal.zoom * 0.01 : 1));
+        }
+        s.cameras[s.view] = gap < 0.05 ? goal : eased;
+        s.dirty = true;
+      }
       const element = canvas.current;
       if (element && s.loaded && s.dirty) {
         s.dirty = false;
         const box = element.getBoundingClientRect();
-        const ratio = Math.min(window.devicePixelRatio || 1, 1.6);
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
         const [width, height] = [Math.max(1, box.width), Math.max(1, box.height)];
         if (element.width !== Math.round(width * ratio)) element.width = Math.round(width * ratio);
         if (element.height !== Math.round(height * ratio)) element.height = Math.round(height * ratio);
@@ -506,9 +513,9 @@ export function SunEarthMoonLab() {
         if (ctx) {
           ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
           ctx.clearRect(0, 0, width, height);
-          const frame = { ctx, width, height, ratio };
           const snap = snapshot(s.loaded, s.ms);
           const camera = s.cameras[s.view];
+          const frame = { ctx, width, height, ratio, cx: width / 2 + camera.x * camera.zoom, cy: height / 2 + 14 + camera.y * camera.zoom };
           if (s.view === "earth") drawEarth(frame, snap, camera);
           else if (s.view === "system") drawSystem(frame, snap, s.loaded, camera, s.trueScale);
           else if (s.view === "sun") drawSun(frame, snap, s.loaded, camera, s.trueScale);
@@ -523,7 +530,7 @@ export function SunEarthMoonLab() {
     const resize = new ResizeObserver(() => { s.dirty = true; });
     if (canvas.current) resize.observe(canvas.current);
     queueMicrotask(() => { if (alive) { setDateInput(inputValue(s.ms)); setZone(Intl.DateTimeFormat().resolvedOptions().timeZone); } });
-    return () => { alive = false; cancelAnimationFrame(frameId); resize.disconnect(); };
+    return () => { alive = false; cancelAnimationFrame(frameId); resize.disconnect(); forget(); };
   }, []);
 
   function update(changes: Partial<{ speed: number; playing: boolean; live: boolean; ms: number }>) {
@@ -552,23 +559,36 @@ export function SunEarthMoonLab() {
     state.current.dirty = true;
     setView(next);
   }
-  function camera(changes: Partial<Camera> | null) {
+  const LIMIT: Record<ViewName, number> = { earth: 20, system: 60, sun: 4000, moon: 20, map: 1 };
+  function steer(change: (goal: Camera) => Partial<Camera>) {
     const s = state.current;
-    s.cameras[s.view] = changes ? { ...s.cameras[s.view], ...changes } : { ...DEFAULT_CAMERA[s.view] };
-    s.dirty = true;
+    if (s.view === "map") return;
+    const next = { ...s.goals[s.view], ...change(s.goals[s.view]) };
+    s.goals[s.view] = { ...next, elevation: Math.max(-90, Math.min(90, next.elevation)), zoom: Math.max(0.4, Math.min(LIMIT[s.view], next.zoom)) };
   }
-  const zoom = (factor: number) => camera({ zoom: Math.max(0.4, Math.min(view === "sun" ? 40 : 6, state.current.cameras[view].zoom * factor)) });
-  function down(event: PointerEvent<HTMLCanvasElement>) {
-    if (view === "map" || view === "moon") return;
-    const current = state.current.cameras[view];
-    state.current.drag = { x: event.clientX, y: event.clientY, azimuth: current.azimuth, elevation: current.elevation };
-    event.currentTarget.setPointerCapture(event.pointerId);
+  /** Zoom while the point (x, y), measured from the middle of the view, stays in place. */
+  function zoom(factor: number, x = 0, y = 0) {
+    steer((goal) => {
+      const next = Math.max(0.4, Math.min(LIMIT[state.current.view], goal.zoom * factor));
+      if (next <= 1 && factor < 1) return { zoom: next, x: goal.x * 0.6, y: goal.y * 0.6 };
+      const change = 1 / next - 1 / goal.zoom;
+      return { zoom: next, x: goal.x + x * change, y: goal.y + y * change };
+    });
   }
-  function move(event: PointerEvent<HTMLCanvasElement>) {
-    const drag = state.current.drag;
-    if (!drag) return;
-    camera({ azimuth: drag.azimuth - (event.clientX - drag.x) * 0.35, elevation: Math.max(-89, Math.min(89, drag.elevation + (event.clientY - drag.y) * 0.35)) });
-  }
+  const controls = useRef({ steer, zoom });
+  useEffect(() => { controls.current = { steer, zoom }; });
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    return attachView(element, {
+      // The Moon seen from the Earth has a fixed line of sight, so a drag moves that picture instead.
+      turn: (dx, dy) => controls.current.steer((goal) => (state.current.view === "moon"
+        ? { x: goal.x + dx / goal.zoom, y: goal.y + dy / goal.zoom }
+        : { azimuth: goal.azimuth - dx * 0.35, elevation: goal.elevation + dy * 0.35 })),
+      move: (dx, dy) => controls.current.steer((goal) => ({ x: goal.x + dx / goal.zoom, y: goal.y + dy / goal.zoom })),
+      zoom: (factor, x, y) => controls.current.zoom(factor, x - element.clientWidth / 2, y - element.clientHeight / 2 - 14),
+    });
+  }, []);
 
   const snap = shown?.snap;
   const result = shown?.loaded.result;
@@ -616,18 +636,30 @@ export function SunEarthMoonLab() {
         </header>
         <div className={`space-view tall${view === "map" ? " sky-map" : ""}`}>
           <canvas ref={canvas} role="img" aria-label={snap ? `${VIEWS.find(([key]) => key === view)?.[1]}. Moon ${snap.phase.toLowerCase()}, ${fmt(snap.illuminated * 100)}% lit.` : "Loading the Sun, Earth and Moon"}
-            onPointerDown={down} onPointerMove={move} onPointerUp={() => { state.current.drag = null; }} onPointerCancel={() => { state.current.drag = null; }}
-            onWheel={(event) => { if (view !== "map") zoom(event.deltaY < 0 ? 1.1 : 1 / 1.1); }} style={{ cursor: view === "map" || view === "moon" ? "default" : undefined }} />
+            tabIndex={0} onDoubleClick={() => steer(() => DEFAULT_CAMERA[view])} style={{ cursor: view === "map" ? "default" : undefined }}
+            onKeyDown={(event) => {
+              const turn: Record<string, [number, number]> = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] };
+              const step = turn[event.key];
+              if (step) steer((goal) => ({ azimuth: goal.azimuth + step[0], elevation: goal.elevation + step[1] }));
+              else if (event.key === "+" || event.key === "=") zoom(1.3);
+              else if (event.key === "-") zoom(1 / 1.3);
+              else if (event.key === "0") steer(() => DEFAULT_CAMERA[view]);
+              else return;
+              event.preventDefault();
+            }} />
           {!snap ? <div className="sky-wait" role="status"><LoaderCircle className="spin" size={20} />Computing positions…</div> : null}
           {loading && snap ? <div className="sky-fetch" role="status"><LoaderCircle className="spin" size={14} />Updating</div> : null}
-          {view !== "map" ? <div className="space-tools">
+          <div className="space-tools">
             {view === "system" || view === "sun" ? <label className="sky-scale"><input type="checkbox" checked={trueScale} onChange={(event) => { setTrueScale(event.target.checked); state.current.trueScale = event.target.checked; state.current.dirty = true; }} />True scale</label> : null}
-            <button type="button" className="scene-button" onClick={() => zoom(1 / 1.25)} aria-label="Zoom out"><Minus size={16} /></button>
-            <button type="button" className="scene-button" onClick={() => zoom(1.25)} aria-label="Zoom in"><Plus size={16} /></button>
-            <button type="button" className="scene-button" onClick={() => camera(null)} aria-label="Reset view" title="Reset view"><ScanLine size={16} /></button>
-          </div> : null}
+            {view !== "map" ? <div className="tool-set" role="group" aria-label="Zoom">
+              <button type="button" onClick={() => zoom(1 / 1.5)} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
+              <button type="button" onClick={() => zoom(1.5)} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
+              <button type="button" onClick={() => steer(() => DEFAULT_CAMERA[view])} aria-label="Reset view" title="Reset view"><RotateCcw size={15} /></button>
+            </div> : null}
+            <ExpandButton />
+          </div>
         </div>
-        <div className="stage-caption"><p>{notes[view]}</p></div>
+        <div className="stage-caption"><p>{notes[view]}</p>{view !== "map" ? <p className="view-hint"><span>Drag to turn, scroll to zoom, Shift + drag to move.</span><span>Drag to turn, pinch to zoom.</span></p> : null}</div>
       </section>
 
       {snap && result ? <>

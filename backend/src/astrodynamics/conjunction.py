@@ -288,6 +288,57 @@ def _ellipse(covariance, centre, sigmas=(1, 2, 3), samples=73):
     return [((circle * np.sqrt(values) * k) @ vectors.T + centre).tolist() for k in sigmas]
 
 
+def _shell(covariance, sigmas=3, samples=49):
+    """Rings on the ``sigmas`` ellipsoid of a position covariance (km²), centred on zero.
+
+    A three-dimensional Gaussian has 97 % of its probability inside three sigma.
+    """
+    values, vectors = np.linalg.eigh(covariance)
+    axes = vectors * np.sqrt(np.maximum(values, 0)) * sigmas  # columns: principal half axes
+    angle = np.linspace(0, 2 * np.pi, samples)
+    rings = []
+    long, middle, short = axes[:, 2], axes[:, 1], axes[:, 0]
+    for level in (-0.8, -0.5, 0.0, 0.5, 0.8):
+        size = np.sqrt(1 - level**2)
+        rings.append(
+            level * long + size * (np.outer(np.cos(angle), middle) + np.outer(np.sin(angle), short))
+        )
+    for part in (0.0, np.pi / 2):
+        side = np.cos(part) * middle + np.sin(part) * short
+        rings.append(np.outer(np.cos(angle), long) + np.outer(np.sin(angle), side))
+    return rings
+
+
+def _close_up(primary, secondary, moved, design):
+    """The encounter around the primary in its own axes: along-track, cross-track, radial (km).
+
+    Over a few seconds the relative motion is a straight line to well under a metre.
+    ``moved`` is the pair of states at closest approach after the burn, or None.
+    """
+    basis = rtn_basis(primary)[[1, 2, 0]]  # along-track, left, up: a right-handed set
+    own = covariance_eci(primary, design.primary_sigma_m)
+    other = covariance_eci(secondary, design.secondary_sigma_m)
+    offset, motion = secondary[:3] - primary[:3], secondary[3:] - primary[3:]
+    reach = 3.2 * np.sqrt(np.linalg.eigvalsh(own + other)[-1]) + 1.5 * np.linalg.norm(offset)
+    half = float(reach / np.linalg.norm(motion))
+    seconds = np.linspace(-half, half, 161)
+
+    def line(position, velocity):
+        return np.round((position + seconds[:, None] * velocity) @ basis.T, 6).tolist()
+
+    after = None
+    if moved is not None:
+        p, s = moved
+        after = line(s[:3] - p[:3], s[3:] - p[3:])
+    return {
+        "seconds": np.round(seconds, 6).tolist(),
+        "other_km": line(offset, motion),
+        "other_after_burn_km": after,
+        "own_cloud_km": [np.round(ring @ basis.T, 6).tolist() for ring in _shell(own)],
+        "other_cloud_km": [np.round(ring @ basis.T, 6).tolist() for ring in _shell(other)],
+    }
+
+
 def _utc(epoch, seconds):
     return (epoch + TimeDelta(seconds, format="sec")).utc.isot[:23] + "Z"
 
@@ -326,7 +377,7 @@ def _assess(design: ConjunctionDesign):
         required[direction] = required_delta_v(miss, gain, covariance, radius, design.pc_threshold)
     chosen_index = int(np.flatnonzero(np.isclose(leads, design.lead_hours))[0])
     need = float(required[design.burn_direction][chosen_index])
-    plan = None
+    plan, moved_pair = None, None
     if np.isfinite(need):
         gain = gains[design.burn_direction][chosen_index]
         # The bisection found the smallest |Δv|; pick the sign that achieves it.
@@ -350,6 +401,7 @@ def _assess(design: ConjunctionDesign):
         new_t, new_distance, new_p, new_s = min(after, key=lambda item: abs(item[0] - t_tca))
         new_miss, new_cov, _, _ = _project(new_p, new_s, design)
         linear_miss = miss + burn * gain
+        moved_pair = (new_p, new_s) if need > 0 else None
         exact_pc = float(collision_probability(new_miss, new_cov, radius))
         plan = {
             "delta_v_m_s": round(burn, 4),
@@ -426,6 +478,7 @@ def _assess(design: ConjunctionDesign):
             "seconds": _round(window - t_tca, 2),
             "distance_km": _round(np.linalg.norm(b[:, :3] - a[:, :3], axis=1), 4),
         },
+        "close_up": _close_up(p, s, moved_pair, design),
         "scene": {
             "minutes": _round((scene_t - t_tca) / 60, 3),
             "primary_km": _round(sa[:, :3], 1),

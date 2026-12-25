@@ -71,6 +71,32 @@ def test_covariance_is_consistent_over_noise_realizations():
     assert 0.35 < np.mean(ratios) < 2.5
 
 
+def test_knowledge_improves_with_passes_and_fades_without_them(result):
+    known, hours = np.array(result["scene"]["known_to_m"]), np.array(result["scene"]["hours"])
+    # Before the first pass the first guess is all there is: 5 km in position.
+    assert known[0] == pytest.approx(5000, rel=1e-6)
+    first_pass = min(result["passes"], key=lambda item: item["start_h"])
+    assert known[hours > first_pass["end_h"]][0] < known[hours < first_pass["start_h"]][-1] / 10
+    # At the end it equals the covariance of the full fit, apart from rounding and relinearizing.
+    assert known[-1] == pytest.approx(
+        np.linalg.norm(result["prediction"]["sigma_rtn_m"][-1]), rel=1e-2
+    )
+    later = known[hours > result["prediction"]["tracking_end_h"]]
+    assert later[-20:].max() > 2 * later[:20].min()
+
+
+def test_scene_marks_tracking_only_above_the_mask(result):
+    scene = result["scene"]
+    path = np.array(scene["position_km"])
+    hours = np.array(scene["hours"])
+    for station in scene["stations"]:
+        seen, site = np.array(station["tracking"]), np.array(station["position_km"])
+        assert seen.any() and not seen[hours > 24].any()
+        away = path - site
+        up = away @ (site / np.linalg.norm(site)) / np.linalg.norm(away, axis=1)
+        assert np.degrees(np.arcsin(up[seen])).min() > 9.5
+
+
 def test_unmodelled_j2_shows_in_residuals_and_prediction(result):
     biased = determine_orbit(replace(DESIGN, truth_j2=True))
     assert biased["final_rms"] > 50 * result["final_rms"]

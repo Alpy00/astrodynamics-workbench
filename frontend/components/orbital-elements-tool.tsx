@@ -132,14 +132,15 @@ function OrbitAnimation({ data, bodyName }: { data: OrbitalElementsAnalysis; bod
   const radius = data.central_body_radius_km;
   const anomaly = data.orbit.true_anomaly_deg[play.index];
   return (
-    <div className="coe-orbit-view">
+    <section className="stage">
+      <header><h2>{data.elements.orbit_type.charAt(0).toUpperCase() + data.elements.orbit_type.slice(1)} orbit around {bodyName}</h2></header>
       <SpaceScene label={`Orbit around ${bodyName}`} frame={play.frame} tall tracks={scene.tracks} markers={scene.markers}
         arrows={[{ from: data.state.position_km, to: scene.velocity, color: "#ffd9a6", label: "Velocity" }]}
         movers={[{ name: "Spacecraft", points: data.orbit.positions_km, color: "#cfec92", ship: true, label: false }]}
         body={radius === null ? undefined : { name: bodyName, radius, texture: preset?.texture ?? "custom", rings: preset?.hasRings, ...(preset?.texture === "sun" ? { glow: "#ffcc66" } : {}) }}
         note="The body and orbit share one scale. The animation steps evenly in true anomaly, not in time, and the surface map is illustrative." />
       <PlaybackBar play={play} name="orbit" label={`ν = ${anomaly.toFixed(1)}°`} />
-    </div>
+    </section>
   );
 }
 
@@ -284,10 +285,10 @@ export function OrbitalElementsTool() {
           </fieldset>
         </form>
 
-        <div className="panel coe-intro-panel">
-          {!result && !error ? <div className="empty-analysis"><Rotate3d size={28} /><h3>One state, one osculating conic</h3><p>Enter vectors or classical elements. The core will return both representations, invariants, geometry, and plot-ready orbit samples.</p></div> : null}
+        <div className="coe-view">
+          {!result && !error ? <div className="panel empty-analysis"><Rotate3d size={28} /><h3>One state, one osculating conic</h3><p>Enter vectors or classical elements. The core will return both representations, invariants, geometry, and plot-ready orbit samples.</p></div> : null}
           {error ? <div className="error-banner" role="alert"><AlertCircle size={17} /><span>{error}</span></div> : null}
-          {result ? <><div className="live-orbit-heading"><h2>{result.elements.orbit_type.charAt(0).toUpperCase() + result.elements.orbit_type.slice(1)} orbit around {resultBody}</h2></div><OrbitAnimation key={JSON.stringify(result.state)} data={result} bodyName={resultBody} /></> : null}
+          {result ? <OrbitAnimation key={JSON.stringify(result.state)} data={result} bodyName={resultBody} /> : null}
         </div>
       </section>
 

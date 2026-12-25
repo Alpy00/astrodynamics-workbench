@@ -2,20 +2,33 @@
 
 *Space flight you can try yourself. Formerly Astrodynamics Workbench.*
 
-Trajectarium has 24 modules in five groups. Each one starts with a question in plain words, shows a
+Trajectarium has 25 modules in five groups. Each one starts with a question in plain words, shows a
 computed result in an interactive scene, and keeps the full maths one click away.
 
 | Orbit basics | Around the Earth | To the Moon | To the planets | Real missions |
 | --- | --- | --- | --- | --- |
-| Orbit gallery | Ground tracks | Landing simulator | Mission Builder | Apollo 11 |
-| Orbital elements | Eclipse and power | Sun, Earth and Moon | Earth–Mars transfers | Artemis I and II |
-| Maneuvers | Rendezvous | Earth–Moon transfers | Venus gravity assist | CAPSTONE |
-| Propagation | Orbit determination | Earth–Moon orbits | Low-thrust transfer | Voyager 1 and 2 |
-| Perturbations | Collision avoidance | Lunar landing | Mars arrival | Perseverance |
-| | Lifetime and disposal | Moon mission budget | Delivery accuracy | |
+| Orbit gallery | Satellite passes | Landing simulator | Mission Builder | Mission replay: |
+| Orbital elements | Eclipse and power | Sun, Earth and Moon | Earth–Mars transfers | eight flights to the Moon, |
+| Maneuvers | Docking | Earth–Moon transfers | Venus gravity assist | three to Mars, |
+| Propagation | Satellite tracking | Earth–Moon orbits | Low-thrust transfer | three to the giant planets, |
+| Perturbations | Collision avoidance | Lunar landing | Mars arrival | a comet, an asteroid and a car |
+| | Lifetime and disposal | Launch from the Moon | Delivery accuracy | |
+| | | Moon mission budget | | |
 
 Every module lists its equations, units,
 reference frame and limits. The models are for learning and preliminary study, not flight operations.
+
+## Since 1.1.0 (not released yet)
+
+- **Launch from the Moon** plans a flight from any point on the Moon to a chosen orbit. It is checked against
+  the Apollo ascent plan. See [docs/LUNAR_ASCENT.md](docs/LUNAR_ASCENT.md).
+- **Real missions** grow from seven to seventeen, with flights by ISRO, KARI, ispace, Intuitive Machines, the UAE
+  Space Agency, CNSA, ESA, JAXA and SpaceX. Every source and result is in
+  [docs/REAL_MISSIONS.md](docs/REAL_MISSIONS.md).
+- The **Around the Earth** modules are rebuilt around everyday questions: when the Space Station passes over you,
+  how a ship docks step by step, and which battery a satellite needs. See [docs/EARTH_LABS.md](docs/EARTH_LABS.md).
+- Animations have one camera control, a speed control, larger panels and a full-screen button.
+- The Moon uses a sharper NASA picture, and orbits around the Moon are drawn on a Moon map.
 
 ## New in 1.1.0
 
@@ -97,7 +110,7 @@ Download the ZIP for your system from [GitHub Releases](https://github.com/Alpy0
 | macOS 14 or later on Apple Silicon (M-series) | Move **Trajectarium.app** to Applications and double-click it. |
 | Windows 10 or 11 x64 | Open **Trajectarium.exe** inside the extracted folder. Keep the runtime and web folders beside it. |
 
-Both packages include Python, the scientific libraries, Mission Builder and every other module. Calculations run on your computer and can be used offline. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
+Both packages include Python, the scientific libraries, Mission Builder and every other module. Calculations run on your computer and can be used offline. One feature needs the internet: Satellite passes reads the current orbit of a real satellite from CelesTrak. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
 
 ## Try Mars 2033
 
@@ -152,7 +165,9 @@ framework-independent astrodynamics package
         ├── Two-burn rendezvous, conical eclipses and battery balance
         ├── Earth–Moon CR3BP periodic orbits, continuation, manifolds and station keeping
         ├── Four-body Earth–Moon transfers, guided lunar landing and mission budgets
-        └── Conjunction probability, batch orbit determination and drag lifetime
+        ├── Conjunction probability, batch orbit determination and drag lifetime
+        ├── SGP4 satellite passes, docking phases and guided launch from the Moon
+        └── Seventeen real missions compared with tracked paths or published numbers
 ```
 
 Internal scientific units are km, km/s, s, rad, km³/s², and km²/s² for C3. Earth and Mars

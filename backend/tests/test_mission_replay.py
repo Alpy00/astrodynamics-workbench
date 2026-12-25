@@ -21,7 +21,14 @@ def replays():
 
 @pytest.mark.parametrize(
     ("name", "typical", "largest"),
-    [("artemis-1", 40, 400), ("artemis-2", 20, 300), ("capstone", 60, 2000)],
+    [
+        ("artemis-1", 40, 400),
+        ("artemis-2", 20, 300),
+        ("capstone", 60, 2000),
+        ("chandrayaan-3", 10, 1300),
+        # Its last coast ends in a pass of the Moon, where a small error grows fast.
+        ("danuri", 200, 60_000),
+    ],
 )
 def test_gravity_alone_follows_the_tracked_path(replays, name, typical, largest):
     summary = replays[name]["summary"]
@@ -40,6 +47,15 @@ def test_flybys_match_published_distances(replays):
     # NASA: Artemis I passed about 130 km above the surface on the way out and home.
     heights = [item["altitude_km"] for item in replays["artemis-1"]["passes"]]
     assert heights == pytest.approx([130, 128], abs=3)
+
+
+def test_artemis_reaches_the_air_on_time(replays):
+    # NASA: entry interface at 17:20:14 UTC (Artemis I) and 23:53 UTC (Artemis II).
+    for name in ("artemis-1", "artemis-2"):
+        row = replays[name]["table"][0]
+        assert row["computed"] == pytest.approx(row["published"], abs=2), name
+        end = replays[name]["earth_distance_km"][-1]
+        assert end == pytest.approx(EARTH_RADIUS + 121.92, abs=1)
 
 
 def test_burn_sizes_are_recovered(replays):
@@ -103,6 +119,74 @@ def test_voyager_legs_predict_the_flybys(replays):
     assert replays["perseverance"]["summary"]["typical_miss_percent"] < 0.1
 
 
+def test_new_tours_predict_flybys_and_burns(replays):
+    limits = {"rosetta": 0.02, "cassini": 0.15}
+    for name, limit in limits.items():
+        for item in replays[name]["flybys"]:
+            assert item["relative_in_km_s"] == pytest.approx(item["relative_out_km_s"], rel=0.02)
+            assert item["implied_distance_km"] == pytest.approx(
+                item["tracked_distance_km"], rel=limit
+            ), (name, item["utc"])
+        assert replays[name]["summary"]["typical_miss_percent"] < 0.5
+    # Mars slowed Rosetta down on purpose; every other flyby sped it up.
+    gains = [
+        f["sun_speed_after_km_s"] - f["sun_speed_before_km_s"] for f in replays["rosetta"]["flybys"]
+    ]
+    assert [gain > 0 for gain in gains] == [True, False, True, True]
+    burns = {name: replays[name]["engine_burns"] for name in ("rosetta", "cassini", "tianwen-1")}
+    assert burns["cassini"][0]["computed_m_s"] == pytest.approx(450, rel=0.02)
+    assert burns["tianwen-1"][0]["computed_m_s"] == pytest.approx(312.3, rel=0.01)
+    assert burns["rosetta"][3]["computed_m_s"] == pytest.approx(780, rel=0.02)  # ESA: about 780.
+    for rows in burns.values():
+        for row in rows:
+            assert abs(row["computed_m_s"] - row["tracked_m_s"]) < 100
+    for name in ("hope", "tianwen-1"):
+        assert replays[name]["summary"]["typical_miss_percent"] < 0.1
+
+
+def test_roadster_coasts_past_mars(replays):
+    result = replays["roadster"]
+    assert result["summary"]["typical_miss_percent"] < 1.5
+    assert result["summary"]["lap_days"] == pytest.approx(557, abs=2)
+    event = next(item for item in result["events"] if item["name"] == "Passing Mars")
+    # JPL: 0.0495 au on 7 October 2020.
+    assert float(event["text"].split()[0]) == pytest.approx(7.4, abs=0.4)
+
+
+def test_hayabusa2_engine_push(replays):
+    result = replays["hayabusa2"]
+    # JAXA: about 1015 m/s on the way out and about 1.3 km/s for the round trip.
+    assert result["summary"]["outward_push_m_s"] == pytest.approx(1015, rel=0.03)
+    total = result["engine"]["total_m_s"]
+    assert total[-1] == pytest.approx(1300, rel=0.05)
+    assert np.all(np.diff(total) >= 0)
+    assert result["summary"]["missed_ryugu_km"] > 1e6
+    assert len(result["without_engine_au"]) == len(result["craft_au"])
+
+
+def test_company_landers_fit_what_was_published(replays):
+    hakuto = {row["label"]: row for row in replays["hakuto-r"]["table"]}
+    days = hakuto["Days from the Earth to the Moon"]
+    assert not days["used_as_input"] and days["computed"] == pytest.approx(99.7, rel=0.03)
+    far = hakuto["Farthest from the Earth"]
+    assert not far["used_as_input"] and far["computed"] == pytest.approx(1_376_000, rel=0.08)
+    im = {row["label"]: row for row in replays["im-1"]["table"]}
+    assert not im["Braking at the Moon"]["used_as_input"]
+    assert im["Braking at the Moon"]["computed"] == pytest.approx(800, rel=0.03)
+    for name, low in (("hakuto-r", 100), ("im-1", 92)):
+        # The stored start state still arrives at the published height.
+        height = {r["label"]: r for r in replays[name]["table"]}["Lowest height over the Moon"]
+        assert height["computed"] == pytest.approx(low, abs=0.5)
+        assert any("not a record" in line for line in replays[name]["notices"])
+
+
+def test_stored_lander_solution_repeats():
+    solved = mission_replay.solve_published("im-1")
+    stored = mission_replay._published_solutions()["im-1"]
+    assert solved["state"] == pytest.approx(stored["state"], rel=1e-5)
+    assert solved["flight_days"] == pytest.approx(stored["flight_days"], rel=1e-6)
+
+
 def test_implied_flyby_radius_inverts_a_known_hyperbola():
     mu, radius, speed = 1e5, 9000.0, 6.0
     half = np.arcsin(1 / (1 + radius * speed**2 / mu))
@@ -121,7 +205,8 @@ def test_paths_and_events_line_up(replays):
         assert np.all(np.diff(result["days"]) >= 0), name
         for event in result["events"]:
             assert 0 <= event["index"] < count
-            assert result["days"][event["index"]] == pytest.approx(event["day"], abs=0.6), name
+            near = max(0.6, 2 * result["days"][-1] / count)
+            assert result["days"][event["index"]] == pytest.approx(event["day"], abs=near), name
         json.dumps(result, allow_nan=False)
 
 

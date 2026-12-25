@@ -50,7 +50,6 @@ function Results({ data }: { data: Result }) {
   const flat = data.family === "lyapunov" || view === "system";
   const points: SceneMarker[] = data.libration_points_km.filter((item) => view === "system" || item.name === home.name)
     .map((item) => ({ name: item.name, at: item.position_km, color: COLORS.point, shape: "diamond" }));
-  const earth: SceneMarker[] = view === "system" ? [{ name: "Earth", at: data.earth_km, color: COLORS.earth, shape: "dot" }] : [];
   const tracks: SceneTrack[] = [{ name: "Periodic orbit", points: orbit.path_km, color: COLORS.orbit, width: 2.6, trail: view === "orbit" }];
   if (view === "drift") tracks.push({ name: `With a ${format(drift.velocity_error_cm_s, 2)} cm/s error`, points: drift.path_km, color: COLORS.drift, width: 2, trail: true });
   if (view === "manifolds" || view === "system") tracks.push(...scene.unstable, ...scene.stable);
@@ -89,10 +88,10 @@ function Results({ data }: { data: Result }) {
       <header><h2>The orbit seen from the Moon</h2><Choice label="Scene" value={view} onChange={setView} options={views} /></header>
       <SpaceScene key={flat ? "flat" : "tilted"} label="Cislunar orbit in the rotating Earth–Moon frame" frame={active.frame} tall top={flat} azimuth={flat ? -90 : -30} elevation={flat ? 90 : 18} centerOnBody={false} fit={fit}
         body={{ name: "Moon", radius: data.moon_radius_km, texture: "moon", minimum: 4 }}
-        tracks={tracks} markers={[...points, ...earth]}
+        tracks={tracks} markers={points}
         movers={view === "drift"
           ? [{ name: "Periodic", points: scene.nominal, color: COLORS.orbit, ship: true }, { name: "With error", points: drift.path_km, color: COLORS.drift, ship: true }]
-          : [{ name: "Spacecraft", points: orbit.path_km, color: COLORS.orbit, ship: true }]}
+          : [...(view === "system" ? [{ name: "Earth", points: [data.earth_km], color: COLORS.earth, size: 7 }] : []), { name: "Spacecraft", points: orbit.path_km, color: COLORS.orbit, ship: true }]}
         overlay={<Readout items={view === "drift"
           ? [["Time", days(time)], ["Off the orbit", km(drift.deviation_km[now])]]
           : [["Time", days(time)], ["From the Moon", km(orbit.distance_to_moon_km[now])], ["Speed", `${format(orbit.speed_km_s[now], 3)} km/s`]]} />}

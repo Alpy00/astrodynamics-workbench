@@ -53,6 +53,9 @@ says otherwise; outputs name their units.
 
 ## Collision avoidance
 
+The close-up view draws each satellite's 3σ position cloud in the primary's own axes. Relative motion is a straight
+line over those few seconds.
+
 - **Encounter:** two circular orbits at the same altitude cross at the line of their planes; the secondary is
   offset by the requested radial and cross-track miss. The time of closest approach (TCA) is found by 10 s
   screening and Brent's method on the range rate.
@@ -70,6 +73,10 @@ says otherwise; outputs name their units.
   samples (6 %), monotonic dilution, minimality of the burn, linear vs exact miss, and direct propagation.
 
 ## Orbit determination
+
+The page is called **Satellite tracking** since 2026-12-25. It also shows how the uncertainty shrinks with each pass
+and grows between them: the measurement information collected so far, plus the first guess as a prior, is
+carried to every moment with the transition matrix.
 
 - **Stations:** approximate public coordinates of eight real sites:
   - Kiruna, Svalbard, Usuda, Canberra, Madrid, Goldstone, Hartebeesthoek and Santiago.

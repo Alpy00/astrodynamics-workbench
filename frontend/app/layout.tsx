@@ -8,6 +8,7 @@ import { BRAND, TAGLINE } from "@/lib/brand";
 import "@fontsource-variable/archivo/wdth.css";
 import "./globals.css";
 import "./design.css";
+import "./stage.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   if (process.env.WORKBENCH_DESKTOP !== "1") await connection();

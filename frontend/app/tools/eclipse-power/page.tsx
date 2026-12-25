@@ -12,6 +12,7 @@ const guide: LabGuide = {
     { title: "Compare two discs", explanation: "Seen from the satellite, Earth and the Sun are two discs. When they overlap, part of the Sun is hidden. When Earth covers it completely, the satellite is in full shadow.", equation: "θ_Sun = asin(R_Sun/d_Sun)\nθ_Earth = asin(R_Earth/r)", result: "The visible fraction of the Sun, from 0 to 1." },
     { title: "Generate power", explanation: "Sunlight, array area and efficiency set the power. Panels that follow the Sun always face it. Fixed ones lose power with the angle.", equation: "P = S A η f cos α", result: "Solar power at each moment." },
     { title: "Follow the battery", explanation: "Extra power charges the battery, with some loss. A shortfall drains it. Charge stays between empty and full.", equation: "dE/dt = η_c (P − P_load) when charging", result: "Lowest charge and any energy the load did not get." },
+    { title: "Size the panels and the battery", explanation: "Scale the panels until the energy stored in sunlight equals the energy used in the dark. The battery then covers the deepest dip without going below the chosen limit.", equation: "∮ (η_c P⁺ − P⁻) dt = 0\nE_battery = deepest dip / allowed depth", result: "The smallest sizes that work on this date, without margin." },
     { title: "Look at a whole year", explanation: "Earth’s bulge slowly turns the orbit, so the Sun angle keeps changing. High angles can mean weeks without any eclipse.", equation: "sin β = ŝ · ĥ", result: "The seasons with the longest eclipses." },
   ],
   symbols: [

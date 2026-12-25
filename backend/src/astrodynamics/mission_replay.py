@@ -7,9 +7,13 @@ Two kinds of mission are covered.
   the Earth's equatorial bulge (J2).
   The distance between our path and the tracked one is reported along the way. Apollo 11 has no
   tracking file; it starts from NASA's published numbers instead (see ``apollo_11``).
+  Two company landers have no tracking file either: their path is solved from the published
+  launch and arrival, and the published numbers that were not used are the checks.
 * Tours of the planets. Each leg between two real encounter dates is a Lambert arc around the Sun,
-  so nothing but the dates goes in. The tracked path, the flyby distance implied by the bend at
-  each planet, and the speed gained there are the checks.
+  so nothing but the dates goes in, plus the place of any large engine burn between planets. The
+  tracked path, the flyby distance implied by the bend at each planet, and the speed gained there
+  are the checks. The car launched by SpaceX coasts from one state. Hayabusa2 thrusts for months,
+  so its path is the tracked one; our part is the push of its engine and the path without it.
 
 Tracked states: NASA/JPL Horizons, stored by ``scripts/fetch_flown_trajectories.py``. Lengths are
 km, speeds km/s, elapsed time days of TDB. Output axes are J2000 ecliptic. The turning view keeps
@@ -23,119 +27,36 @@ from pathlib import Path
 
 import numpy as np
 from astropy.time import Time, TimeDelta
-from scipy.interpolate import CubicSpline
+from scipy.interpolate import CubicHermiteSpline, CubicSpline
+from scipy.optimize import brentq
 
 from astrodynamics import apollo_11 as apollo
 from astrodynamics.coasting import coast
 from astrodynamics.constants import AU_KM, DAY_S, SUN_MU_KM3_S2
+from astrodynamics.earth_labs import EARTH_RADIUS, MOON_MU
 from astrodynamics.ephemeris import get_heliocentric_state
 from astrodynamics.exceptions import ValidationError
 from astrodynamics.kepler import propagate_universal
 from astrodynamics.lambert import solve_zero_revolution_lambert
-from astrodynamics.lunar_transfer import _Ephemeris
+from astrodynamics.lunar_transfer import TransferDesign, _Ephemeris, design_lunar_transfer
+from astrodynamics.mission_stories import FLIGHTS, HAYABUSA2, PUBLISHED, ROADSTER, TOURS
 from astrodynamics.sun_earth_moon import ICRS_TO_ECLIPTIC, MOON_RADIUS_KM
 
 DATA = Path(__file__).parent / "data"
-# Planet-system gravitational parameters, km^3/s^2 (JPL DE440).
+# Planet-system gravitational parameters, km^3/s^2 (JPL DE440). A low pass over the Earth feels the
+# Earth alone, so the Moon is left out there.
 SYSTEM_MU = {
+    "venus": 324_858.592,
+    "earth": 398_600.435507,
+    "mars": 42_828.375816,
     "jupiter": 126_712_764.1,
     "saturn": 37_940_584.8418,
     "uranus": 5_794_556.4,
     "neptune": 6_836_527.10058,
 }
 
-FLIGHTS = {
-    "artemis-1": {
-        "begin": ("Tracking begins", "Orion is on its way to the Moon, without a crew."),
-        "burns": [
-            ("First course correction", "The main engine fires for the first time in space."),
-            (
-                "Engine burn at the Moon",
-                "Firing low over the far side uses the Moon's pull to bend the path outward.",
-            ),
-            ("Small correction", "A few metres per second to line up the next burn."),
-            (
-                "Into the distant orbit",
-                "Orion joins a wide orbit that circles the Moon backwards and is very steady.",
-            ),
-            ("Trim burn", "A small burn while waiting far from the Moon."),
-            ("Leaving the distant orbit", "The engine fires to fall back toward the Moon."),
-            ("Engine burn for home", "A second low pass over the Moon aims Orion at the Earth."),
-            ("Last correction", "Final aim at the narrow entry corridor."),
-        ],
-        "end": ("Almost home", "Splashdown followed at 17:40 UTC on 11 December 2022."),
-    },
-    "artemis-2": {
-        "begin": ("High Earth orbit", "Four astronauts test Orion while still close to home."),
-        "burns": [
-            ("Orbit adjustment", "Small burns shape the orbit before leaving the Earth."),
-            ("Leaving the Earth", "One long burn puts the crew on a loop around the Moon."),
-            ("Course correction", "A tiny burn fine-tunes the pass behind the Moon."),
-            ("Return correction", "Half a metre per second, enough to move the landing point."),
-            ("Return correction", "More fine tuning on the way home."),
-            ("Last correction", "Final aim at the entry corridor."),
-        ],
-        "end": ("Almost home", "Entry began at 23:53 UTC; splashdown was at 00:07 UTC."),
-    },
-    "capstone": {
-        "begin": ("On its own", "The small probe has just left its carrier stage."),
-        "burns": [
-            ("First correction", "The first firing of its own engine."),
-            ("Second correction", "A fine adjustment of the long outward path."),
-            ("Third correction", "Far from home a small push changes the arrival a lot."),
-            ("Fourth correction", "A trim on the way back toward the Moon."),
-            ("Fifth correction", "The last aim before arrival."),
-            (
-                "Into the looping orbit",
-                "It enters the stretched orbit chosen for the Gateway station.",
-            ),
-            ("Clean-up burn", "A small burn settles the orbit."),
-        ],
-        "end": ("In orbit", "CAPSTONE keeps circling over the Moon's poles."),
-    },
-}
-
-TOURS = {
-    "voyager-2": {
-        "stops": [
-            ("earth", "1977-08-20T14:29:00Z", None),
-            ("jupiter", "1979-07-09T22:30:00Z", 721_375),
-            ("saturn", "1981-08-26T03:25:00Z", 160_691),
-            ("uranus", "1986-01-24T18:00:00Z", 107_154),
-            ("neptune", "1989-08-25T03:55:00Z", 29_317),
-        ],
-        "texts": [
-            ("Launch", "Voyager 2 leaves the Earth."),
-            ("Jupiter flyby", "Jupiter throws the probe on toward Saturn."),
-            ("Saturn flyby", "Saturn bends the path toward Uranus."),
-            ("Uranus flyby", "The first and still only visit to Uranus."),
-            ("Neptune flyby", "The first and still only visit to Neptune."),
-        ],
-    },
-    "voyager-1": {
-        "stops": [
-            ("earth", "1977-09-05T12:56:00Z", None),
-            ("jupiter", "1979-03-05T12:05:00Z", 348_436),
-            ("saturn", "1980-11-12T23:45:00Z", 184_039),
-        ],
-        "texts": [
-            ("Launch", "Voyager 1 leaves 16 days after its twin, on a faster path."),
-            ("Jupiter flyby", "It passes Jupiter four months ahead of Voyager 2."),
-            ("Saturn flyby", "Saturn turns it upward, out of the plane of the planets."),
-        ],
-    },
-    "perseverance": {
-        "stops": [
-            ("earth", "2020-07-30T11:50:00Z", None),
-            ("mars", "2021-02-18T20:44:00Z", None),
-        ],
-        "texts": [
-            ("Launch", "The rover leaves the Earth inside its cruise stage."),
-            ("Landing on Mars", "The rover touches down in Jezero crater."),
-        ],
-    },
-}
-MISSIONS = ("apollo-11", *FLIGHTS, *TOURS)
+ENTRY_HEIGHT_KM = 121.92
+MISSIONS = ("apollo-11", *FLIGHTS, *PUBLISHED, *TOURS, "roadster", "hayabusa2")
 
 
 @lru_cache(maxsize=1)
@@ -167,9 +88,12 @@ class _Flight:
         self.ephemeris, self.limits, self.fineness = ephemeris, limits, fineness
         self.times, self.states = [], []
 
-    def arc(self, state, start, end, minimum=None):
-        """Integrate one engine-off stretch, store its samples and return the dense path."""
-        path = coast(self.ephemeris, state, start, end)
+    def arc(self, state, start, end, minimum=None, after=0.0):
+        """Integrate one engine-off stretch, store its samples and return the dense path.
+
+        ``after`` seconds are integrated past the end without being stored.
+        """
+        path = coast(self.ephemeris, state, start, end + after)
         self.sample(path, start, end, minimum)
         return path
 
@@ -280,12 +204,26 @@ def _event(result, start, day, name, text, speed_change=None):
     }
 
 
+def _entry_time(path, start, end):
+    """Time (s) at which a falling path meets the top of the atmosphere, 400,000 feet up."""
+    top = EARTH_RADIUS + ENTRY_HEIGHT_KM
+    return brentq(lambda t: np.linalg.norm(path(t)[:3]) - top, start, _lowest(path, start, end))
+
+
+def _lowest(path, start, end):
+    times = np.linspace(start, end, 600)
+    return times[int(np.argmin([np.linalg.norm(path(t)[:3]) for t in times]))]
+
+
 def _replay_flight(name):
     flown, story = _flown()["flights"][name], FLIGHTS[name]
     zero = flown["start"][0]
     seconds = lambda jd: (jd - zero) * DAY_S  # noqa: E731
     total = seconds(flown["end_jd"])
-    flight = _Flight(_TrackedMoon(_julian(zero), total / DAY_S + 1, flown["moon"]))
+    # Many laps close to the Earth need no finer drawing than a slow flight.
+    fineness = 0.09 if name == "chandrayaan-3" else 0.05
+    ephemeris = _TrackedMoon(_julian(zero), total / DAY_S + 1, flown["moon"])
+    flight = _Flight(ephemeris, fineness=fineness)
     joins = [(burn, text) for burn, text in zip(flown["burns"], story["burns"], strict=True)]
     joins += [(step, None) for step in flown["small_steps"]]
     joins.sort(key=lambda item: item[0]["before"][0])
@@ -305,7 +243,7 @@ def _replay_flight(name):
                 end,
                 resume,
             )
-        path = flight.arc(state, start, total if step is None else moment)
+        path = flight.arc(state, start, total if step is None else moment, after=0.2 * DAY_S)
         for t, row in zip(check_times, checks, strict=True):
             if measured_from <= t <= end:
                 deviation.append((t / DAY_S, float(np.linalg.norm(path(t)[:3] - row[1:]))))
@@ -318,12 +256,27 @@ def _replay_flight(name):
             burns.append((moment / DAY_S, change * 1000, text))
         start, state, measured_from = moment, following, resume
     deviation.sort()
+    entry, table = None, []
+    if "entry" in story:
+        # The tracking stops a little before the air. Gravity alone carries the ship on.
+        entry = _entry_time(path, total, total + 0.2 * DAY_S)
+        flight.sample(path, total, entry)
+        real = _tdb(story["entry_utc"])
+        table.append(
+            _row(
+                "Minutes from the last tracked point to the air",
+                round(float((real - _julian(zero)).to_value("sec") - total) / 60, 1),
+                (entry - total) / 60,
+                "minutes",
+                1,
+            )
+        )
     result = flight.result()
     epoch = _julian(zero)
     events = [_event(result, epoch, 0.0, *story["begin"])]
     events += [_event(result, epoch, day, *text, round(size, 1)) for day, size, text in burns]
     passes = _close_passes(result, 12_000.0)
-    if name != "capstone":
+    if name in ("artemis-1", "artemis-2"):
         for item in passes:
             events.append(
                 _event(
@@ -335,6 +288,8 @@ def _replay_flight(name):
                 )
             )
     events.append(_event(result, epoch, total / DAY_S, *story["end"]))
+    if entry is not None:
+        events.append(_event(result, epoch, entry / DAY_S, *story["entry"]))
     events.sort(key=lambda item: item["day"])
     misses = np.array([miss for _, miss in deviation])
     longest = max(coasts, key=lambda item: item["days"]) if coasts else None
@@ -349,7 +304,7 @@ def _replay_flight(name):
             "km": _round(misses, 3),
         },
         "flown_km": _round(checks[:, 1:] @ ICRS_TO_ECLIPTIC.T, 0),
-        "table": [],
+        "table": table,
         "summary": {
             "duration_days": total / DAY_S,
             "farthest_from_earth_km": float(max(result["earth_distance_km"])),
@@ -514,114 +469,419 @@ def implied_flyby_radius(incoming, outgoing, mu):
     return float(mu / speed**2 * (1 / np.sin(half) - 1)), float(np.degrees(2 * half))
 
 
+def _tdb(utc):
+    return Time(utc.rstrip("Z"), scale="utc").tdb
+
+
+def _table(rows):
+    """Heliocentric ICRF position spline (km) against TDB Julian date."""
+    rows = np.array(rows)
+    return CubicSpline(rows[:, 0], rows[:, 1:4], axis=0)
+
+
+def _place(body, time):
+    """Heliocentric ICRS position (km) and velocity (km/s) of a planet, comet or asteroid."""
+    small = _flown()["small_bodies"]
+    if body in small:
+        path = _table(small[body])
+        return path(time.jd), path(time.jd, 1) / DAY_S
+    state = get_heliocentric_state(body, time.utc.isot + "Z")
+    return state.position_km, state.velocity_km_s
+
+
+def _body_paths(bodies, zero, days):
+    """Ecliptic positions (au) of ``bodies`` on the spacecraft's own clock (days after ``zero``)."""
+    span = days[-1]
+    # Enough points for a smooth ring: one lap of the fastest planet gets at least 60.
+    grid = np.linspace(0, span, max(361, int(span / 4)))
+    epochs = zero + TimeDelta(grid, format="jd", scale="tdb")
+    paths = {}
+    for body in bodies:
+        path = np.array([_place(body, epoch)[0] for epoch in epochs]) @ ICRS_TO_ECLIPTIC.T
+        paths[body] = _round(
+            np.column_stack([np.interp(days, grid, column) for column in path.T]) / AU_KM, 4
+        )
+    return paths
+
+
+def _tour_result(zero, days, points, speeds, bodies, events, flybys, summary, notices, **more):
+    """The common answer of every flight around the Sun. ``events``: (day, name, text, size)."""
+    result = {"days": _round(days, 3)}
+    listed = [_event(result, zero, *event) for event in sorted(events, key=lambda item: item[0])]
+    return {
+        "days": result["days"],
+        "kind": "tour",
+        "start_utc": zero.utc.isot + "Z",
+        "craft_au": _round(points @ ICRS_TO_ECLIPTIC.T / AU_KM, 4),
+        "bodies_au": _body_paths(bodies, zero, days),
+        "sun_distance_au": _round(np.linalg.norm(points, axis=1) / AU_KM, 4),
+        "speed_km_s": _round(speeds, 3),
+        "events": listed,
+        "flybys": flybys,
+        "flown_au": [],
+        "deviation": None,
+        "without_engine_au": None,
+        "engine": None,
+        "engine_burns": [],
+        "summary": {"duration_days": float(days[-1]), **summary},
+        "notices": notices,
+        **more,
+    }
+
+
+def _compare(tracked, zero, last_day, position):
+    """Tracked rows against ``position(day)`` in km: the comparison part of the answer."""
+    tracked = np.array(tracked)
+    days = tracked[:, 0] - zero.jd
+    inside = (days >= 0) & (days <= last_day)
+    days, places = days[inside], tracked[inside, 1:4]
+    miss = np.array(
+        [np.linalg.norm(position(day) - row) for day, row in zip(days, places, strict=True)]
+    )
+    share = miss / np.linalg.norm(places, axis=1) * 100
+    return {
+        "flown_au": _round(places @ ICRS_TO_ECLIPTIC.T / AU_KM, 4),
+        "deviation": {"days": _round(days, 2), "km": _round(miss, 0)},
+    }, {
+        "typical_miss_km": float(np.median(miss)),
+        "largest_miss_km": float(miss.max()),
+        "typical_miss_percent": float(np.median(share)),
+    }
+
+
+# Three ion engines give at most 28 mN to about 600 kg: 4 m/s in a day.
+ION_LIMIT_M_S_DAY = 4.5
+
+
+def _kepler(state, seconds):
+    return propagate_universal(state, seconds, SUN_MU_KM3_S2)
+
+
 def _replay_tour(name):
-    tour = TOURS[name]
+    tour, burn_places = TOURS[name], iter(_flown()["burn_places"].get(name, []))
     stops = tour["stops"]
-    times = [Time(stop[1][:-1], scale="utc").tdb for stop in stops]
-    planets = [get_heliocentric_state(body, utc) for body, utc, _ in stops]
+    times = [_tdb(stop[1]) for stop in stops]
     zero = times[0]
     marks = [float((time - zero).to_value("day")) for time in times]
+    places = [
+        (np.array(next(burn_places)[1:]), None) if body == "burn" else _place(body, time)
+        for (body, _, _), time in zip(stops, times, strict=True)
+    ]
     days, points, speeds, legs = [], [], [], []
     for i in range(len(stops) - 1):
-        a, b = planets[i], planets[i + 1]
         seconds = (marks[i + 1] - marks[i]) * DAY_S
-        arc = solve_zero_revolution_lambert(SUN_MU_KM3_S2, a.position_km, b.position_km, seconds)
+        arc = solve_zero_revolution_lambert(SUN_MU_KM3_S2, places[i][0], places[i + 1][0], seconds)
         count = max(121, int(900 * (marks[i + 1] - marks[i]) / marks[-1]))
         grid = np.linspace(0, seconds, count)
-        start = np.r_[a.position_km, arc.departure_velocity_km_s]
-        states = propagate_universal(np.repeat(start[None], count, 0), grid, SUN_MU_KM3_S2)
+        start = np.r_[places[i][0], arc.departure_velocity_km_s]
+        states = _kepler(np.repeat(start[None], count, 0), grid)
         days.extend(marks[i] + grid / DAY_S)
         points.extend(states[:, :3])
         speeds.extend(np.linalg.norm(states[:, 3:], axis=1))
         legs.append((arc, start))
-    days, points = np.array(days), np.array(points)
-    rows = ICRS_TO_ECLIPTIC.T
-    flybys = []
+    flybys, engine_burns, sizes = [], [], [None] * len(stops)
     for i in range(1, len(stops) - 1):
-        body, _, real = stops[i]
-        planet = planets[i].velocity_km_s
-        incoming = legs[i - 1][0].arrival_velocity_km_s - planet
-        outgoing = legs[i][0].departure_velocity_km_s - planet
+        body, utc, real = stops[i]
+        before, after = legs[i - 1][0].arrival_velocity_km_s, legs[i][0].departure_velocity_km_s
+        if body == "burn":
+            sizes[i] = round(float(np.linalg.norm(after - before)) * 1000, 1)
+            engine_burns.append({"utc": utc[:10], "computed_m_s": sizes[i], "tracked_m_s": real})
+            continue
+        incoming, outgoing = before - places[i][1], after - places[i][1]
         radius, bend = implied_flyby_radius(incoming, outgoing, SYSTEM_MU[body])
-        before = np.linalg.norm(incoming + planet)
-        after = np.linalg.norm(outgoing + planet)
         flybys.append(
             {
                 "body": body,
+                "utc": utc[:10],
                 "relative_in_km_s": float(np.linalg.norm(incoming)),
                 "relative_out_km_s": float(np.linalg.norm(outgoing)),
-                "sun_speed_before_km_s": float(before),
-                "sun_speed_after_km_s": float(after),
+                "sun_speed_before_km_s": float(np.linalg.norm(before)),
+                "sun_speed_after_km_s": float(np.linalg.norm(after)),
                 "bend_deg": bend,
                 "implied_distance_km": radius,
                 "tracked_distance_km": real,
             }
         )
-    tracked = np.array(_flown()["tours"][name])
-    tracked_days = tracked[:, 0] - zero.jd
-    inside = (tracked_days >= 0) & (tracked_days <= marks[-1])
-    tracked, tracked_days = tracked[inside], tracked_days[inside]
-    miss = []
-    for day, row in zip(tracked_days, tracked, strict=True):
-        leg = int(np.searchsorted(marks, day, side="right")) - 1
-        leg = min(leg, len(legs) - 1)
-        state = propagate_universal(legs[leg][1], (day - marks[leg]) * DAY_S, SUN_MU_KM3_S2)[0]
-        miss.append(float(np.linalg.norm(state[:3] - row[1:])))
-    result = {"days": _round(days, 3)}
-    bodies = {}
-    grid = np.linspace(0, marks[-1], 361)
-    for body in dict.fromkeys(stop[0] for stop in stops):
-        epochs = zero + TimeDelta(grid, format="jd", scale="tdb")
-        path = np.array(
-            [get_heliocentric_state(body, t.utc.isot + "Z").position_km for t in epochs]
-        )
-        # Planet positions on the spacecraft's own clock, so both can be drawn from one index.
-        path = np.column_stack([np.interp(days, grid, column) for column in (path @ rows).T])
-        bodies[body] = _round(path / AU_KM, 4)
+
+    def position(day):
+        leg = min(int(np.searchsorted(marks, day, side="right")) - 1, len(legs) - 1)
+        return _kepler(legs[leg][1], (day - marks[leg]) * DAY_S)[0, :3]
+
+    compared, misses = _compare(_flown()["tours"][name], zero, marks[-1], position)
     events = [
-        _event(result, zero, mark, *text) for mark, text in zip(marks, tour["texts"], strict=True)
+        (mark, *text, size) for mark, text, size in zip(marks, tour["texts"], sizes, strict=True)
     ]
-    # Two samples share each flyby instant; the event sits on the outgoing one.
-    distance = np.linalg.norm(points, axis=1)
-    miss = np.array(miss)
-    return {
-        "days": result["days"],
-        "kind": "tour",
-        "start_utc": zero.utc.isot + "Z",
-        "craft_au": _round(points @ rows / AU_KM, 4),
-        "bodies_au": bodies,
-        "sun_distance_au": _round(distance / AU_KM, 4),
-        "speed_km_s": _round(speeds, 3),
-        "events": events,
-        "flybys": flybys,
-        "flown_au": _round(tracked[:, 1:] @ rows / AU_KM, 4),
-        "deviation": {"days": _round(tracked_days, 2), "km": _round(miss, 0)},
-        "summary": {
-            "duration_days": marks[-1],
-            "typical_miss_km": float(np.median(miss)),
-            "largest_miss_km": float(miss.max()),
-            "typical_miss_percent": float(
-                np.median(miss / np.linalg.norm(tracked[:, 1:], axis=1)) * 100
-            ),
-        },
-        "notices": [
-            "Only the dates of the encounters go in. Each leg is the one path around the Sun that "
-            "connects the two planets in exactly that time.",
-            "Planets are treated as points and each flyby as an instant bend. Course corrections "
-            "and the pull of other planets are not modelled.",
-        ]
-        + (
-            ["JPL's file for Voyager 2 before August 1989 is a design-type path, not tracking."]
-            if name == "voyager-2"
+    events += [
+        (float((_tdb(utc) - zero).to_value("day")), title, text, None)
+        for utc, title, text in tour.get("sights", ())
+    ]
+    burns = sum(size is not None for size in sizes)
+    notices = [
+        "Only the dates of the encounters go in. Each leg is the one path around the Sun that "
+        "connects its two ends in exactly that time.",
+        "Planets are treated as points and each flyby as an instant bend. Small course "
+        "corrections and the pull of other planets are not modelled.",
+        *(
+            [
+                f"The path is also tied to the tracked place at {burns} engine "
+                f"burn{'s' if burns > 1 else ''} between planets. The size of a burn is the jump "
+                "in speed between the two legs that meet there."
+            ]
+            if burns
             else []
         ),
+        *tour.get("notices", ()),
+    ]
+    bodies = dict.fromkeys(stop[0] for stop in stops if stop[0] != "burn")
+    days, points = np.array(days), np.array(points)
+    return _tour_result(
+        zero,
+        days,
+        points,
+        speeds,
+        bodies,
+        events,
+        flybys,
+        misses,
+        notices,
+        engine_burns=engine_burns,
+        **compared,
+    )
+
+
+def _replay_roadster():
+    """The car that flew on the first Falcon Heavy: one tracked state, then only the Sun."""
+    story, row = ROADSTER, _flown()["states"]["roadster"][0]
+    zero, state = _julian(_flown()["tours"]["roadster"][0][0]), np.array(row[1:])
+    # The state is from a month after launch, when the Earth's pull no longer matters. The days
+    # before it are the same path run backwards.
+    known = row[0] - zero.jd
+    last = float((_tdb(story["end_utc"]) - zero).to_value("day"))
+    days = np.linspace(0, last, 1500)
+    states = _kepler(np.repeat(state[None], len(days), 0), (days - known) * DAY_S)
+    distance = np.linalg.norm(states[:, :3], axis=1)
+    peaks = np.flatnonzero((distance[1:-1] > distance[:-2]) & (distance[1:-1] > distance[2:])) + 1
+    lows = np.flatnonzero((distance[1:-1] < distance[:-2]) & (distance[1:-1] < distance[2:])) + 1
+    mars = _tdb(story["mars_utc"])
+    at_mars = float((mars - zero).to_value("day"))
+    gap = np.linalg.norm(_kepler(state, (at_mars - known) * DAY_S)[0, :3] - _place("mars", mars)[0])
+    lap = float(np.mean(np.diff(days[peaks])))
+    events = [
+        (0.0, "Leaving the Earth", "Tracking starts 27 hours after the launch.", None),
+        (float(days[peaks[0]]), "Farthest from the Sun", "Beyond the orbit of Mars.", None),
+        (float(days[lows[0]]), "First lap done", f"One lap takes {lap:.0f} days.", None),
+        (
+            at_mars,
+            "Passing Mars",
+            f"{gap / 1e6:.1f} million km away on our path. JPL's forecast says 7.4 million.",
+            None,
+        ),
+        (last, "Ten years after launch", "It has not been seen since March 2018.", None),
+    ]
+    compared, misses = _compare(
+        _flown()["tours"]["roadster"],
+        zero,
+        last,
+        lambda day: _kepler(state, (day - known) * DAY_S)[0, :3],
+    )
+    misses["lap_days"] = lap
+    return _tour_result(
+        zero,
+        days,
+        states[:, :3],
+        np.linalg.norm(states[:, 3:], axis=1),
+        ("earth", "mars"),
+        events,
+        [],
+        misses,
+        [
+            "The path is built from one state in JPL's solution, a month after launch. Only the "
+            "Sun's pull acts. The planets and sunlight are left out.",
+            "JPL's own path is a forecast too. It rests on 374 telescope measurements from the "
+            "first six weeks.",
+        ],
+        **compared,
+    )
+
+
+def _replay_hayabusa2():
+    """A flight with an ion engine: tracked path, the push of the engine, the path without it."""
+    story, rows = HAYABUSA2, np.array(_flown()["states"]["hayabusa2"])
+    zero = _julian(rows[0, 0])
+    marks = rows[:, 0] - zero.jd
+
+    def day(utc):
+        return float((_tdb(utc) - zero).to_value("day"))
+
+    path = CubicHermiteSpline(marks * DAY_S, rows[:, 1:4], rows[:, 4:], axis=0)
+    flyby, off, arrival, departure = (
+        day(story[key]) for key in ("flyby_utc", "engine_off_utc", "arrival_utc", "departure_utc")
+    )
+    # The speed that the Sun's pull cannot explain, step by step. Left out are the days close to
+    # the Earth, the weeks at the asteroid, pushes that sunlight could give, and jumps that are
+    # stronger than the engine: those are seams between two tracking files.
+    coasted = _kepler(rows[:-1, 1:], np.diff(marks) * DAY_S)
+    push = np.linalg.norm(rows[1:, 4:] - coasted[:, 3:], axis=1) * 1000
+    middle = (marks[1:] + marks[:-1]) / 2
+    near = (np.abs(middle - flyby) < 24) | (middle < 16)
+    at_ryugu = (middle > off) & (middle < departure)
+    step = np.diff(marks)
+    push[near | at_ryugu | (push < 0.1 * step) | (push > ION_LIMIT_M_S_DAY * step)] = 0
+    total = np.r_[0, np.cumsum(push)]
+    days = np.unique(np.r_[np.linspace(0, marks[-1], 1300), flyby, arrival, departure])
+    points, velocity = path(days * DAY_S), path(days * DAY_S, 1)
+    # Each time the engine-off path starts again: after launch, after the Earth, leaving Ryugu.
+    ghost = points.copy()
+    restarts = [(16.0, flyby - 4), (flyby + 24, arrival), (departure, marks[-1])]
+    missed = []
+    for start, end in restarts:
+        begin = int(np.searchsorted(marks, start))
+        state = rows[begin, 1:]
+        inside = (days >= marks[begin]) & (days <= end)
+        seconds = (days[inside] - marks[begin]) * DAY_S
+        ghost[inside] = _kepler(np.repeat(state[None], len(seconds), 0), seconds)[:, :3]
+        missed.append(float(np.linalg.norm(ghost[inside][-1] - points[inside][-1])))
+    out = float(np.interp(arrival, marks, total))
+    events = [(day(utc), name, text, None) for utc, name, text in story["events"]]
+    return _tour_result(
+        zero,
+        days,
+        points,
+        np.linalg.norm(velocity, axis=1),
+        ("earth", "ryugu"),
+        events,
+        [],
+        {
+            "outward_push_m_s": out,
+            "return_push_m_s": float(total[-1] - out),
+            "published_outward_push_m_s": 1015.0,
+            "missed_ryugu_km": missed[1],
+            "missed_earth_km": missed[2],
+            "flyby_distance_km": story["flyby_distance_km"],
+        },
+        [
+            "The ion engine works for months, so the path itself comes from the tracking data.",
+            "The push is the change of speed in every four days that the Sun's pull does not "
+            "explain. Left out are the days close to the Earth, the weeks at the asteroid, pushes "
+            "that sunlight could cause, and jumps stronger than the engine.",
+            "The path without the engine starts at three moments: two weeks after launch, three "
+            "weeks after the Earth flyby and when leaving the asteroid.",
+        ],
+        without_engine_au=_round(ghost @ ICRS_TO_ECLIPTIC.T / AU_KM, 4),
+        engine={"days": _round(marks, 2), "total_m_s": _round(total, 2)},
+    )
+
+
+def solve_published(name):
+    """Start state (km, km/s) and flight time (days) for one of ``PUBLISHED``.
+
+    The search takes several seconds, so the answers are stored in
+    ``data/published_flights.json``. A test repeats the shorter of the two searches.
+    """
+    story = PUBLISHED[name]
+    direct = story["kind"] == "direct"
+    real = _tdb(story["arrival_utc"]) - _tdb(story["departure_utc"])
+    plan = design_lunar_transfer(
+        TransferDesign(
+            departure_utc=story["departure_utc"],
+            parking_altitude_km=200.0,
+            parking_inclination_deg=28.5,
+            lunar_altitude_km=story["low_km"],
+            lunar_inclination_deg=story["inclination_deg"],
+            direct_days=float(real.to_value("day")) if direct else 4.5,
+        ),
+        story["kind"],
+    )
+    state = [float(value) for value in plan["tli"]["state_icrs_km_km_s"]]
+    return {"state": state, "flight_days": float(plan["flight_days"])}
+
+
+@lru_cache(maxsize=1)
+def _published_solutions():
+    return json.loads((DATA / "published_flights.json").read_text())
+
+
+def _replay_published(name):
+    """A lander without a tracking file: our own path from the published dates and orbits."""
+    story, solution = PUBLISHED[name], _published_solutions()[name]
+    leaving, arriving = _tdb(story["departure_utc"]), _tdb(story["arrival_utc"])
+    real_days = float((arriving - leaving).to_value("day"))
+    direct = story["kind"] == "direct"
+    flight_days = solution["flight_days"]
+    arrival = flight_days * DAY_S
+    after = 1.0 * DAY_S
+    flight = _Flight(_Ephemeris(leaving, flight_days + 3))
+    # The transfer solver leaves out the Earth's bulge, so the same model flies the path here.
+    path = coast(flight.ephemeris, solution["state"], 0.0, arrival, bulge=False)
+    flight.sample(path, 0.0, arrival)
+    moon, moon_velocity = flight.ephemeris.moon_state(arrival)
+    r, v = path(arrival)[:3] - moon, path(arrival)[3:] - moon_velocity
+    low = np.linalg.norm(r)
+    high = MOON_RADIUS_KM + story["high_km"]
+    slow = np.sqrt(MOON_MU * (2 / low - 2 / (low + high)))
+    capture = float(np.linalg.norm(v) - slow) * 1000
+    orbiting = np.r_[r + moon, v / np.linalg.norm(v) * slow + moon_velocity]
+    flight.arc(orbiting, arrival, arrival + after, minimum=240.0)
+    result = flight.result()
+    far = int(np.argmax(result["earth_distance_km"]))
+    farthest = result["earth_distance_km"][far]
+    table = [
+        _row("Days from the Earth to the Moon", round(real_days, 1), flight_days, "days", 1, direct)
+    ]
+    if "farthest_km" in story["checks"]:
+        table.append(
+            _row("Farthest from the Earth", story["checks"]["farthest_km"], farthest, "km", 0)
+        )
+    if "capture_m_s" in story["checks"]:
+        table.append(_row("Braking at the Moon", story["checks"]["capture_m_s"], capture, "m/s", 0))
+    table.append(_row("Lowest height over the Moon", story["low_km"],
+                      low - MOON_RADIUS_KM, "km", 0, True))  # fmt: skip
+    moments = [0.0, result["days"][far], arrival / DAY_S, (arrival + after) / DAY_S]
+    events = [
+        _event(result, leaving, moment, *text, round(capture, 1) if i == 2 else None)
+        for i, (moment, text) in enumerate(zip(moments, story["texts"], strict=True))
+    ]
+    return {
+        **result,
+        "kind": "moon",
+        "start_utc": leaving.utc.isot + "Z",
+        "events": events,
+        "passes": [],
+        "deviation": None,
+        "flown_km": None,
+        "table": table,
+        "summary": {
+            "duration_days": flight_days,
+            "real_duration_days": real_days,
+            "farthest_from_earth_km": float(farthest),
+            "capture_m_s": capture,
+        },
+        "notices": [
+            "No tracking file was published. This is our own path that fits the published dates "
+            "and orbit heights, not a record of the real one.",
+            (
+                "The launch date and the two orbits go in. The program found the arrival date and "
+                "the farthest distance by itself. The real lander also made small corrections."
+                if not direct
+                else "Only the day of arrival was published, so 14:00 UTC is our assumption."
+            ),
+            f"The tilt of the first lunar orbit was not published; {story['inclination_deg']:.0f}° "
+            "is our assumption.",
+        ],
     }
 
 
 @lru_cache(maxsize=len(MISSIONS))
 def _cached(mission):
-    if mission == "apollo-11":
-        return _replay_apollo()
+    special = {
+        "apollo-11": _replay_apollo,
+        "roadster": _replay_roadster,
+        "hayabusa2": _replay_hayabusa2,
+    }
+    if mission in special:
+        return special[mission]()
+    if mission in PUBLISHED:
+        return _replay_published(mission)
     return _replay_flight(mission) if mission in FLIGHTS else _replay_tour(mission)
 
 

@@ -1,13 +1,17 @@
 """Rebuild backend/src/astrodynamics/data/flown_trajectories.json from JPL Horizons.
 
-Run from ``backend`` with ``uv run python ../scripts/fetch_flown_trajectories.py``. It needs the
-network; the application itself never does. Only two things are kept for each flight: the tracked
-state right before and after each burn, and sparse positions to compare our own path with. The
-Moon's position comes along because a pass 130 km above it needs better than the built-in ephemeris.
+Run from ``backend`` with ``uv run python ../scripts/fetch_flown_trajectories.py``. Add mission
+names to renew only those and keep the rest of the file. It needs the network; the application
+itself never does. Only two things are kept for each flight near the Moon: the tracked state right
+before and after each burn, and sparse positions to compare our own path with. The Moon's position
+comes along because a pass 130 km above it needs better than the built-in ephemeris. For flights
+between planets the file holds sparse positions, the places of the larger engine burns, the paths
+of the comet and the asteroid, and full states where the calculation has to start from one.
 """
 
 import json
 import ssl
+import sys
 import time
 import urllib.parse
 import urllib.request
@@ -92,11 +96,79 @@ FLIGHTS = {
             ("2022-11-18 17:58", "2022-11-18 19:58"),
         ],
     },
+    "chandrayaan-3": {
+        "command": "-169",
+        "start": "2023-07-14 09:30",
+        "stop": "2023-08-07 00:00",
+        "step": 10,
+        "check_hours": 2,
+        "last": "2023-08-06 23:48",
+        "small_steps": [
+            ("2023-07-20 10:08", "2023-07-20 10:18"),
+            ("2023-08-02 18:48", "2023-08-02 19:08"),
+        ],
+        "burns": [
+            ("2023-07-15 06:28", "2023-07-15 06:48"),
+            ("2023-07-16 13:28", "2023-07-16 13:48"),
+            ("2023-07-18 09:08", "2023-07-18 09:48"),
+            ("2023-07-20 08:48", "2023-07-20 09:28"),
+            ("2023-07-25 08:28", "2023-07-25 09:28"),
+            ("2023-07-31 18:28", "2023-07-31 19:08"),
+            ("2023-08-05 13:28", "2023-08-05 14:48"),
+            ("2023-08-06 17:28", "2023-08-06 18:08"),
+        ],
+    },
+    "danuri": {
+        "command": "-155",
+        "start": "2022-08-05 00:20",
+        "stop": "2022-12-18 00:00",
+        "step": 60,
+        "check_hours": 24,
+        "last": "2022-12-17 04:18",
+        "small_steps": [
+            ("2022-08-06 15:18", "2022-08-06 16:18"),
+            ("2022-11-02 01:18", "2022-11-02 02:18"),
+            ("2022-11-15 17:18", "2022-11-15 18:18"),
+            ("2022-12-16 20:18", "2022-12-16 21:18"),
+        ],
+        "burns": [
+            ("2022-08-07 00:18", "2022-08-07 01:18"),
+            ("2022-09-02 07:18", "2022-09-02 08:18"),
+            ("2022-12-16 17:18", "2022-12-16 18:18"),
+        ],
+    },
 }
 TOURS = {
     "voyager-2": ("-32", "1977-08-23", "1989-08-20", "60d"),
     "voyager-1": ("-31", "1977-09-08", "1980-11-10", "20d"),
     "perseverance": ("-168", "2020-07-31", "2021-02-17", "6d"),
+    "hope": ("-62", "2020-07-21", "2021-02-08", "6d"),
+    "tianwen-1": ("-9901491", "2020-07-25", "2021-02-09", "6d"),
+    "rosetta": ("-226", "2004-03-04", "2014-08-06", "25d"),
+    "cassini": ("-82", "1997-10-17", "2004-06-20", "15d"),
+    "roadster": ("-143205", "2018-02-08", "2028-02-06", "25d"),
+}
+# Where the spacecraft was at its larger engine burns. The dates come from the jumps in speed that
+# are left in the tables once the gravity of the Sun and the planets is removed.
+BURN_PLACES = {
+    "tianwen-1": ["2020-10-09 15:00"],
+    "rosetta": [
+        "2004-05-10 20:00",
+        "2006-09-29 02:00",
+        "2009-03-18 12:00",
+        "2011-01-21 00:00",
+        "2014-06-04 00:00",
+    ],
+    "cassini": ["1998-12-03 06:00"],
+}
+# Full states: one to start from, or a whole table for the flight with an ion engine.
+STATES = {
+    "roadster": ("-143205", "2018-03-10", "2018-03-12", "2d"),
+    "hayabusa2": ("-37", "2014-12-05", "2020-12-03", "4d"),
+}
+SMALL_BODIES = {
+    "comet 67P": ("rosetta", "DES=1000012;CAP;NOFRAG", "2004-02-20", "2014-08-20", "20d"),
+    "ryugu": ("hayabusa2", "162173;", "2014-11-25", "2020-12-15", "8d"),
 }
 
 
@@ -144,43 +216,71 @@ def horizons(command, center, start, stop, step):
     return np.array([[float(p[0]), *map(float, p[2:8])] for p in (row.split(",") for row in lines)])
 
 
-def main():
-    output = {
-        "source": "NASA/JPL Horizons, ICRF axes, km and km/s, TDB",
-        "flights": {},
-        "tours": {},
+def moment(command, center, utc):
+    """One position row [Julian date TDB, x, y, z] at a UTC time."""
+    jd = Time(utc, scale="utc").tdb.jd
+    row = horizons(command, center, f"JD {jd:.8f}", f"JD {jd + 1:.8f}", "1d")[0]
+    return [row[0], *np.round(row[1:4]).tolist()]
+
+
+def flight_near_moon(flight):
+    rows = horizons(
+        flight["command"], "500@399", flight["start"], flight["stop"], f"{flight['step']}m"
+    )
+
+    def nearest(label):
+        jd = Time(label, scale="utc").tdb.jd
+        index = int(np.argmin(np.abs(rows[:, 0] - jd)))
+        assert abs(rows[index, 0] - jd) * 1440 < flight["step"] / 2, label
+        return index
+
+    def pairs(key):
+        return [
+            {"before": rows[nearest(a)].tolist(), "after": rows[nearest(b)].tolist()}
+            for a, b in flight[key]
+        ]
+
+    first = nearest(flight["first"]) if "first" in flight else 0
+    last = nearest(flight["last"])
+    every = round(flight["check_hours"] * 60 / flight["step"])
+    return {
+        "start": rows[first].tolist(),
+        "end_jd": rows[last, 0],
+        "burns": pairs("burns"),
+        "small_steps": pairs("small_steps"),
+        "moon": positions(horizons("301", "500@399", *moon_span(flight), "6h")),
+        "checks": positions(rows[first : last + 1 : every]),
     }
-    for name, flight in FLIGHTS.items():
-        rows = horizons(
-            flight["command"], "500@399", flight["start"], flight["stop"], f"{flight['step']}m"
-        )
 
-        def nearest(label, rows=rows, step=flight["step"]):
-            jd = Time(label, scale="utc").tdb.jd
-            index = int(np.argmin(np.abs(rows[:, 0] - jd)))
-            assert abs(rows[index, 0] - jd) * 1440 < step / 2, label
-            return index
 
-        first = nearest(flight["first"]) if "first" in flight else 0
-        last = nearest(flight["last"])
-        every = round(flight["check_hours"] * 60 / flight["step"])
-        output["flights"][name] = {
-            "start": rows[first].tolist(),
-            "end_jd": rows[last, 0],
-            "burns": [
-                {"before": rows[nearest(a)].tolist(), "after": rows[nearest(b)].tolist()}
-                for a, b in flight["burns"]
-            ],
-            "small_steps": [
-                {"before": rows[nearest(a)].tolist(), "after": rows[nearest(b)].tolist()}
-                for a, b in flight["small_steps"]
-            ],
-            "moon": positions(horizons("301", "500@399", *moon_span(flight), "6h")),
-            "checks": positions(rows[first : last + 1 : every]),
-        }
-    for name, (command, start, stop, step) in TOURS.items():
+def main():
+    asked = sys.argv[1:]
+    output = json.loads(TARGET.read_text()) if asked else {}
+    output["source"] = "NASA/JPL Horizons, ICRF axes, km and km/s, TDB"
+    for key in ("flights", "tours", "burn_places", "states", "small_bodies"):
+        output.setdefault(key, {})
+
+    def wanted(table):
+        return ((name, item) for name, item in table.items() if not asked or name in asked)
+
+    for name, flight in wanted(FLIGHTS):
+        output["flights"][name] = flight_near_moon(flight)
+    for name, (command, start, stop, step) in wanted(TOURS):
         rows = horizons(command, "500@10", start, stop, step)
         output["tours"][name] = [[row[0], *np.round(row[1:4]).tolist()] for row in rows]
+    for name, dates in wanted(BURN_PLACES):
+        command = TOURS[name][0]
+        output["burn_places"][name] = [moment(command, "500@10", date) for date in dates]
+    for name, (command, start, stop, step) in wanted(STATES):
+        rows = horizons(command, "500@10", start, stop, step)
+        output["states"][name] = [
+            [row[0], *np.round(row[1:4], 1).tolist(), *np.round(row[4:], 8).tolist()]
+            for row in rows
+        ]
+    for body, (name, command, start, stop, step) in SMALL_BODIES.items():
+        if not asked or name in asked:
+            rows = horizons(command, "500@10", start, stop, step)
+            output["small_bodies"][body] = [[row[0], *np.round(row[1:4]).tolist()] for row in rows]
     TARGET.write_text(json.dumps(output, separators=(",", ":")) + "\n")
     print(TARGET, TARGET.stat().st_size // 1000, "kB")
 

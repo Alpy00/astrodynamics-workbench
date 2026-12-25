@@ -5,6 +5,7 @@ import { GroupFigure, OrbitFigure } from "@/components/figure";
 import { LabArt } from "@/components/lab-art";
 import { FIGURES } from "@/lib/figures";
 import { GROUPS } from "@/lib/labs";
+import { MISSIONS, SHELVES } from "@/lib/missions";
 
 /** Logarithmic place on the ruler: 100 km at the left edge, 10 billion km at the right. */
 const at = (km: number) => (Math.log10(km) - 2) / 8 * 100;
@@ -49,12 +50,18 @@ export default function HomePage() {
               <p>{group.tagline}</p>
               <GroupFigure group={group.id} />
             </div>
-            <ul className="band-modules">{group.labs.map((lab) => (
+            {group.id === "missions" ? <div className="mission-shelves">{SHELVES.map((shelf) => (
+              <section key={shelf.id}><h3>{shelf.name}</h3>
+                <ul className="band-modules">{MISSIONS.filter((mission) => mission.shelf === shelf.id).map((mission) => (
+                  <li key={mission.key}><Link href={`/tools/mission-replay?mission=${mission.key}`}>
+                    <OrbitFigure figure={FIGURES.missions[mission.key]} /><h4>{mission.name}</h4><p>{mission.question}<small>{mission.agency}, {mission.when.match(/\d{4}/)![0]}</small></p>
+                  </Link></li>
+                ))}</ul></section>
+            ))}</div> : <ul className="band-modules">{group.labs.map((lab) => (
               <li key={lab.href}><Link href={lab.href}>
-                {group.id === "missions" ? <OrbitFigure figure={FIGURES.missions[lab.href.split("=")[1]]} /> : <LabArt href={lab.href} />}
-                <h3>{lab.title}</h3><p>{lab.question}</p><ArrowRight size={18} aria-hidden="true" />
+                <LabArt href={lab.href} /><h3>{lab.title}</h3><p>{lab.question}</p><ArrowRight size={18} aria-hidden="true" />
               </Link></li>
-            ))}</ul>
+            ))}</ul>}
           </div>
         </section>
       ))}

@@ -1,9 +1,9 @@
 "use client";
 
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Pause, Play, Repeat, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const SPEEDS = [0.5, 1, 2, 4];
+const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4, 8];
 
 export interface Playback {
   /** Fractional sample index: the scene interpolates between API samples. */
@@ -12,19 +12,22 @@ export interface Playback {
   last: number;
   playing: boolean;
   speed: number;
+  loop: boolean;
   toggle: () => void;
   seek: (frame: number) => void;
   setSpeed: (speed: number) => void;
+  setLoop: (loop: boolean) => void;
 }
 
 const NO_HOLDS: number[] = [];
 
 /** `holds` are frames where playback pauses briefly, for example at a burn. Pass a stable array. */
-export function usePlayback(count: number, { seconds = 12, loop = false, start = 0, auto = true, holds = NO_HOLDS } = {}): Playback {
+export function usePlayback(count: number, { seconds = 12, loop: repeats = false, start = 0, auto = true, holds = NO_HOLDS } = {}): Playback {
   const last = Math.max(0, count - 1);
   const [frame, setFrame] = useState(start);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const [loop, setLoop] = useState(repeats);
   const position = useRef(start);
 
   useEffect(() => {
@@ -81,14 +84,28 @@ export function usePlayback(count: number, { seconds = 12, loop = false, start =
     }
     setPlaying(!playing);
   }, [last, playing]);
-  return { frame, index: Math.round(frame), last, playing, speed, toggle, seek, setSpeed };
+  return { frame, index: Math.round(frame), last, playing, speed, loop, toggle, seek, setSpeed, setLoop };
 }
 
 export function PlaybackBar({ play, label, name = "animation", events = [] }: {
   play: Playback; label: string; name?: string; events?: { frame: number; label: string }[];
 }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const { toggle, speed } = play;
+  useEffect(() => {
+    // The space bar works while the view has the focus, as in a video player.
+    const stage = bar.current?.closest<HTMLElement>(".stage");
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== " " || !(event.target instanceof HTMLCanvasElement)) return;
+      event.preventDefault();
+      toggle();
+    };
+    stage?.addEventListener("keydown", key);
+    return () => stage?.removeEventListener("keydown", key);
+  }, [toggle]);
+  const step = SPEEDS.indexOf(speed);
   return (
-    <div className="playback">
+    <div className="playback" ref={bar}>
       <button type="button" className="play-button" onClick={play.toggle} aria-label={`${play.playing ? "Pause" : "Play"} ${name}`}>
         {play.playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
       </button>
@@ -108,9 +125,14 @@ export function PlaybackBar({ play, label, name = "animation", events = [] }: {
         ))}
       </div>
       <output className="playback-label">{label}</output>
-      <button type="button" className="scene-button playback-speed" title="Playback speed"
-        aria-label={`Playback speed ${play.speed} times. Change speed`}
-        onClick={() => play.setSpeed(SPEEDS[(SPEEDS.indexOf(play.speed) + 1) % SPEEDS.length])}>{play.speed}×</button>
+      <div className="playback-speed" role="group" aria-label="Playback speed">
+        <button type="button" onClick={() => play.setSpeed(SPEEDS[step - 1])} disabled={step <= 0} aria-label="Slower" title="Slower"><ChevronsLeft size={17} /></button>
+        <select value={speed} onChange={(event) => play.setSpeed(Number(event.target.value))} aria-label="Speed" title="Playback speed">
+          {SPEEDS.map((value) => <option key={value} value={value}>{value}×</option>)}
+        </select>
+        <button type="button" onClick={() => play.setSpeed(SPEEDS[step + 1])} disabled={step >= SPEEDS.length - 1} aria-label="Faster" title="Faster"><ChevronsRight size={17} /></button>
+      </div>
+      <button type="button" className="scene-button playback-loop" onClick={() => play.setLoop(!play.loop)} aria-pressed={play.loop} aria-label="Repeat" title="Repeat"><Repeat size={15} /></button>
     </div>
   );
 }

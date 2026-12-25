@@ -219,7 +219,7 @@ function Arrivals({ plan, disabled, select }: { plan: MissionPlan; disabled: boo
         })}
       </div>
       {plan.failed_arrivals.length > 0 && <p role="alert">Unavailable arrivals skipped. Check the displayed date. {plan.failed_arrivals.join(", ")}</p>}
-      <details className={styles.details}>
+      <details>
         <summary>Compare all arrivals <ChevronDown size={15}/></summary>
         <div className={styles.scroll}>
           <table>

@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ExpandButton } from "@/components/expand-button";
 import { OrbitFigure } from "@/components/figure";
 import { ChartPanel, Choice, plain, Readout, Stats, type LabResultBase, type Stat } from "@/components/lab";
 import { LineChart } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { sampleAt, SpaceScene, type SceneMarker, type SceneMover } from "@/components/space-scene";
-import { TrackMap } from "@/components/track-map";
+import { SurfaceMap } from "@/components/surface-map";
 import { calculate } from "@/lib/api";
 import { FIGURES } from "@/lib/figures";
 import { ORBITS, SHELVES, type OrbitCard } from "@/lib/orbits";
@@ -50,7 +51,7 @@ function OrbitView({ data, card }: { data: Result; card: OrbitCard }) {
     if (other && !(moonCentred && ["near-rectilinear", "l2-halo"].includes(data.orbit) && view === "rotating") && !(moonCentred && !three)) {
       const color = other.name === "Moon" ? "#c9cdd8" : "#6db7ee";
       if (view === "rotating") {
-        markers.push({ name: other.name, at: other.rotating, color, shape: "dot" });
+        movers.push({ name: other.name, points: [other.rotating], color, size: 7 });
         fit = [...points, other.rotating];
       } else if (data.orbit !== "near-rectilinear" && data.orbit !== "l2-halo") {
         movers.push({ name: other.name, points: other.inertial, color, size: 7 });
@@ -61,7 +62,7 @@ function OrbitView({ data, card }: { data: Result; card: OrbitCard }) {
   }, [data, view, points, card.name, moonCentred, three]);
   const now = sampleAt(points, play.frame);
   const height = Math.hypot(...now) - BODIES[data.centre].radius;
-  const turning = three || data.orbit === "lunar-resonant" ? "Turning with the Moon" : moonCentred ? "Turning with the Earth–Moon line" : "From the turning ground";
+  const turning = three || (data.other_body && !moonCentred) ? "Turning with the Moon" : moonCentred ? "Turning with the Earth–Moon line" : "From the turning ground";
   const { facts } = data;
   const stats: Stat[] = [
     { label: "One lap", value: duration(facts.period_days) },
@@ -83,9 +84,9 @@ function OrbitView({ data, card }: { data: Result; card: OrbitCard }) {
       <PlaybackBar play={play} name="orbit" label={`${duration(data.days[index])} of ${duration(data.days.at(-1)!)}`} />
     </section>
     <Stats items={stats} />
-    {data.ground ? <section className="stage"><header><h2>The same flight, drawn on the ground below</h2></header>
-      <TrackMap longitude={data.ground.longitude_deg} latitude={data.ground.latitude_deg} frame={play.frame} label={`Ground track of the ${card.name} orbit`} />
-      <div className="stage-caption"><p>Coastlines: <a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noreferrer">Natural Earth</a></p></div>
+    {data.ground ? <section className="stage"><header><h2>{moonCentred ? "The same flight, drawn on the Moon below" : "The same flight, drawn on the ground below"}</h2><ExpandButton /></header>
+      <SurfaceMap body={data.centre} longitude={data.ground.longitude_deg} latitude={data.ground.latitude_deg} frame={play.frame} label={`Ground track of the ${card.name} orbit on the ${moonCentred ? "Moon" : "Earth"}`} />
+      <div className="stage-caption"><p>{moonCentred ? "The side that faces the Earth is in the middle. The Moon turns slowly, so each lap lands close to the one before it. Map: NASA, LRO camera." : "The Earth turns under the orbit, and that shapes the line on the map. Map: NASA Blue Marble."}</p></div>
     </section> : null}
   </>;
 }

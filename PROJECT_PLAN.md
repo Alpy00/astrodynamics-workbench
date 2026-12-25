@@ -99,23 +99,28 @@ documents the two-body scope and cross-checks. The budget model currently exclud
    tolerance control, physical-time playback and energy/angular-momentum diagnostics.
 5. **Perturbations.** Selectable J₂, illustrative co-rotating exponential drag, approximate
    Sun/Moon tidal gravity, osculating element histories and average nodal precession comparison.
-6. **Ground tracks & visibility.** WGS84 geodetic world map, IAU 2006/2000A Earth rotation with
-   declared EOP approximations, station elevation/azimuth/range, refined and boundary-clipped
-   access windows independent of plot resolution.
+6. **Satellite passes.** SGP4 with public orbit data, passes over a chosen place and whether they can be
+   seen by eye. The earlier ground-track and access calculation stays in the API.
 7. **Venus gravity assist.** Two Lambert legs, powered flyby, direct-flight comparison by launch date.
 8. **Low-thrust transfer.** Sims-Flanagan optimization with thrust, mass and launch-speed limits.
 9. **Mars arrival.** B-plane targets, hyperbolic approach and orbit-by-orbit aerobraking.
 10. **Delivery accuracy.** Seeded Monte Carlo delivery through two trajectory corrections.
-11. **Orbital rendezvous.** Two burns corrected for two-body motion, with a missed-burn check.
-12. **Eclipse and power.** Conical shadow, battery balance and a yearly eclipse survey.
+11. **Docking.** From a lower orbit to the port in four phases, with an engine-failure check for each.
+12. **Eclipse and power.** Conical shadow, battery balance, smallest panel and battery, and a yearly survey.
 13. **Earth–Moon orbits.** CR3BP halo, NRHO and Lyapunov families, error growth, manifolds and station keeping.
 14. **Sun, Earth and Moon.** Live or any-date geometry with IAU orientations, phases and overhead points.
 15. **Earth–Moon transfers.** Direct and low-energy transfers in a four-body model, with a departure-date scan.
 16. **Lunar landing.** DOI, guided braking, terminal descent, altitude-error study and site light.
 17. **Moon mission budget.** Transfer and landing joined into a staged Δv and mass budget.
 18. **Collision avoidance.** Encounter-plane probability of collision, dilution and minimum avoidance burn.
-19. **Orbit determination.** Simulated station tracking and batch least squares with covariance prediction.
+19. **Satellite tracking.** Simulated station tracking and batch least squares, with the uncertainty over time.
 20. **Lifetime and disposal.** Orbit-averaged drag decay, FCC/IADC compliance and disposal burn.
+21. **Orbit gallery.** Sixteen special orbits around the Earth, the Moon and between them.
+22. **Mission replay.** Seventeen real missions, compared with tracked paths or published numbers.
+23. **Landing simulator.** Manual flight or autopilot from three starts with two landers.
+24. **Launch from the Moon.** Guided climb from any site to a round orbit, with launch windows for a waiting ship.
+
+Recommended next steps: join the launch from the Moon with docking, and add the deep-space branch of SGP4.
 
 ## Completed release work — 2026-09-05
 

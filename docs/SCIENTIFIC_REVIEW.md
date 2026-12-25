@@ -165,4 +165,4 @@ geodetic heights are different quantities and are labelled separately.
 - [ERFA mean-of-date rotation](https://github.com/liberfa/erfa/blob/master/src/pmat06.c)
 - [ERFA celestial-to-terrestrial rotation](https://github.com/liberfa/erfa/blob/master/src/c2t06a.c)
 - [SciPy DOP853 and event handling](https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html)
-- [Natural Earth public-domain terms](https://www.naturalearthdata.com/about/terms-of-use/)
+- [Revisiting Spacetrack Report #3, SGP4](https://celestrak.org/publications/AIAA/2006-6753/)

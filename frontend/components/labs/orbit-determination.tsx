@@ -2,8 +2,11 @@
 
 import { memo, useMemo, useState } from "react";
 
-import { ChartPanel, Choice, Lab, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
+import { ChartPanel, Choice, Lab, plain, Readout, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
 import { format, LineChart, niceTicks, useWidth } from "@/components/line-chart";
+import { PlaybackBar, usePlayback } from "@/components/playback";
+import { sampleAt, SpaceScene } from "@/components/space-scene";
+import { SATELLITE } from "@/lib/craft-models";
 
 interface Pass { station: string; start_h: number; end_h: number; max_elevation_deg: number; count: number }
 interface Result extends LabResultBase {
@@ -13,6 +16,7 @@ interface Result extends LabResultBase {
   residuals: { hours: number[]; station: string[]; kind: ("range" | "range-rate")[]; value: number[]; normalized: number[] };
   prediction: { hours: number[]; sigma_rtn_m: number[][]; error_rtn_m: number[][]; tracking_end_h: number };
   orbit_period_min: number; stations: string[];
+  scene: { hours: number[]; known_to_m: number[]; position_km: number[][]; stations: { name: string; position_km: number[]; tracking: boolean[] }[] };
 }
 
 export const STATION_OPTIONS = [
@@ -20,7 +24,49 @@ export const STATION_OPTIONS = [
   ["madrid", "Madrid, Spain"], ["goldstone", "Goldstone, USA"], ["hartebeesthoek", "Hartebeesthoek, South Africa"], ["santiago", "Santiago, Chile"],
 ] as const;
 const AXES = [["1", "Along-track"], ["0", "Radial"], ["2", "Cross-track"]] as const;
-const metres = (value: number) => Math.abs(value) >= 1000 ? `${format(value / 1000, 3)} km` : Math.abs(value) >= 1 ? `${format(value, 3)} m` : `${format(value * 100, 2)} cm`;
+const EARTH = 6378.137;
+const metres = (value: number) => { const size = Math.abs(value); return size >= 1000 ? `${plain(value / 1000, size < 10000 ? 1 : 0)} km` : size >= 1 ? `${plain(value, size < 10 ? 1 : 0)} m` : `${plain(value * 100)} cm`; };
+const clock = (hours: number) => `${Math.floor(hours)} h ${String(Math.floor(hours % 1 * 60)).padStart(2, "0")} min`;
+/** The bubble shows size on a logarithmic scale: one step for every factor of ten. */
+const bubble = (known: number) => 140 + 230 * Math.max(0, Math.log10(Math.max(known, 0.1)) + 1);
+const trust = (known: number) => known < 30 ? "#9fe08a" : known < 1000 ? "#ffd36b" : "#ff8a5c";
+
+/** The satellite, the stations that see it and the bubble of places where it may be. */
+function Tracking({ data }: { data: Result }) {
+  const { scene } = data;
+  const play = usePlayback(scene.hours.length, { seconds: Math.min(80, scene.hours.length / 18) });
+  const now = play.index, at = sampleAt(scene.position_km, play.frame), known = scene.known_to_m[now], hour = scene.hours[now];
+  const lap = Math.ceil(data.orbit_period_min / 60 / (scene.hours[1] - scene.hours[0]));
+  const seeing = scene.stations.filter((station) => station.tracking[now]);
+  const over = hour > data.prediction.tracking_end_h, first = scene.stations.every((station) => !station.tracking.slice(0, now + 1).some(Boolean));
+  const color = trust(known), size = bubble(known);
+  const rings = useMemo(() => [[0, 1], [1, 2], [0, 2]].map(([a, b]) => Array.from({ length: 49 }, (_, index) => { const angle = index * Math.PI / 24, point = [0, 0, 0]; point[a] = Math.cos(angle); point[b] = Math.sin(angle); return point; })), []);
+  // Open with the stations in view.
+  const facing = useMemo(() => {
+    const [x, y, z] = scene.stations.reduce<number[]>((sum, station) => sum.map((value, axis) => value + station.position_km[axis]), [0, 0, 0]);
+    return [Math.atan2(y, x) * 180 / Math.PI - 35, Math.max(12, Math.min(38, Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI * 0.6))];
+  }, [scene]);
+  const [title, text] = over ? ["Nobody measures any more", "The orbit is only predicted now. A small error in speed adds up on every lap."]
+    : seeing.length ? [`${seeing.map((station) => station.name).join(" and ")} ${seeing.length > 1 ? "see" : "sees"} it`, "The distance and its rate of change are measured. The bubble shrinks."]
+    : first ? ["Only a first guess", "Nobody has measured anything yet. The satellite may be anywhere in this bubble."]
+    : ["Out of sight", "It is on the other side of the Earth or too low. The bubble slowly grows again."];
+  const events = data.passes.slice().sort((a, b) => a.start_h - b.start_h).filter((_, index) => index === 0).map((pass) => ({ frame: scene.hours.findIndex((value) => value >= pass.start_h), label: "first contact" }));
+  return <section className="stage">
+    <header><h2>Finding the satellite</h2></header>
+    <SpaceScene label="The satellite, the ground stations and the uncertainty of its position" frame={play.frame} tall azimuth={facing[0]} elevation={facing[1]} centerOnBody
+      body={{ name: "Earth", radius: EARTH, texture: "earth", rotation: [1, 0, 0, 0, 1, 0, 0, 0, 1] }} fit={scene.position_km}
+      tracks={[
+        { name: "The last lap", points: [...scene.position_km.slice(Math.max(0, now - lap), now + 1), at], color: "#8fd0ff", width: 1.8 },
+        ...seeing.map((station, index) => ({ name: "Measurement", points: [station.position_km, at], color: "#ffffff", width: 2, legend: index === 0 })),
+        ...rings.map((ring, index) => ({ name: "Where it may be", points: ring.map((point) => point.map((value, axis) => at[axis] + value * size)), color, width: 1.5, legend: index === 0 })),
+      ]}
+      movers={[{ name: "Satellite", points: scene.position_km, color: "#8fd0ff", model: SATELLITE, pixels: 64, chase: true }]}
+      markers={scene.stations.map((station) => ({ name: station.name, at: station.position_km, color: station.tracking[now] ? "#ffffff" : "#ffb35c", shape: station.tracking[now] ? "ring" as const : "dot" as const }))}
+      overlay={<><div className="step-text"><strong>{title}</strong><p>{text}</p></div><Readout items={[["Position known to", metres(known)], ["Time", clock(hour)]]} /></>}
+      note="The view turns with the Earth, so the stations stand still. The bubble is a symbol: it gets one step smaller each time the position is known ten times better. Its true size would be invisible." />
+    <PlaybackBar play={play} name="tracking" label={clock(hour)} events={[...events, ...(data.prediction.hours[data.prediction.hours.length - 1] > data.prediction.tracking_end_h ? [{ frame: scene.hours.findIndex((value) => value >= data.prediction.tracking_end_h), label: "last contact" }] : [])]} />
+  </section>;
+}
 
 /** One row per station; a bar for each pass, shaded by its highest elevation. */
 const PassTimeline = memo(function PassTimeline({ data }: { data: Result }) {
@@ -84,38 +130,38 @@ function Results({ data }: { data: Result }) {
     { name: "Actual error (size)", values: data.prediction.error_rtn_m.map((row) => Math.abs(row[k])), slot: 1 as const },
   ], [data, k]);
   const convergence = useMemo(() => [{ name: "Weighted RMS", values: data.rms_history.map((v) => Math.max(v, 1e-3)), slot: 2 as const }], [data]);
-  const end = data.prediction.hours.length - 1;
-  const endSigma = Math.hypot(...data.prediction.sigma_rtn_m[end]);
-  const endError = Math.hypot(...data.prediction.error_rtn_m[end]);
+  const known = useMemo(() => [{ name: "Position known to", values: data.scene.known_to_m, slot: 1 as const, area: true }], [data]);
+  const end = data.prediction.hours.length - 1, size = (row: number[]) => Math.hypot(...row);
+  const lastIn = data.prediction.hours.findIndex((hour) => hour >= data.prediction.tracking_end_h - 1e-6);
+  const errors = data.prediction.error_rtn_m.map(size), atEnd = size(data.prediction.sigma_rtn_m[lastIn]);
   const consistent = data.final_rms < 1.5;
   const predicting = data.prediction.hours[end] > data.prediction.tracking_end_h + 1e-6;
+  const quiet = plain(data.prediction.hours[end] - data.prediction.tracking_end_h);
   return <>
-    <Takeaway tone={consistent ? "good" : "warn"} title={consistent ? `Orbit fixed to ${metres(data.estimate_error.position_m)} from ${data.measurements} measurements` : `The fit does not match the data: residuals are ${format(data.final_rms, 0)} times the noise`}>
+    <Takeaway tone={consistent ? "good" : "warn"} title={consistent ? `Found: its position is known to about ${metres(atEnd)}` : `Something is missing: the best orbit is still ${metres(Math.max(...errors.slice(0, lastIn + 1)))} off`}>
       {consistent
-        ? <>Starting {format(data.estimate_error.initial_position_m / 1000, 1)} km off, the least-squares fit converged in {data.iterations} iterations. The residuals look like the simulated noise, so the covariance can be trusted.</>
-        : <>The estimator assumes two-body motion while the truth contains a force it does not know. It still finds the best two-body orbit, but the residuals show a pattern and the real error ({metres(data.estimate_error.position_m)}) is far larger than its own uncertainty claims.</>}
-      {predicting ? <> After {format(data.prediction.hours[end] - data.prediction.tracking_end_h, 0)} h without tracking the predicted 1σ uncertainty is {metres(endSigma)}; the actual error is {metres(endError)}.</> : null}
+        ? <>We started {metres(data.estimate_error.initial_position_m)} off. {data.measurements} measurements in {data.passes.length} passes were enough to find the one orbit that fits them all.{predicting ? <> After {quiet} more hours without contact, the uncertainty has grown to {metres(size(data.prediction.sigma_rtn_m[end]))}.</> : null}</>
+        : <>The real satellite feels the Earth’s bulge, but the calculation does not know about it. The measurements miss the best orbit by {plain(data.final_rms)} times their normal error. That is how engineers notice a missing force.</>}
     </Takeaway>
+    <Tracking data={data} />
     <Stats items={[
-      { label: "Measurements", value: format(data.measurements, 0), note: `${data.passes.length} passes over ${data.stations.length} station${data.stations.length > 1 ? "s" : ""}` },
-      { label: "Position error at epoch", value: metres(data.estimate_error.position_m), note: `1σ: ${data.sigma_epoch.position_rtn_m.map((v) => format(v, 2)).join(" / ")} m (R/T/N)` },
-      { label: "Velocity error at epoch", value: format(data.estimate_error.velocity_mm_s, 2), unit: "mm/s", note: `Started at ${format(data.estimate_error.initial_velocity_mm_s / 1000, 1)} m/s` },
-      { label: "Weighted residual RMS", value: format(data.final_rms, 2), note: consistent ? "Near 1: matches the noise" : "Far above 1: model error" },
+      { label: "Known at the last contact", value: metres(atEnd), note: consistent ? `True error then: ${metres(errors[lastIn])}` : `But the true error is ${metres(errors[lastIn])}` },
+      { label: predicting ? `${quiet} hours later` : "At the end", value: metres(size(data.prediction.sigma_rtn_m[end])), note: `True error then: ${metres(errors[end])}` },
+      { label: "Measurements", value: plain(data.measurements), note: `${data.passes.length} passes, ${data.stations.length} station${data.stations.length > 1 ? "s" : ""}` },
+      { label: "Do they fit?", value: consistent ? "Yes" : "No", note: `Misfit ${format(data.final_rms, 2)} times the expected error` },
     ]} />
-    <ChartPanel title="When the stations see the satellite" note={`Each bar is one pass above the elevation mask, darker when it rises higher. The orbit takes ${format(data.orbit_period_min, 1)} minutes; Earth turns underneath, so passes come in groups.`}>
+    <ChartPanel title="How well we know the position" note="Every pass over a station makes the line drop. Between passes it creeps up again. One step on this scale is a factor of ten.">
+      <LineChart title="Uncertainty of the position over time" x={data.scene.hours} series={known} xLabel="Hours after the start" unit="m" log digits={2} formatX={(v) => format(v, 0)} />
+    </ChartPanel>
+    <ChartPanel title="When each station sees the satellite" note={`One lap takes ${plain(data.orbit_period_min)} minutes, but the Earth turns below, so each station gets its passes in groups.`}>
       <PassTimeline data={data} />
     </ChartPanel>
-    <div className="chart-pair">
-      <ChartPanel title="Residuals after the fit" note="Measured minus computed, divided by the noise level. A good fit leaves a structureless band within ±3. Trends or arcs mean the model is missing something.">
-        <ResidualPlot data={data} />
-      </ChartPanel>
-      <ChartPanel title="Convergence" note="Each step solves the linearized problem. The fit starts on a short arc and adds passes; every jump marks new passes joining the fit, which keeps the first steps close to linear.">
-        <LineChart title="Weighted residual RMS per iteration" x={data.rms_history.map((_, i) => i)} series={convergence} xLabel="Iteration" unit="× noise" log digits={3} step formatX={(v) => format(v, 0)} />
-      </ChartPanel>
-    </div>
-    <ChartPanel title="How the knowledge decays" action={<Choice label="Direction" value={axis} onChange={setAxis} options={AXES} />} note="The covariance from the fit, carried forward with the transition matrix, against the estimated orbit’s true error. A consistent fit keeps the green line inside the shaded 3σ band. The band breathes once per orbit; along-track usually grows fastest, because a small error in the orbital period accumulates every revolution. Try the unmodelled J2 preset to see the error leave its envelope.">
-      <LineChart title="Position error and its 3σ envelope" x={data.prediction.hours} series={prediction} xLabel="Hours after epoch" unit="m" zero cursor={data.prediction.tracking_end_h} digits={3} formatX={(v) => format(v, 0)} />
-    </ChartPanel>
+    <details className="panel expert"><summary>Details for specialists: residuals, convergence and error envelope</summary>
+      <h3>Residuals after the fit</h3><ResidualPlot data={data} /><p className="chart-note">Measured minus computed, divided by the noise. A good fit leaves a band without structure inside ±3. Arcs mean that the model is missing something.</p>
+      <h3>Convergence</h3><LineChart title="Weighted residual RMS per iteration" x={data.rms_history.map((_, i) => i)} series={convergence} xLabel="Iteration" unit="× noise" log digits={3} step formatX={(v) => format(v, 0)} /><p className="chart-note">The fit starts on a short arc and adds passes. Every jump marks new passes that join the fit.</p>
+      <h3>Error against its 3σ envelope</h3><Choice label="Direction" value={axis} onChange={setAxis} options={AXES} />
+      <LineChart title="Position error and its 3σ envelope" x={data.prediction.hours} series={prediction} xLabel="Hours after the start" unit="m" zero cursor={data.prediction.tracking_end_h} digits={3} formatX={(v) => format(v, 0)} /><p className="chart-note">Covariance of the full fit, carried forward with the transition matrix. 1σ at the start: {data.sigma_epoch.position_rtn_m.map((v) => format(v, 2)).join(" / ")} m radial, along-track and cross-track.</p>
+    </details>
   </>;
 }
 
@@ -131,19 +177,20 @@ const payload = (v: LabValues) => ({
 const NO_STATIONS = Object.fromEntries(STATION_OPTIONS.map(([key]) => [key, false]));
 
 export function OrbitDeterminationLab() {
-  return <Lab<Result> path="orbit-determination/fit" action="Simulate tracking and fit the orbit" waiting="Tracking and iterating…" payload={payload}
+  return <Lab<Result> path="orbit-determination/fit" action="Track the satellite" waiting="Measuring and fitting…" payload={payload}
     defaults={{ perigee: 500, apogee: 520, inclination: 97.4, raan: 30, argp: 0, anomaly: 0, epoch: "2027-03-01T00:00", tracking: 24, prediction: 24, ...NO_STATIONS, kiruna: true, svalbard: true, measurements: "range-and-rate", range_sigma: 5, rate_sigma: 1, interval: 30, mask: 10, error_km: 5, error_m_s: 5, j2: false, seed: 1 }}
     presets={[
-      { name: "Polar orbit, northern stations", values: {} },
-      { name: "One station in Japan", values: { ...NO_STATIONS, usuda: true, inclination: 51.6, raan: 120 } },
-      { name: "Range only", values: { measurements: "range" } },
-      { name: "Unmodelled J2", values: { j2: true } },
-      { name: "Deep-space network", values: { ...NO_STATIONS, canberra: true, madrid: true, goldstone: true, perigee: 20000, apogee: 20200, inclination: 55, interval: 120 } },
+      { name: "Two stations in the north", values: {} },
+      { name: "Only one station", values: { ...NO_STATIONS, usuda: true, inclination: 51.6, raan: 120 } },
+      { name: "Only distance measured", values: { measurements: "range" } },
+      { name: "A force we forgot", values: { j2: true } },
+      { name: "High orbit, three big dishes", values: { ...NO_STATIONS, canberra: true, madrid: true, goldstone: true, perigee: 20000, apogee: 20200, inclination: 55, interval: 120 } },
     ]}
     groups={[
-      { title: "Orbit", fields: [{ key: "perigee", label: "Perigee altitude", unit: "km", min: 150, max: 40000 }, { key: "apogee", label: "Apogee altitude", unit: "km", min: 150, max: 40000 }, { key: "inclination", label: "Inclination", unit: "deg", min: 0, max: 180 }, { key: "raan", label: "Ascending node", unit: "deg", min: -360, max: 360 }, { key: "argp", label: "Argument of perigee", unit: "deg", min: -360, max: 360 }, { key: "anomaly", label: "True anomaly", unit: "deg", min: -360, max: 360 }, { key: "epoch", label: "Epoch", unit: "UTC", kind: "datetime" }] },
-      { title: "Stations", fields: STATION_OPTIONS.map(([key, label]) => ({ key, label, kind: "check" as const })) },
-      { title: "Tracking", fields: [{ key: "tracking", label: "Tracking span", unit: "h", min: 1, max: 72 }, { key: "prediction", label: "Prediction after", unit: "h", min: 0, max: 96 }, { key: "measurements", label: "Measurements", kind: "select", options: [["range-and-rate", "Range and range rate"], ["range", "Range only"], ["range-rate", "Range rate only"]], wide: true }, { key: "j2", label: "Truth includes J2", kind: "check", hint: "The estimator does not" }] },
-      { title: "Noise and first guess", advanced: true, fields: [{ key: "range_sigma", label: "Range noise, 1σ", unit: "m", min: 0.01, max: 1000 }, { key: "rate_sigma", label: "Range-rate noise, 1σ", unit: "mm/s", min: 0.001, max: 1000 }, { key: "interval", label: "Sample interval", unit: "s", min: 5, max: 600 }, { key: "mask", label: "Elevation mask", unit: "deg", min: 0, max: 45 }, { key: "error_km", label: "First-guess error", unit: "km", min: 0, max: 100 }, { key: "error_m_s", label: "First-guess error", unit: "m/s", min: 0, max: 100 }, { key: "seed", label: "Noise seed", min: 0, max: 1000000 }] },
+      { title: "Stations on the ground", fields: STATION_OPTIONS.map(([key, label]) => ({ key, label, kind: "check" as const })) },
+      { title: "Time", fields: [{ key: "tracking", label: "Track it for", unit: "h", min: 1, max: 72 }, { key: "prediction", label: "Then only predict", unit: "h", min: 0, max: 96 }] },
+      { title: "Measuring", fields: [{ key: "measurements", label: "What is measured", kind: "select", options: [["range-and-rate", "Distance and its change"], ["range", "Only the distance"], ["range-rate", "Only the change of distance"]], wide: true }, { key: "range_sigma", label: "Distance error", unit: "m", min: 0.01, max: 1000 }, { key: "rate_sigma", label: "Speed error", unit: "mm/s", min: 0.001, max: 1000 }, { key: "j2", label: "Forget the Earth’s bulge", kind: "check", hint: "The real orbit feels it, the calculation does not" }] },
+      { title: "Orbit", advanced: true, fields: [{ key: "perigee", label: "Perigee altitude", unit: "km", min: 150, max: 40000 }, { key: "apogee", label: "Apogee altitude", unit: "km", min: 150, max: 40000 }, { key: "inclination", label: "Inclination", unit: "deg", min: 0, max: 180 }, { key: "raan", label: "Ascending node", unit: "deg", min: -360, max: 360 }, { key: "argp", label: "Argument of perigee", unit: "deg", min: -360, max: 360 }, { key: "anomaly", label: "True anomaly", unit: "deg", min: -360, max: 360 }, { key: "epoch", label: "Epoch", unit: "UTC", kind: "datetime" }] },
+      { title: "More settings", advanced: true, fields: [{ key: "interval", label: "Sample interval", unit: "s", min: 5, max: 600 }, { key: "mask", label: "Elevation mask", unit: "deg", min: 0, max: 45 }, { key: "error_km", label: "First-guess error", unit: "km", min: 0, max: 100 }, { key: "error_m_s", label: "First-guess error", unit: "m/s", min: 0, max: 100 }, { key: "seed", label: "Noise seed", min: 0, max: 1000000 }] },
     ]}>{(data) => <Results data={data} />}</Lab>;
 }

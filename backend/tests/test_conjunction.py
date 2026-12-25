@@ -150,3 +150,16 @@ def test_route():
         client.post("/api/v1/conjunction/assess", json={"primary_sigma_m": [1, 2]}).status_code
         == 422
     )
+
+
+def test_close_up_keeps_the_miss_and_the_cloud_sizes(result):
+    scene = result["close_up"]
+    distance = np.linalg.norm(scene["other_km"], axis=1)
+    assert distance.min() * 1000 == pytest.approx(result["miss_distance_m"], abs=0.5)
+    step = np.diff(scene["other_km"], axis=0)[0] / np.diff(scene["seconds"])[0]
+    assert np.linalg.norm(step) == pytest.approx(result["relative_speed_km_s"], rel=1e-3)
+    # Own errors are 10, 80 and 8 m (radial, along, cross), so three sigma reaches 240 m along.
+    own = np.abs(np.concatenate(scene["own_cloud_km"]))
+    assert own.max(axis=0) * 1000 == pytest.approx([240, 24, 30], rel=0.03)
+    after = np.linalg.norm(scene["other_after_burn_km"], axis=1).min() * 1000
+    assert after == pytest.approx(result["maneuver"]["chosen"]["exact_miss_distance_m"], rel=0.02)

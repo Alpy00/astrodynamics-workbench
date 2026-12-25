@@ -3,7 +3,7 @@
 import {
   AlertCircle,
   CheckCircle2,
-  Flame,
+
   Gauge,
   LoaderCircle,
   Orbit,
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
+import { Choice, Readout } from "@/components/lab";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { SpaceScene, type SceneTrack } from "@/components/space-scene";
 import { analyzeManeuvers, BurnEvent, ManeuverAnalysis } from "@/lib/api";
@@ -41,14 +42,13 @@ function duration(seconds: number): string {
   return `${number(seconds / 60, 2)} min`;
 }
 
-function ManeuverGeometry({
-  result,
-  bodyName,
-  view,
-}: {
+const VIEWS = [["hohmann", "Hohmann"], ["bielliptic", "Bi-elliptic"], ["plane-change", "Plane change"], ["combined", "Combined"]] as const;
+
+function ManeuverGeometry({ result, bodyName, view, onView }: {
   result: ManeuverAnalysis;
   bodyName: string;
   view: GeometryView;
+  onView: (view: GeometryView) => void;
 }) {
   const timeline = useMemo<AnimationTimeline>(() => {
     const geometry = result.geometry;
@@ -118,13 +118,8 @@ function ManeuverGeometry({
   const texture = getBodyPreset(bodyName)?.texture ?? "custom";
 
   return (
-    <div className="stage">
-      <div className={`burn-hud ${activeBurn ? "firing" : ""}`}>
-        <div className="burn-state"><Flame size={18} /><span>{activeBurn ? `Burn ${activeBurn.number} of ${timeline.burns.length}` : "Coasting"}</span><strong>{activeBurn?.label ?? "Engine off"}</strong></div>
-        <div><span>This burn</span><strong>{activeBurn ? `${number(activeBurn.delta_v_km_s)} km/s` : "—"}</strong></div>
-        <div><span>Direction</span><strong>{activeBurn?.direction ?? "—"}</strong></div>
-        <div><span>Δv used so far</span><strong>{number(cumulativeDeltaV)} km/s</strong></div>
-      </div>
+    <section className="stage">
+      <header><h2>Transfer and plane study</h2><Choice label="Maneuver" value={view} onChange={onView} options={VIEWS} /></header>
       <SpaceScene label={`${view} maneuver geometry`} frame={frame} top={!inclined} elevation={24} tracks={tracks}
         body={result.central_body_radius_km === null ? undefined : { name: bodyName, radius: result.central_body_radius_km, texture, ...(texture === "sun" ? { glow: "#ffcc66" } : {}) }}
         movers={[{ name: "Spacecraft", points: timeline.path, color: activeBurn ? "#ffb35c" : "#cfec92", ship: true, label: !activeBurn }]}
@@ -132,9 +127,14 @@ function ManeuverGeometry({
           ...(activeBurn ? [{ name: "", at: timeline.path[activeBurn.frame], color: "#ffb35c", shape: "flash" as const, label: false }] : []),
           ...timeline.burns.map((burn) => ({ name: `Burn ${burn.number}: ${number(burn.delta_v_km_s, 3)} km/s`, at: timeline.path[burn.frame], color: "#ffb35c", shape: "ring" as const })),
         ]}
+        overlay={<Readout items={[
+          [activeBurn ? `Burn ${activeBurn.number} of ${timeline.burns.length}` : "Engine off", <span key="state" className={activeBurn ? "firing" : undefined}>{activeBurn?.label ?? "Coasting"}</span>],
+          ...(activeBurn ? [["Push direction", activeBurn.direction], ["This burn", `${number(activeBurn.delta_v_km_s)} km/s`]] as [string, string][] : []),
+          ["Δv used so far", `${number(cumulativeDeltaV)} km/s`],
+        ]} />}
         note="Orbits and the central body share one scale. Playback pauses at each burn and is not in real time." />
       <PlaybackBar play={play} name="maneuver animation" label={`${Math.round(frame / Math.max(1, play.last) * 100)}%`} events={timeline.burns.map((burn) => ({ frame: burn.frame, label: `Burn ${burn.number}` }))} />
-    </div>
+    </section>
   );
 }
 
@@ -226,19 +226,10 @@ export function ManeuverAnalysisTool() {
           </fieldset>
         </form>
 
-        <div className="panel maneuver-intro-panel">
-          {!result && !error ? <div className="empty-analysis"><Orbit size={31} /><h3>Compare cost, time, and geometry</h3><p>Run the study to identify the lower-Δv transfer, inspect plane-change placement, and optimize a combined maneuver.</p></div> : null}
+        <div className="maneuver-view">
+          {!result && !error ? <div className="panel empty-analysis"><Orbit size={31} /><h3>Compare cost, time, and geometry</h3><p>Run the study to identify the lower-Δv transfer, inspect plane-change placement, and optimize a combined maneuver.</p></div> : null}
           {error ? <div className="error-banner" role="alert"><AlertCircle size={17} /><span>{error}</span></div> : null}
-          {result ? <>
-        <section className="maneuver-live-plot">
-          <div className="panel-heading"><h2>Transfer and plane study</h2></div>
-          <div className="geometry-view-buttons">
-            {(["hohmann", "bielliptic", "plane-change", "combined"] as const).map((option) => <button key={option} type="button" aria-pressed={view === option} className={view === option ? "active" : ""} onClick={() => setView(option)}>{option === "plane-change" ? "Plane change" : option === "bielliptic" ? "Bi-elliptic" : option === "combined" ? "Combined" : "Hohmann"}</button>)}
-          </div>
-          <ManeuverGeometry key={`${view}-${JSON.stringify(result.bielliptic)}-${resultBody}-${result.combined.total_delta_v_km_s}`} result={result} bodyName={resultBody} view={view} />
-        </section>
-
-</> : null}
+          {result ? <ManeuverGeometry key={`${view}-${JSON.stringify(result.bielliptic)}-${resultBody}-${result.combined.total_delta_v_km_s}`} result={result} bodyName={resultBody} view={view} onView={setView} /> : null}
         </div>
       </section>
 

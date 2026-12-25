@@ -1,10 +1,13 @@
 "use client";
 
-import { Box, Minus, Plus, ScanLine } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { Crosshair, Minus, Plus, RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import type { BodyTextureKind } from "@/lib/body-presets";
-import { paintSphere, prepareEarth, type Camera } from "@/lib/sphere";
+import { ExpandButton } from "@/components/expand-button";
+import { getBodyPreset, type BodyTextureKind } from "@/lib/body-presets";
+import type { CraftModel } from "@/lib/craft-models";
+import { drawGlobe, onSurfaceReady } from "@/lib/globe-view";
+import { attachView } from "@/lib/view-input";
 
 type Vec = number[];
 export interface SceneTrack {
@@ -15,37 +18,57 @@ export interface SceneTrack {
   colors?: string[];
   legend?: boolean;
 }
-export interface SceneMover { name: string; points: Vec[]; color: string; size?: number; ship?: boolean; label?: boolean }
+export interface SceneMover {
+  name: string; points: Vec[]; color: string; size?: number; ship?: boolean; label?: boolean;
+  /** Planets and the Moon become globes by name once they are large enough on screen. Other bodies need these two. */
+  radius?: number; texture?: BodyTextureKind;
+  /** Offer a camera that flies behind this mover with the horizon level. */
+  chase?: boolean;
+  /** Leave this mover out of the list of things to follow. */
+  follow?: boolean;
+  /**
+   * A solid model instead of a dot, at true size but never smaller than `pixels` across.
+   * `pose` gives its forward, left and up directions. Without it the craft flies nose first.
+   */
+  model?: CraftModel; pixels?: number; pose?: Vec[];
+  /** Draw nothing, for example when the camera sits inside this craft. */
+  hidden?: boolean;
+}
 export interface SceneMarker { name: string; at: Vec; color: string; shape?: "dot" | "ring" | "diamond" | "flash"; label?: boolean }
 export interface SceneArrow { from: Vec; to: Vec; color: string; label?: string }
 export interface SceneBody {
   name: string; radius: number; texture: BodyTextureKind; light?: Vec; glow?: string;
   /** Smallest drawn radius in pixels. Used when true scale would be invisible. */
   minimum?: number; rings?: boolean;
+  /** Body-fixed to scene rotation, row-major, for the frame on screen. */
+  rotation?: number[];
 }
 export interface SpaceSceneProps {
   label: string; frame?: number; tracks?: SceneTrack[]; movers?: SceneMover[]; markers?: SceneMarker[]; arrows?: SceneArrow[];
-  body?: SceneBody; fit?: Vec[]; centerOnBody?: boolean; azimuth?: number; elevation?: number; tall?: boolean;
+  body?: SceneBody; fit?: Vec[]; centerOnBody?: boolean;
+  /** Frame only the `fit` points, even when the body then fills the background. */
+  closeUp?: boolean; azimuth?: number; elevation?: number; tall?: boolean;
+  /** Extra azimuth and elevation (deg) that may change with every frame, for example to keep a
+   *  ship on the near side of its planet. The user's own turning adds to it. */
+  swing?: [number, number];
   overlay?: ReactNode; note?: ReactNode; top?: boolean; unit?: "km" | "m";
+  /** Mover to follow when the view opens. Add "/chase" to fly behind it. */
+  follow?: string; zoom?: number;
+  /** Hide the scale bar where the picture has no true lengths. */
+  scaleBar?: boolean;
 }
 
-const STARS = Array.from({ length: 230 }, (_, index) => {
-  const z = 1 - 2 * (index + 0.5) / 230;
-  const angle = index * Math.PI * (3 - Math.sqrt(5)) + (index * 37 % 17) / 6;
-  const ring = Math.sqrt(1 - z * z);
-  return [ring * Math.cos(angle), ring * Math.sin(angle), z, index % 23 === 0 ? 1.7 : index % 5 === 0 ? 1.15 : 0.75];
-});
 const AU = 149597870.7;
+const STARS = Array.from({ length: 2600 }, (_, index) => {
+  const noise = (salt: number) => { const x = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const z = 2 * noise(1) - 1, angle = noise(2) * 2 * Math.PI, ring = Math.sqrt(1 - z * z), size = noise(3);
+  return [ring * Math.cos(angle), ring * Math.sin(angle), z, size > 0.97 ? 1.9 : size > 0.8 ? 1.3 : 0.9, size > 0.97 ? 0.95 : 0.2 + 0.45 * noise(4)];
+});
 
-function cameraFor(azimuth: number, elevation: number): Camera {
-  const [a, e] = [azimuth, elevation].map((value) => value * Math.PI / 180);
-  return {
-    right: [-Math.sin(a), Math.cos(a), 0],
-    up: [-Math.sin(e) * Math.cos(a), -Math.sin(e) * Math.sin(a), Math.cos(e)],
-    toward: [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)],
-  };
-}
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const plus = (a: Vec, b: Vec, scale = 1) => [a[0] + b[0] * scale, a[1] + b[1] * scale, a[2] + b[2] * scale];
+const cross = (a: Vec, b: Vec) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: Vec) => { const size = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / size, a[1] / size, a[2] / size]; };
 
 /** Interpolate between neighbouring API samples for smooth motion. */
 export function sampleAt(points: Vec[], frame: number): Vec {
@@ -55,47 +78,185 @@ export function sampleAt(points: Vec[], frame: number): Vec {
   return points[index].map((value, axis) => value + (next[axis] - value) * mix);
 }
 
-function scaleLabel(distance: number, unit: "km" | "m"): string {
+function scaleLabel(distance: number, unitName: "km" | "m"): string {
   if (distance >= AU * 0.09) return `${Number((distance / AU).toPrecision(2))} au`;
-  if (unit === "m" && distance < 1) return `${Math.round(distance * 1000)} m`;
+  if (unitName === "m" && distance < 1) return `${Math.round(distance * 1000)} m`;
+  if (distance < 1) return `${Number((distance * 1000).toPrecision(2))} m`;
   return `${distance.toLocaleString("en-US")} km`;
 }
 
-interface Painter { scene: SpaceSceneProps; azimuth: number; elevation: number; zoom: number }
-interface SphereCache { key: string; canvas: HTMLCanvasElement }
+interface View { azimuth: number; elevation: number; zoom: number; shift: Vec }
+interface Lens { eye: Vec; target: Vec; right: Vec; up: Vec; toward: Vec; focal: number; scale: number; centre: [number, number] }
+interface Frame { width: number; height: number; ratio: number; inset: number }
+interface Bounds { center: Vec; radius: number; scale: (frame: Frame) => number }
+interface Hit { name: string; x: number; y: number; size: number }
+const EAST = [1, 0, 0], NORTH = [0, 0, 1];
 
-function paint(ctx: CanvasRenderingContext2D, width: number, height: number, ratio: number, { scene, azimuth, elevation, zoom }: Painter, bounds: { center: Vec; radius: number }, sphere: SphereCache) {
-  const { tracks = [], movers = [], markers = [], arrows = [], body, frame = 0, unit = "km" } = scene;
-  const camera = cameraFor(azimuth, elevation);
-  const scale = Math.min(width * 0.62, height) / 2 * 0.88 / bounds.radius * zoom;
-  const project = (point: Vec): [number, number, number] => {
-    const p = [point[0] - bounds.center[0], point[1] - bounds.center[1], point[2] - bounds.center[2]];
-    return [width / 2 + dot(p, camera.right) * scale, height / 2 - dot(p, camera.up) * scale, dot(point, camera.toward)];
+/** Camera axes from two angles, measured from `ahead` about `pole`. */
+function axes(azimuth: number, elevation: number, ahead: Vec = EAST, pole: Vec = NORTH) {
+  const [a, e] = [azimuth, elevation].map((value) => value * Math.PI / 180);
+  const side = cross(pole, ahead);
+  const mix = (x: number, y: number, z: number) => [0, 1, 2].map((axis) => ahead[axis] * x + side[axis] * y + pole[axis] * z);
+  return {
+    right: mix(-Math.sin(a), Math.cos(a), 0),
+    up: mix(-Math.sin(e) * Math.cos(a), -Math.sin(e) * Math.sin(a), Math.cos(e)),
+    toward: mix(Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)),
+  };
+}
+
+/** Forward, left and up directions of a craft that flies nose first with its top away from the body. */
+function flightPose(points: Vec[], now: number): Vec[] {
+  const at = sampleAt(points, now), last = points.length - 1;
+  const up = Math.hypot(...at) > 0 ? unit(at) : NORTH;
+  const step = plus(sampleAt(points, Math.min(last, now + 1.5)), sampleAt(points, Math.max(0, now - 1.5)), -1);
+  const flat = plus(step, up, -dot(step, up));
+  const ahead = Math.hypot(...flat) > 1e-9 ? unit(flat) : unit(cross(Math.abs(up[2]) > 0.95 ? EAST : NORTH, up));
+  return [ahead, cross(up, ahead), up];
+}
+
+const chased = (focus: string) => focus.endsWith("/chase");
+function focusPoint(scene: SpaceSceneProps, focus: string, bounds: Bounds): Vec {
+  if (focus === "@body") return [0, 0, 0];
+  const mover = scene.movers?.find((item) => item.name === focus.replace("/chase", ""));
+  return mover ? sampleAt(mover.points, scene.frame ?? 0) : bounds.center;
+}
+
+function lensFor(scene: SpaceSceneProps, view: View, focus: string, bounds: Bounds, frame: Frame): Lens {
+  const point = focusPoint(scene, focus, bounds);
+  let turned = axes(view.azimuth, view.elevation);
+  if (chased(focus)) {
+    // Local axes of the followed craft: up is away from the body, ahead is the direction of travel.
+    const points = scene.movers?.find((item) => `${item.name}/chase` === focus)?.points ?? [point];
+    const [ahead, , pole] = flightPose(points, scene.frame ?? 0);
+    turned = axes(view.azimuth, view.elevation, ahead, pole);
+  }
+  const target = plus(point, view.shift);
+  const scale = bounds.scale(frame) * view.zoom;
+  const focal = 2 * frame.height;
+  let distance = focal / scale;
+  const { body } = scene;
+  let eye = plus(target, turned.toward, distance);
+  if (body && !body.glow) {
+    // Never put the camera inside the body: back out along the line of sight until it is outside.
+    const limit = body.radius * 1.004;
+    const along = dot(target, turned.toward), gap = along * along - (dot(target, target) - limit * limit);
+    if (Math.hypot(...eye) < limit && gap > 0) distance = Math.max(distance, -along + Math.sqrt(gap));
+    eye = plus(target, turned.toward, distance);
+  }
+  return { eye, target, ...turned, focal: distance * scale, scale, centre: [frame.width / 2, frame.inset + (frame.height - frame.inset) / 2] };
+}
+
+interface Globe { at: Vec; radius: number; pixels: number; x: number; y: number }
+
+function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceSceneProps, lens: Lens): Hit[] {
+  const { width, height, ratio } = frame;
+  const { tracks = [], movers = [], markers = [], arrows = [], body, frame: now = 0, unit: unitName = "km" } = scene;
+  const { eye, right, up, toward, focal, scale, centre } = lens;
+  const near = focal / scale * 0.02;
+  const place = (point: Vec): [number, number, number] => {
+    const p = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
+    const depth = -dot(p, toward);
+    const size = focal / Math.max(depth, near);
+    return [centre[0] + dot(p, right) * size, centre[1] - dot(p, up) * size, depth];
   };
   ctx.clearRect(0, 0, width, height);
-  for (const [x, y, z, size] of STARS) {
-    const star = [x, y, z];
-    if (dot(star, camera.toward) > 0) continue;
-    ctx.globalAlpha = size > 1.5 ? 0.85 : size > 1 ? 0.5 : 0.3;
-    ctx.fillStyle = "#dcebf5";
-    ctx.beginPath();
-    ctx.arc(width / 2 + dot(star, camera.right) * width * 0.6, height / 2 - dot(star, camera.up) * width * 0.6, size, 0, 7);
-    ctx.fill();
+  // Stars sit at infinity, so they only answer to the direction of view.
+  ctx.fillStyle = "#dcebf5";
+  for (const [x, y, z, size, bright] of STARS) {
+    const depth = -(x * toward[0] + y * toward[1] + z * toward[2]);
+    if (depth < 0.55) continue;
+    const reach = 1.15 * Math.max(width, height) / depth;
+    const [sx, sy] = [centre[0] + (x * right[0] + y * right[1] + z * right[2]) * reach, centre[1] - (x * up[0] + y * up[1] + z * up[2]) * reach];
+    if (sx < 0 || sy < 0 || sx > width || sy > height) continue;
+    ctx.globalAlpha = bright;
+    ctx.fillRect(sx, sy, size, size);
   }
   ctx.globalAlpha = 1;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  const projected = tracks.map((track) => track.points.map(project));
-  function stroke(points: [number, number, number][], color: string, size: number, opacity: number, front: boolean | null, dash: number[] = []) {
+  const globes: Globe[] = [];
+  function globe(at: Vec, trueRadius: number, minimum: number): Globe {
+    const [x, y, depth] = place(at);
+    const size = focal / Math.max(depth, near);
+    const radius = Math.max(trueRadius, minimum / size);
+    const item = { at, radius, pixels: radius * size, x, y };
+    if (depth > -trueRadius) globes.push(item);
+    return item;
+  }
+  /** True when a globe stands between the camera and the point. */
+  function hidden(point: Vec, slack = 0.997): boolean {
+    const d = plus(point, eye, -1);
+    const a = dot(d, d);
+    return globes.some(({ at, radius }) => {
+      const limit = radius * slack;
+      const e = plus(eye, at, -1), b = dot(e, d), gap = b * b - a * (dot(e, e) - limit * limit);
+      if (gap <= 0) return false;
+      const t = (-b - Math.sqrt(gap)) / a;
+      return t > 0 && t < 1 - 1e-9;
+    });
+  }
+
+  const placed = movers.filter((mover) => !mover.hidden).map((mover) => {
+    const at = sampleAt(mover.points, now);
+    const known = getBodyPreset(mover.name);
+    const real = mover.texture && mover.radius ? { radius: mover.radius, texture: mover.texture } : known ? { radius: known.meanRadiusKm, texture: known.texture } : null;
+    return { mover, at, texture: real?.texture, ball: real ? globe(at, real.radius, mover.size ?? 5) : null };
+  });
+  const central = body ? globe([0, 0, 0], body.radius, body.minimum ?? 3) : null;
+  const light = body?.light ? unit(body.light) : unit([0, 1, 2].map((axis) => -0.55 * right[axis] + 0.5 * up[axis] + 0.67 * toward[axis]));
+  function ring(front: boolean) {
+    if (!body?.rings || !central) return;
+    for (let step = 0; step < 14; step += 1) {
+      const radius = body.radius * (1.25 + 1.05 * step / 13);
+      const color = ["#aa9777", "#e3d3ad", "#7b6b57", "#d8c9a7"][step % 4];
+      const loop = Array.from({ length: 121 }, (_, index) => [radius * Math.cos(index * Math.PI / 60), radius * Math.sin(index * Math.PI / 60), 0]);
+      stroke(loop, color, Math.max(1, central.pixels * 0.07), 0.6, [], front ? "visible" : "covered");
+    }
+  }
+  function ball(item: Globe, texture: BodyTextureKind, rotation?: number[]) {
+    // A central star lights its planets from where it stands.
+    const lit = body?.glow ? unit(item.at.map((value) => -value)) : light;
+    drawGlobe(ctx, {
+      kind: texture, eye: [0, 1, 2].map((axis) => (eye[axis] - item.at[axis]) / item.radius), right, up, toward, focal, centre,
+      width, height, ratio, rotation, light: lit, ambient: body?.light || body?.glow ? 0.07 : 0.2,
+    });
+  }
+
+  /** Draw a line in space, cut exactly where a globe covers it. */
+  function stroke(points: Vec[], color: string, size: number, opacity: number, dash: number[] = [], show: "visible" | "covered" = "visible") {
+    const want = show === "covered";
     ctx.beginPath();
     let open = false;
+    let before = points[0], beforeSeen = globes.length ? hidden(before) === want : !want, beforeAt = place(before);
     for (let index = 1; index < points.length; index += 1) {
-      const [a, b] = [points[index - 1], points[index]];
-      if (front !== null && (a[2] + b[2] >= 0) !== front) { open = false; continue; }
-      if (!open) ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      open = true;
+      const next = points[index];
+      const seen = globes.length ? hidden(next) === want : !want;
+      const at = place(next);
+      let [from, to] = [beforeAt, at];
+      let drawn = beforeSeen || seen;
+      if (drawn && beforeSeen !== seen) {
+        let [a, b] = [before, next];
+        for (let step = 0; step < 7; step += 1) {
+          const middle = plus(a, plus(b, a, -1), 0.5);
+          if ((hidden(middle) === want) === beforeSeen) a = middle; else b = middle;
+        }
+        if (beforeSeen) to = place(a); else from = place(b);
+      }
+      if (from[2] < near || to[2] < near) {
+        if (from[2] < near && to[2] < near) drawn = false;
+        else {
+          const [a, b] = [before, next];
+          const cut = plus(a, plus(b, a, -1), (near * 1.01 - from[2]) / (to[2] - from[2]));
+          if (from[2] < near) { from = place(cut); open = false; } else to = place(cut);
+        }
+      }
+      if (drawn) {
+        if (!open || !beforeSeen) ctx.moveTo(from[0], from[1]);
+        ctx.lineTo(to[0], to[1]);
+      }
+      open = drawn && seen && at[2] >= near;
+      before = next; beforeSeen = seen; beforeAt = at;
     }
     ctx.setLineDash(dash);
     ctx.strokeStyle = color;
@@ -105,40 +266,19 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, rat
     ctx.globalAlpha = 1;
     ctx.setLineDash([]);
   }
-  function drawTracks(front: boolean | null) {
-    tracks.forEach((track, number) => {
-      const points = projected[number];
-      const size = track.width ?? 2;
-      if (track.colors) {
-        let begin = 0;
-        for (let index = 1; index <= points.length; index += 1) {
-          if (index < points.length && track.colors[index] === track.colors[begin]) continue;
-          stroke(points.slice(Math.max(0, begin - 1), index), track.colors[begin], size, track.trail ? 0.5 : 0.95, front);
-          begin = index;
-        }
-      } else {
-        stroke(points, track.color, size, track.trail ? 0.36 : track.dash ? 0.75 : 0.9, front, track.dash);
-      }
-      if (track.trail && frame > 0) {
-        const flown = points.slice(0, Math.floor(frame) + 1);
-        flown.push(project(sampleAt(track.points, frame)));
-        stroke(flown, track.color, size + 6, 0.13, front);
-        if (!track.colors) stroke(flown, track.color, size + 0.9, 1, front);
-        else {
-          let begin = 0;
-          for (let index = 1; index <= flown.length; index += 1) {
-            if (index < flown.length && track.colors[index] === track.colors[begin]) continue;
-            stroke(flown.slice(Math.max(0, begin - 1), index), track.colors[begin], size + 1.4, 1, front);
-            begin = index;
-          }
-        }
-      }
-    });
+  function painted(points: Vec[], colors: string[], size: number, opacity: number) {
+    let begin = 0;
+    for (let index = 1; index <= points.length; index += 1) {
+      if (index < points.length && colors[index] === colors[begin]) continue;
+      const piece = points.slice(Math.max(0, begin - 1), index);
+      if (piece.length > 1) stroke(piece, colors[begin], size, opacity);
+      begin = index;
+    }
   }
 
   const occupied: number[][] = [];
   function label(text: string, x: number, y: number, gap: number, color: string) {
-    ctx.font = "600 12.5px 'Helvetica Neue', Arial, sans-serif";
+    ctx.font = "600 13px 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif";
     const size = ctx.measureText(text).width;
     const places = [[x + gap, y + 4], [x - gap - size, y + 4], [x - size / 2, y - gap - 4], [x - size / 2, y + gap + 13], [x + gap, y - gap - 6], [x + gap, y + gap + 14]];
     const free = places.find(([left, base]) => left > 4 && left + size < width - 4 && base > 14 && base < height - 6
@@ -152,69 +292,44 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, rat
     ctx.fillText(text, free[0], free[1]);
   }
 
-  const split = body ? true : null;
-  if (body) drawTracks(false);
-  else drawTracks(null);
-  let bodyPixels = 0;
-  if (body) {
-    const [x, y] = project([0, 0, 0]);
-    bodyPixels = Math.max(body.minimum ?? 3, body.radius * scale);
-    if (body.glow) {
-      const glow = ctx.createRadialGradient(x, y, bodyPixels * 0.6, x, y, bodyPixels * 6);
-      glow.addColorStop(0, `${body.glow}88`);
-      glow.addColorStop(0.3, `${body.glow}2b`);
-      glow.addColorStop(1, `${body.glow}00`);
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(x, y, bodyPixels * 6, 0, 7);
-      ctx.fill();
-      const face = ctx.createRadialGradient(x, y, 0, x, y, bodyPixels);
-      face.addColorStop(0, "#fffbe8");
-      face.addColorStop(0.65, body.glow);
-      face.addColorStop(1, "#f59c38");
-      ctx.fillStyle = face;
-      ctx.beginPath();
-      ctx.arc(x, y, bodyPixels, 0, 7);
-      ctx.fill();
-    } else if (bodyPixels < 1400) {
-      const light = body.light ?? [
-        -0.55 * camera.right[0] + 0.5 * camera.up[0] + 0.67 * camera.toward[0],
-        -0.55 * camera.right[1] + 0.5 * camera.up[1] + 0.67 * camera.toward[1],
-        -0.55 * camera.right[2] + 0.5 * camera.up[2] + 0.67 * camera.toward[2],
-      ];
-      const size = Math.max(8, Math.min(560, Math.round(bodyPixels * 2 * Math.min(ratio, 1.5) / 4) * 4));
-      const key = [body.texture, size, azimuth.toFixed(1), elevation.toFixed(1), ...light.map((value) => value.toFixed(2)), sphere.canvas.dataset.map ?? ""].join("|");
-      if (sphere.key !== key) {
-        paintSphere(sphere.canvas, body.texture, camera, light, size);
-        sphere.key = key;
+  ring(false);
+  // Below a few pixels a photograph is only a dark speck, so a plain bright dot stands in.
+  const drawings: { depth: number; draw: () => void }[] = placed.flatMap(({ texture, ball: item }) => item && texture && item.pixels >= 9
+    ? [{ depth: Math.hypot(...plus(eye, item.at, -1)), draw: () => ball(item, texture) }] : []);
+  if (body && central) drawings.push({
+    depth: Math.hypot(...eye),
+    draw: () => {
+      if (!body.glow) { ball(central, body.texture, body.rotation); return; }
+      const { x, y, pixels } = central;
+      for (const [reach, stops] of [[6, [[0, `${body.glow}88`], [0.3, `${body.glow}2b`], [1, `${body.glow}00`]]], [1, [[0, "#fffbe8"], [0.65, body.glow], [1, "#f59c38"]]]] as const) {
+        const glow = ctx.createRadialGradient(x, y, reach === 6 ? pixels * 0.6 : 0, x, y, pixels * reach);
+        for (const [stop, color] of stops) glow.addColorStop(stop, color);
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(x, y, pixels * reach, 0, 7); ctx.fill();
       }
-      const haze = ctx.createRadialGradient(x, y, bodyPixels * 0.96, x, y, bodyPixels * 1.14);
-      haze.addColorStop(0, "#9cd1f03d");
-      haze.addColorStop(1, "#9cd1f000");
-      ctx.fillStyle = haze;
-      ctx.beginPath();
-      ctx.arc(x, y, bodyPixels * 1.14, 0, 7);
-      ctx.fill();
-      ctx.imageSmoothingQuality = "high";
-      const ring = (front: boolean) => {
-        for (let step = 0; step < 14; step += 1) {
-          const radius = body.radius * (1.25 + 1.05 * step / 13);
-          const points = Array.from({ length: 91 }, (_, index) => project([radius * Math.cos(index * Math.PI / 45), radius * Math.sin(index * Math.PI / 45), 0]));
-          stroke(points, ["#aa9777", "#e3d3ad", "#7b6b57", "#d8c9a7"][step % 4], Math.max(1, bodyPixels * 0.07), 0.6, front);
-        }
-      };
-      if (body.rings) ring(false);
-      ctx.drawImage(sphere.canvas, x - bodyPixels, y - bodyPixels, bodyPixels * 2, bodyPixels * 2);
-      if (body.rings) ring(true);
+    },
+  });
+  for (const item of drawings.sort((a, b) => b.depth - a.depth)) item.draw();
+  ring(true);
+
+  for (const track of tracks) {
+    if (track.points.length < 2) continue;
+    const size = track.width ?? 2;
+    if (track.colors) painted(track.points, track.colors, size, track.trail ? 0.5 : 0.95);
+    else stroke(track.points, track.color, size, track.trail ? 0.36 : track.dash ? 0.75 : 0.9, track.dash);
+    if (track.trail && now > 0) {
+      const flown = [...track.points.slice(0, Math.floor(now) + 1), sampleAt(track.points, now)];
+      stroke(flown, track.color, size + 6, 0.13);
+      if (track.colors) painted(flown, track.colors, size + 1.4, 1);
+      else stroke(flown, track.color, size + 0.9, 1);
     }
   }
-  if (split) drawTracks(true);
 
   for (const arrow of arrows) {
-    const [x0, y0] = project(arrow.from);
-    const [x1, y1] = project(arrow.to);
+    const [x0, y0, z0] = place(arrow.from);
+    const [x1, y1, z1] = place(arrow.to);
     const size = Math.hypot(x1 - x0, y1 - y0);
-    if (size < 6) continue;
+    if (size < 6 || z0 < near || z1 < near) continue;
     const [ux, uy] = [(x1 - x0) / size, (y1 - y0) / size];
     ctx.strokeStyle = ctx.fillStyle = arrow.color;
     ctx.lineWidth = 2.4;
@@ -229,20 +344,9 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, rat
     ctx.fill();
     if (arrow.label) label(arrow.label, x1, y1, 10, arrow.color);
   }
-  const hidden = (point: Vec, x: number, y: number, depth: number) => {
-    if (!body || depth >= 0) return false;
-    const [cx, cy] = project([0, 0, 0]);
-    return Math.hypot(x - cx, y - cy) < bodyPixels && dot(point, point) > 0;
-  };
-  // Moving objects claim label space first.
-  const placed = movers.map((mover) => {
-    const at = sampleAt(mover.points, frame);
-    const [x, y, depth] = project(at);
-    return { mover, x, y, behind: hidden(at, x, y, depth) };
-  });
-  for (const marker of markers) {
-    const [x, y, depth] = project(marker.at);
-    ctx.globalAlpha = hidden(marker.at, x, y, depth) ? 0.2 : 1;
+  const marks = markers.map((marker) => ({ marker, at: place(marker.at), covered: hidden(marker.at) })).filter(({ at }) => at[2] > near);
+  for (const { marker, at: [x, y], covered } of marks) {
+    ctx.globalAlpha = covered ? 0.2 : 1;
     ctx.strokeStyle = ctx.fillStyle = marker.color;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -264,8 +368,48 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, rat
     }
     ctx.globalAlpha = 1;
   }
-  for (const { mover, x, y, behind } of placed) {
-    const size = mover.size ?? (mover.ship ? 6 : 8);
+  // Solid craft: every face of every model, painted from far to near.
+  const solids: { depth: number; path: [number, number, number][]; color: string }[] = [];
+  const drawn = new Map<SceneMover, number>();
+  for (const { mover, at } of placed) {
+    if (!mover.model || hidden(at)) continue;
+    const [, , depth] = place(at);
+    const pixel = focal / Math.max(depth, near);
+    // Models are in metres and the scene is in kilometres.
+    const metre = Math.max(0.001, (mover.pixels ?? 0) / 2 / mover.model.size / pixel);
+    if (mover.model.size * metre * pixel < 5) continue;
+    drawn.set(mover, Math.min(height, mover.model.size * metre * pixel * 0.6));
+    const [ahead, left, high] = mover.pose ?? flightPose(mover.points, now);
+    for (const face of mover.model.faces) {
+      const points = face.points.map(([x, y, z]) => [0, 1, 2].map((axis) => at[axis] + (ahead[axis] * x + left[axis] * y + high[axis] * z) * metre));
+      const path = points.map(place);
+      if (path.some(([, , away]) => away < near * 0.2)) continue;
+      const normal = unit(cross(plus(points[1], points[0], -1), plus(points[2], points[1], -1)));
+      // Thin panels are lit from both sides, so only the size of the angle counts.
+      const bright = 0.42 + 0.58 * Math.abs(dot(normal, light));
+      const mix = [1, 3, 5].map((start) => Math.min(255, Math.round(parseInt(face.color.slice(start, start + 2), 16) * bright * 1.08)));
+      solids.push({ depth: path.reduce((sum, item) => sum + item[2], 0) / path.length, path, color: `rgb(${mix.join(",")})` });
+    }
+  }
+  for (const { path, color } of solids.sort((a, b) => b.depth - a.depth)) {
+    ctx.beginPath();
+    for (const [x, y] of path) ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fillStyle = ctx.strokeStyle = color;
+    ctx.lineWidth = 0.6;
+    ctx.fill(); ctx.stroke();
+  }
+  const hits: Hit[] = [];
+  // Moving objects claim label space first.
+  const shown = placed.map(({ mover, at, ball: item }) => {
+    const [x, y, depth] = place(at);
+    const size = drawn.get(mover) ?? item?.pixels ?? mover.size ?? (mover.ship ? 6 : 8);
+    return { mover, x, y, size, globe: drawn.has(mover) || Boolean(item && item.pixels >= 9), behind: item ? false : hidden(at), out: depth < near };
+  }).filter(({ out }) => !out);
+  for (const { mover, x, y, size, globe: solid, behind } of shown) {
+    if (mover.follow !== false) hits.push({ name: mover.name, x, y, size });
+    occupied.push([x - size, y - size, x + size, y + size]);
+    if (solid) continue;
     ctx.globalAlpha = behind ? 0.25 : 1;
     if (mover.ship) {
       ctx.fillStyle = `${mover.color}33`;
@@ -283,116 +427,238 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, rat
       ctx.beginPath(); ctx.arc(x, y, size, 0, 7); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    occupied.push([x - size, y - size, x + size, y + size]);
   }
-  for (const { mover, x, y, behind } of placed) if (mover.label !== false && !behind) label(mover.name, x, y, (mover.size ?? 7) + 9, mover.color);
-  if (body && bodyPixels < 42) { const [x, y] = project([0, 0, 0]); label(body.name, x, y, bodyPixels + 7, body.glow ?? "#dfe5f5"); }
-  for (const marker of markers) if (marker.label !== false) { const [x, y, depth] = project(marker.at); if (!hidden(marker.at, x, y, depth)) label(marker.name, x, y, 12, marker.color); }
+  for (const { mover, x, y, size, behind } of shown) if (mover.label !== false && !behind && size < height) label(mover.name, x, y, size + 9, mover.color);
+  if (body && central) {
+    if (central.pixels < 42) label(body.name, central.x, central.y, central.pixels + 7, body.glow ?? "#dfe5f5");
+    hits.push({ name: "@body", x: central.x, y: central.y, size: central.pixels });
+  }
+  for (const { marker, at: [x, y], covered } of marks) if (marker.label !== false && !covered) label(marker.name, x, y, 12, marker.color);
 
-  const raw = 92 / scale;
-  const power = 10 ** Math.floor(Math.log10(raw >= AU * 0.09 ? raw / AU : raw));
-  const lead = (raw >= AU * 0.09 ? raw / AU : raw) / power;
-  const length = (lead >= 5 ? 5 : lead >= 2 ? 2 : 1) * power * (raw >= AU * 0.09 ? AU : 1);
-  ctx.strokeStyle = "#aeb6cd";
+  if (scene.scaleBar === false) return hits;
+  // Scale bar for the distance of the point the camera looks at.
+  const raw = 96 / scale;
+  const wide = raw >= AU * 0.09;
+  const power = 10 ** Math.floor(Math.log10(wide ? raw / AU : raw));
+  const lead = (wide ? raw / AU : raw) / power;
+  const length = (lead >= 5 ? 5 : lead >= 2 ? 2 : 1) * power * (wide ? AU : 1);
+  ctx.strokeStyle = ctx.fillStyle = "#aeb6cd";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(18, height - 24); ctx.lineTo(18, height - 18); ctx.lineTo(18 + length * scale, height - 18); ctx.lineTo(18 + length * scale, height - 24);
   ctx.stroke();
-  ctx.fillStyle = "#aeb6cd";
-  ctx.font = "12px 'Helvetica Neue', Arial, sans-serif";
-  ctx.fillText(scaleLabel(length, unit), 18, height - 30);
+  ctx.font = "12.5px 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif";
+  ctx.fillText(scaleLabel(length, unitName), 18, height - 30);
+  return hits;
 }
 
-/** Interactive orthographic view of API positions. It formats geometry; it never propagates it. */
+const ANGLES = [["3D", 32], ["Top", 90], ["Side", 0]] as const;
+
+/** Interactive view of API positions with a perspective camera. It formats geometry; it never propagates it. */
+/** View from behind a craft, close enough that the ground fills the lower part of the picture. */
+function behind(scene: SpaceSceneProps, focus: string, edge: Bounds): View {
+  const ground = scene.body?.radius ?? 0;
+  const height = Math.max(Math.hypot(...focusPoint(scene, focus, edge)) - ground, (ground || edge.radius) * 0.02);
+  return { azimuth: 200, elevation: 14, zoom: Math.max(1, edge.radius / (height * 3.2)), shift: [0, 0, 0] };
+}
+
 export function SpaceScene(props: SpaceSceneProps) {
-  const { label, tracks = [], body, fit, centerOnBody = Boolean(body), tall, overlay, note, top } = props;
-  const home = useMemo(() => ({ azimuth: props.azimuth ?? -58, elevation: top ? 90 : props.elevation ?? 32, zoom: 1 }), [props.azimuth, props.elevation, top]);
-  const [view, setView] = useState(home);
+  const { label, tracks = [], movers = [], body, fit, centerOnBody = Boolean(body), closeUp, tall, overlay, note, top } = props;
+  const { azimuth = -58, elevation = top ? 90 : 32, zoom: openingZoom = 1 } = props;
+  const home = useMemo<View>(() => ({ azimuth, elevation, zoom: openingZoom, shift: [0, 0, 0] }), [azimuth, elevation, openingZoom]);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const sphere = useRef<SphereCache | null>(null);
-  const drag = useRef<[number, number] | null>(null);
-  const [, setSize] = useState("");
-  const [mapReady, setMapReady] = useState(false);
+  const [focus, setFocus] = useState(props.follow ?? "");
+  const [angle, setAngle] = useState<number | null>(elevation);
+  // Top and Side are fixed directions, so the automatic turning stops there.
+  const [fixed, setFixed] = useState(false);
+  const swing = fixed || focus ? undefined : props.swing;
   const source = fit ?? tracks;
-  const bounds = useMemo(() => {
+  const bounds = useMemo<Bounds>(() => {
     const points = (source as (Vec | SceneTrack)[]).flatMap((item) => Array.isArray(item) ? [item] : item.points);
-    if (body) points.push([body.radius, 0, 0], [-body.radius, 0, 0]);
-    if (!points.length) return { center: [0, 0, 0], radius: 1 };
+    if (body && !closeUp) for (const axis of [0, 1, 2]) for (const side of [body.radius, -body.radius]) points.push([0, 1, 2].map((other) => (other === axis ? side : 0)));
+    if (!points.length) return { center: [0, 0, 0], radius: 1, scale: ({ height }) => height / 2 };
     const low = [0, 1, 2].map((axis) => points.reduce((best, p) => Math.min(best, p[axis]), Infinity));
     const high = [0, 1, 2].map((axis) => points.reduce((best, p) => Math.max(best, p[axis]), -Infinity));
     // A central body stays in view but the frame centres on the whole figure.
     const center = centerOnBody ? [0, 0, 0] : low.map((value, axis) => (value + high[axis]) / 2);
-    const radius = points.reduce((best, p) => Math.max(best, Math.hypot(p[0] - center[0], p[1] - center[1], p[2] - center[2])), 0);
-    return { center, radius: radius || 1 };
-  }, [source, body, centerOnBody]);
+    const { right, up } = axes(azimuth, elevation);
+    let [radius, across, along] = [0, 0, 0];
+    for (const p of points) {
+      const q = plus(p, center, -1);
+      radius = Math.max(radius, Math.hypot(q[0], q[1], q[2]));
+      across = Math.max(across, Math.abs(dot(q, right)));
+      along = Math.max(along, Math.abs(dot(q, up)));
+    }
+    radius ||= 1;
+    // Fill the opening view, but leave room for the figure to turn.
+    return {
+      center, radius,
+      scale: ({ width, height, inset }) => {
+        const [w, h] = [width * (width > 760 && overlay ? 0.36 : 0.44), (height - inset) * 0.43];
+        return Math.min(w / Math.max(across, radius * 0.05), h / Math.max(along, radius * 0.05), 1.55 * Math.min(w, h) / radius);
+      },
+    };
+  }, [source, closeUp, body, centerOnBody, azimuth, elevation, overlay]);
 
-  useEffect(() => {
-    if (body?.texture !== "earth") return;
-    let active = true;
-    prepareEarth().then(() => { if (active) setMapReady(true); });
-    return () => { active = false; };
-  }, [body?.texture]);
-  useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setSize(`${entry.contentRect.width}x${entry.contentRect.height}`));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  const latest = useRef({ props, bounds, focus, swing });
+  const camera = useRef<{ now: View; goal: View; request: number; time: number; hits: Hit[]; draw: () => void } | null>(null);
+
   useEffect(() => {
     const element = canvas.current;
     const ctx = element?.getContext("2d");
-    // Read the size directly so the first paint does not wait for the observer.
-    if (!element || !ctx || !element.clientWidth) return;
-    const { clientWidth: width, clientHeight: height } = element;
-    const ratio = window.devicePixelRatio || 1;
-    const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
-    if (element.width !== w || element.height !== h) { element.width = w; element.height = h; }
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    sphere.current ??= { key: "", canvas: document.createElement("canvas") };
-    sphere.current.canvas.dataset.map = String(mapReady);
-    paint(ctx, width, height, ratio, { scene: props, ...view }, bounds, sphere.current);
+    if (!element || !ctx) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const box = (): Frame => {
+      const header = element.closest(".stage")?.querySelector<HTMLElement>(":scope > header");
+      const over = header && getComputedStyle(header).position === "absolute" ? header.offsetHeight * 0.7 : 0;
+      return { width: element.clientWidth, height: element.clientHeight, ratio: Math.min(2, window.devicePixelRatio || 1), inset: over };
+    };
+    let size = box();
+    const { props: opening, bounds: around, focus: subject } = latest.current;
+    const start = chased(subject) ? behind(opening, subject, around) : home;
+    const state = camera.current ?? { now: start, goal: start, request: 0, time: 0, hits: [], draw: () => undefined };
+    camera.current = state;
+    const swung = (view: View): View => {
+      const [turn, lift] = latest.current.swing ?? [0, 0];
+      return { ...view, azimuth: view.azimuth + turn, elevation: Math.max(-90, Math.min(90, view.elevation + lift)) };
+    };
+    state.draw = () => {
+      if (!size.width) return;
+      const { props: scene, bounds: edge, focus: target } = latest.current;
+      const [w, h] = [Math.round(size.width * size.ratio), Math.round(size.height * size.ratio)];
+      if (element.width !== w || element.height !== h) { element.width = w; element.height = h; }
+      ctx.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
+      state.hits = paint(ctx, size, scene, lensFor(scene, swung(state.now), target, edge, size));
+    };
+    function step(time: number) {
+      const pull = still ? 1 : 1 - Math.exp(-Math.min(60, time - state.time) / 70);
+      state.time = time;
+      const { now, goal } = state;
+      const ease = (a: number, b: number) => a + (b - a) * pull;
+      const zoom = Math.exp(ease(Math.log(now.zoom), Math.log(goal.zoom)));
+      const reach = latest.current.bounds.radius / zoom;
+      const settled = Math.abs(goal.azimuth - now.azimuth) + Math.abs(goal.elevation - now.elevation) < 0.02
+        && Math.abs(goal.zoom / zoom - 1) < 0.0005 && Math.hypot(...plus(goal.shift, now.shift, -1)) < reach * 0.0005;
+      state.now = settled ? goal : {
+        azimuth: ease(now.azimuth, goal.azimuth), elevation: ease(now.elevation, goal.elevation), zoom,
+        shift: now.shift.map((value, axis) => ease(value, goal.shift[axis])),
+      };
+      state.request = settled ? 0 : requestAnimationFrame(step);
+      state.draw();
+    }
+    const aim = (change: (goal: View) => Partial<View>) => {
+      const next = { ...state.goal, ...change(state.goal) };
+      state.goal = { ...next, elevation: Math.max(-90, Math.min(90, next.elevation)), zoom: Math.max(0.3, Math.min(40000, next.zoom)) };
+      // Take the short way round when a preset follows several full turns.
+      state.now = { ...state.now, azimuth: state.now.azimuth + 360 * Math.round((state.goal.azimuth - state.now.azimuth) / 360) };
+      if (!state.request) { state.time = performance.now(); state.request = requestAnimationFrame(step); }
+    };
+    const lens = () => lensFor(latest.current.props, swung(state.goal), latest.current.focus, latest.current.bounds, size);
+    const detach = attachView(element, {
+      turn: (dx, dy) => { setAngle(null); aim((goal) => ({ azimuth: goal.azimuth - dx * 0.35, elevation: goal.elevation + dy * 0.35 })); },
+      move: (dx, dy) => { const { right, up, scale } = lens(); aim((goal) => ({ shift: plus(plus(goal.shift, right, -dx / scale), up, dy / scale) })); },
+      zoom: (factor, x, y) => {
+        const { right, up, scale, centre } = lens();
+        aim((goal) => {
+          const zoom = Math.max(0.3, Math.min(40000, goal.zoom * factor));
+          // Zooming out past the opening view brings the figure back to the middle.
+          if (zoom <= 1 && factor < 1) return { zoom, shift: goal.shift.map((value) => value * 0.7) };
+          if (latest.current.focus) return { zoom };
+          const change = (1 - goal.zoom / zoom) / scale;
+          return { zoom, shift: plus(plus(goal.shift, right, (x - centre[0]) * change), up, (centre[1] - y) * change) };
+        });
+      },
+      press: (x, y) => {
+        const hit = state.hits.find((item) => Math.hypot(item.x - x, item.y - y) < Math.max(18, Math.min(item.size, 60)));
+        if (hit && hit.name !== "@body") element.dispatchEvent(new CustomEvent("scene-focus", { detail: hit.name }));
+      },
+    });
+    const steer = (event: Event) => aim((event as CustomEvent<(goal: View) => Partial<View>>).detail);
+    element.addEventListener("scene-aim", steer);
+    const observer = new ResizeObserver(() => { size = box(); state.draw(); });
+    observer.observe(element);
+    const forget = onSurfaceReady(() => state.draw());
+    return () => { detach(); forget(); observer.disconnect(); element.removeEventListener("scene-aim", steer); cancelAnimationFrame(state.request); state.request = 0; };
+  }, [home]);
+
+  useEffect(() => {
+    latest.current = { props, bounds, focus, swing };
+    // While the camera is moving its own loop repaints with the newest frame.
+    if (camera.current && !camera.current.request) camera.current.draw();
   });
 
-  function turn(azimuth: number, elevation: number) {
-    setView((current) => ({ ...current, azimuth: current.azimuth + azimuth, elevation: Math.max(-90, Math.min(90, current.elevation + elevation)) }));
+  const aim = (change: (goal: View) => Partial<View>) => canvas.current?.dispatchEvent(new CustomEvent("scene-aim", { detail: change }));
+  function follow(next: string) {
+    const state = camera.current;
+    if (!state) return;
+    const { props: scene, bounds: edge, focus: before } = latest.current;
+    // Start from where the camera looks now, then glide to the new subject.
+    const from = plus(focusPoint(scene, before, edge), state.now.shift), to = focusPoint(scene, next, edge);
+    state.now = { ...state.now, shift: plus(from, to, -1) };
+    setFocus(next);
+    const globe = scene.movers?.find((item) => item.name === next)?.radius ?? (next === "@body" ? scene.body?.radius : undefined);
+    if (chased(next)) {
+      aim(() => behind(scene, next, edge));
+      setAngle(null);
+    } else if (!next) aim(() => ({ ...home }));
+    else aim((goal) => ({ shift: [0, 0, 0], zoom: globe ? Math.max(1, edge.radius / globe * 0.4) : Math.max(goal.zoom, 4), ...(chased(before) ? { azimuth: home.azimuth, elevation: home.elevation } : {}) }));
   }
-  function magnify(factor: number) {
-    setView((current) => ({ ...current, zoom: Math.max(0.4, Math.min(40, current.zoom * factor)) }));
-  }
-  function move(event: PointerEvent<HTMLCanvasElement>) {
-    if (!drag.current) return;
-    turn(-(event.clientX - drag.current[0]) * 0.4, (event.clientY - drag.current[1]) * 0.4);
-    drag.current = [event.clientX, event.clientY];
-  }
+  const reset = () => { setFixed(false); if (focus) follow(""); setAngle(home.elevation); aim(() => ({ ...home })); };
+  useEffect(() => {
+    const element = canvas.current;
+    const listen = (event: Event) => follow((event as CustomEvent<string>).detail);
+    element?.addEventListener("scene-focus", listen);
+    return () => element?.removeEventListener("scene-focus", listen);
+  });
+
   function keys(event: KeyboardEvent) {
+    const turn = (dx: number, dy: number) => { setAngle(null); aim((goal) => ({ azimuth: goal.azimuth + dx, elevation: goal.elevation + dy })); };
+    const zoom = (factor: number) => aim((goal) => ({ zoom: goal.zoom * factor }));
     const actions: Record<string, () => void> = {
-      ArrowLeft: () => turn(-6, 0), ArrowRight: () => turn(6, 0), ArrowUp: () => turn(0, 6), ArrowDown: () => turn(0, -6),
-      "+": () => magnify(1.25), "=": () => magnify(1.25), "-": () => magnify(0.8), "0": () => setView(home),
+      ArrowLeft: () => turn(-8, 0), ArrowRight: () => turn(8, 0), ArrowUp: () => turn(0, 8), ArrowDown: () => turn(0, -8),
+      "+": () => zoom(1.3), "=": () => zoom(1.3), "-": () => zoom(1 / 1.3), "0": reset,
     };
     if (!actions[event.key] || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     actions[event.key]();
   }
+
   const legend = tracks.filter((track, index) => track.legend !== false && tracks.findIndex((other) => other.name === track.name) === index);
+  const targets = [
+    ...(body && !centerOnBody ? [["@body", body.name]] : []),
+    ...movers.filter((mover, index) => mover.follow !== false && movers.findIndex((other) => other.name === mover.name) === index)
+      .flatMap((mover) => [[mover.name, mover.name], ...(mover.chase ? [[`${mover.name}/chase`, `Fly behind ${mover.name}`]] : [])]),
+  ];
   return (
     <figure className="space-scene">
       <div className={`space-view${tall ? " tall" : ""}`}>
-        <canvas ref={canvas} tabIndex={0} role="img" aria-label={`${label}. Use the arrow keys to rotate, plus and minus to zoom, 0 to reset.`}
-          onPointerDown={(event) => { drag.current = [event.clientX, event.clientY]; event.currentTarget.setPointerCapture(event.pointerId); }}
-          onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
-          onKeyDown={keys} onDoubleClick={() => setView(home)} />
+        <canvas ref={canvas} tabIndex={0} role="img" onKeyDown={keys} onDoubleClick={reset}
+          aria-label={`${label}. Use the arrow keys to turn, plus and minus to zoom, 0 to reset.`} />
         {overlay ? <div className="space-overlay">{overlay}</div> : null}
         <div className="space-tools">
-          <button type="button" className="scene-button" onClick={() => magnify(1.35)} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
-          <button type="button" className="scene-button" onClick={() => magnify(1 / 1.35)} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
-          <button type="button" className="scene-button" onClick={() => setView({ azimuth: -90, elevation: 90, zoom: 1 })} aria-label="View from above" title="View from above"><ScanLine size={16} /></button>
-          <button type="button" className="scene-button" onClick={() => setView({ ...home, elevation: top ? 32 : home.elevation })} aria-label="3D view" title="3D view"><Box size={16} /></button>
+          {targets.length ? <label className="space-follow" title="Keep the camera on one object">
+            <Crosshair size={15} aria-hidden="true" />
+            <select value={focus} onChange={(event) => follow(event.target.value)} aria-label="Follow">
+              <option value="">Whole view</option>
+              {targets.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+            </select>
+          </label> : null}
+          <div className="tool-set" role="group" aria-label="Camera angle">
+            {ANGLES.map(([name, value]) => <button type="button" key={name} aria-pressed={angle === value || (name === "3D" && angle !== null && angle !== 90 && angle !== 0)}
+              onClick={() => { setFixed(name !== "3D"); setAngle(value); aim((goal) => ({ elevation: name === "3D" && !top && home.elevation > 0 && home.elevation < 90 ? home.elevation : value, azimuth: name === "Top" && !top ? -90 : Math.abs(goal.azimuth) > 360 ? home.azimuth : name === "3D" ? home.azimuth : goal.azimuth })); }}>{name}</button>)}
+          </div>
+          <div className="tool-set" role="group" aria-label="Zoom">
+            <button type="button" onClick={() => aim((goal) => ({ zoom: goal.zoom / 1.5 }))} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
+            <button type="button" onClick={() => aim((goal) => ({ zoom: goal.zoom * 1.5 }))} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
+            <button type="button" onClick={reset} aria-label="Reset view" title="Reset view"><RotateCcw size={15} /></button>
+          </div>
+          <ExpandButton />
         </div>
       </div>
       <figcaption>
         <div className="scene-legend">{legend.map((track) => <span key={track.name}><i style={{ borderTopColor: track.color, borderTopStyle: track.dash ? "dashed" : "solid" }} />{track.name}</span>)}</div>
-        <p>{note ? <>{note} </> : null}Drag to rotate.</p>
+        {note ? <p>{note}</p> : null}
+        <p className="view-hint"><span>Drag to turn, scroll to zoom, Shift + drag to move.</span><span>Drag to turn, pinch to zoom.</span></p>
       </figcaption>
     </figure>
   );

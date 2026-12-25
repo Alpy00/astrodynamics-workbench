@@ -10,6 +10,12 @@ export interface ChartProps {
   formatX?: (value: number) => string; yMax?: number; digits?: number; step?: boolean;
 }
 
+/** A number that changes during a playback: always the same decimals, never an exponent. */
+export function steady(value: number, digits = 0): string {
+  const rounded = Number(value.toFixed(digits));
+  return (rounded === 0 ? 0 : rounded).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
 export function format(value: number | null | undefined, digits = 3): string {
   if (value == null || !Number.isFinite(value)) return "—";
   if (value !== 0 && (Math.abs(value) < 10 ** -digits || Math.abs(value) >= 1e9)) return value.toExponential(2);

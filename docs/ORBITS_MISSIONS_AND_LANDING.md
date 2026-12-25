@@ -20,45 +20,10 @@ restricted three-body problem.
 Checks: published NRHO period, critical inclination 63.43°, the Sun-synchronous condition, closed
 ground paths, a frozen lunar orbit against its unfrozen neighbour, and closure of every periodic orbit.
 
-## Mission replay (`mission_replay.py`, `coasting.py`, `apollo_11.py`)
+## Mission replay (`mission_replay.py`, `mission_stories.py`, `coasting.py`, `apollo_11.py`)
 
-Tracked states come from NASA/JPL Horizons and are stored in `data/flown_trajectories.json`
-(`scripts/fetch_flown_trajectories.py`). Nothing is downloaded while the program runs.
-
-**Flights near the Moon.** Each stretch starts from the tracked state right after an engine burn. The
-Earth, Moon and Sun act as point masses, and the Earth's J₂ is included. The distance to the tracked
-path is the test.
-
-| Flight | Typical miss | Largest miss | Largest distance shown |
-| --- | --- | --- | --- |
-| Artemis I | 17 km | 247 km | |
-| Artemis II | 9 km | 173 km | 413,144 km |
-| CAPSTONE | 23 km | 1,324 km | about 1.5 million km |
-
-**Apollo 11.** Horizons has no path for this flight, so it starts from the rounded numbers in NASA
-SP-4029. Changing the injection speed by 4.9 m/s (of 10,835 m/s) makes the path meet the published
-course correction and arrival height. Rows marked "Used" fix the flight; the others are tests:
-
-| Test | Published | Computed |
-| --- | --- | --- |
-| Speed at the Moon | 8,250 ft/s | 8,253.5 ft/s |
-| Burn that sends the crew home | 3,279 ft/s | 3,273.5 ft/s |
-| Speed at the top of the atmosphere | 36,194.4 ft/s | 36,195.1 ft/s |
-
-**Tours of the planets.** Only the encounter dates go in. Each leg is a Lambert arc around the Sun. The
-bend at each planet gives the flyby distance, which is compared with the tracked one:
-
-| Flyby | From the bend | Tracked |
-| --- | --- | --- |
-| Voyager 2, Jupiter | 694,978 km | 721,375 km |
-| Voyager 2, Saturn | 156,605 km | 160,691 km |
-| Voyager 2, Uranus | 107,552 km | 107,154 km |
-| Voyager 1, Jupiter | 338,954 km | 348,436 km |
-
-The Voyager 2 path stays within about 0.08% of its distance from the Sun, and Perseverance within 0.05%.
-
-Left out: sunlight pressure, thruster puffs, finite burns, the uneven gravity of the Moon and, in the
-tours, the pull of other planets during a leg.
+Seventeen real missions of twelve agencies and companies are flown again and compared with tracked paths or
+published numbers. The method, every result and every source are in [REAL_MISSIONS.md](REAL_MISSIONS.md).
 
 ## Landing simulator (`landing_simulator.py`)
 

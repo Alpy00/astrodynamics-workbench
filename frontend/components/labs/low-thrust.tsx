@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 
 import { ChartPanel, day, Lab, Readout, Stats, Takeaway, type LabResultBase } from "@/components/lab";
-import { format, LineChart } from "@/components/line-chart";
+import { format, LineChart, steady } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { sampleAt, SpaceScene } from "@/components/space-scene";
 
@@ -38,9 +38,9 @@ function Results({ data, initial }: { data: Result; initial: number }) {
         body={{ name: "Sun", radius: 695700, minimum: 13, texture: "sun", glow: "#ffcc66" }}
         movers={[{ name: "Earth", points: data.planets_km.earth, color: "#6db7ee" }, { name: "Mars", points: data.planets_km.mars, color: "#f0805a", size: 7 }, { name: "Spacecraft", points: data.spacecraft_km, color: level > 0.05 ? "#ffb35c" : "#cfec92", ship: true }]}
         arrows={direction && level > 0.05 ? [{ from: at, to: at.map((value, axis) => value + direction[axis] * 5.2e7 * Math.max(0.35, level)), color: "#ffd9a6", label: "Thrust" }] : []}
-        overlay={<Readout items={[["Date", day(data.epochs_utc[now])], ["Engine", level > 0.05 ? `${format(level * 100, 0)}% thrust` : "Coasting"], ["Mass", `${format(data.mass_kg[now], 0)} kg`], ["Speed", `${format(data.speed_km_s[now], 2)} km/s`]]} />}
+        overlay={<Readout items={[["Date", day(data.epochs_utc[now])], ["Engine", level > 0.05 ? `${steady(level * 100, 0)}% thrust` : "Coasting"], ["Mass", `${steady(data.mass_kg[now], 0)} kg`], ["Speed", `${steady(data.speed_km_s[now], 2)} km/s`]]} />}
         note="The arrow shows thrust direction. Sun and planets are enlarged." />
-      <PlaybackBar play={play} name="transfer" label={`Day ${format(data.elapsed_days[now], 0)} of ${format(total, 0)}`} />
+      <PlaybackBar play={play} name="transfer" label={`Day ${steady(data.elapsed_days[now], 0)} of ${steady(total, 0)}`} />
     </section>
     <Stats items={[
       { label: "Propellant", value: format(data.propellant_kg, 1), unit: "kg", note: `${format(data.propellant_kg / initial * 100, 1)}% of launch mass` },
