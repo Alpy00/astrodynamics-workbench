@@ -6,16 +6,15 @@ A transparent orbital-mechanics laboratory for undergraduate students and prelim
 studies, open to curious beginners. Version 1.0 contains twenty laboratories and Mission Builder. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
 
-## Next release — real orbits, missions and landing — 2026-12-25
+## Version 1.1 — real orbits, missions and landing — 2026-12-25
 
-Completed in the working tree, not released:
+Version 1.1.0 renames the project to Trajectarium and adds:
 
 - Orbit gallery, mission replay and landing simulator
   ([docs/ORBITS_MISSIONS_AND_LANDING.md](docs/ORBITS_MISSIONS_AND_LANDING.md)).
 - A new design with five groups and plain-language pages.
 
-Recommended next steps: publish the release, then add a three-dimensional landing
-approach and more flown missions.
+Recommended next steps: a three-dimensional landing approach and more flown missions.
 
 ## Version 1.0 — mission design and operations — 2026-12-19
 

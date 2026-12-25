@@ -17,7 +17,9 @@ computed result in an interactive scene, and keeps the full maths one click away
 Every module lists its equations, units,
 reference frame and limits. The models are for learning and preliminary study, not flight operations.
 
-## In development
+## New in 1.1.0
+
+Version 1.1 has a new name, Trajectarium, and adds:
 
 - **Orbit gallery** shows sixteen special orbits around the Earth, the Moon and between them.
 - **Mission replay** flies seven real missions again with the program's own equations and shows how far
@@ -283,4 +285,4 @@ Install Node.js 22, Python 3.12 and uv. From the repository root on macOS or in 
 python desktop/build.py --target macOS-arm64     # or Windows-x64
 ```
 
-The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v1.0.0`) to publish both verified archives.
+The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v1.1.0`) to publish both verified archives.

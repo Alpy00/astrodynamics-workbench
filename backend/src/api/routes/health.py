@@ -11,4 +11,4 @@ router = APIRouter(tags=["health"])
 def health() -> HealthResponse:
     """Report process availability without performing a scientific calculation."""
 
-    return HealthResponse(status="ok", service="trajectarium-api", version="1.0.0")
+    return HealthResponse(status="ok", service="trajectarium-api", version="1.1.0")

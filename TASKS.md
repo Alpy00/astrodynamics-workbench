@@ -2,9 +2,9 @@
 
 ## Now
 
-- Publish the next release under the new name, Trajectarium, and rename the GitHub repository.
+- Rename the GitHub repository to match the new name, Trajectarium.
 
-## Completed — 2026-12-25 (not released)
+## Completed — 2026-12-25 (1.1.0)
 
 - Orbit gallery: sixteen orbits around the Earth, the Moon and between them, with a tilt experiment.
 - Mission replay: Apollo 11, Artemis I and II, CAPSTONE, Voyager 1 and 2, Perseverance, each compared
