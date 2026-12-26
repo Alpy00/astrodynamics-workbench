@@ -45,6 +45,15 @@ export function GroupFigure({ group }: { group: string }) {
       </svg><figcaption>{group === "earth" ? "Drawn to scale: the space station hugs the Earth, navigation and TV satellites fly far out, and Molniya swings between the two." : "Drawn to scale: a low mapping orbit and a stretched one that keeps its shape while the Earth pulls on it."}</figcaption></figure>
     );
   }
+  if (group === "spacecraft") return (
+    <figure className="group-figure"><svg viewBox="0 0 240 124" aria-hidden="true">
+      <path d="M0 116C60 102 180 102 240 116V124H0Z" className="figure-ground" />
+      <path d="M118 58L84 107M124 58L140 105" className="figure-dim solid" />
+      <path d="M106 26H136V58H106Z" className="figure-path" />
+      <path d="M106 34H46V50H106M66 34V50M86 34V50M136 34H196V50H136M156 34V50M176 34V50" className="figure-path" />
+      <path d="M114 58V64H128V58M136 26L146 14M138 10C142 18 148 20 156 18" className="figure-path" />
+    </svg><figcaption>Every part depends on the others. A bigger camera needs more power, more power needs larger panels, and larger panels are harder to turn.</figcaption></figure>
+  );
   if (group === "planets") {
     const { paths, flight, ends, sun } = FIGURES.planets;
     return (

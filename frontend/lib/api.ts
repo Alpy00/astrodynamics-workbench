@@ -1,3 +1,5 @@
+import type { Judgement } from "@/lib/challenges";
+
 export type OptimizationMetric = "c3" | "departure_v_inf" | "arrival_v_inf";
 
 export interface MissionSearchRequest {
@@ -72,6 +74,8 @@ export interface MissionDesign {
   propellant_kg: number;
   specific_impulse_s: number;
   capture_altitude_km: number | null;
+  /** Judge the plan as “Save the Mars mission”. */
+  challenge?: boolean;
 }
 
 export interface ArrivalOption {
@@ -95,6 +99,7 @@ export interface MissionPlan {
     spacecraft_speed_km_s: number[];
     endpoint_error_km: number;
   };
+  challenge?: Judgement | null;
 }
 
 export interface CartesianState {

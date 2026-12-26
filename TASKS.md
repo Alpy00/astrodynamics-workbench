@@ -2,14 +2,29 @@
 
 ## Now
 
-- Rename the GitHub repository to match the new name, Trajectarium.
+- Let a few students try version 2.0. What stops them comes first.
 
 ## Next
 
-- Constellations, the second module of 1.4 (`docs/YOL_HARITASI.md`).
+- Rename the GitHub repository to match the new name, Trajectarium.
 
-## Completed — 2026-12-26 (not released yet)
+## Completed — 2026-12-26 (2.0.0)
 
+- Mission Builder: Watch a city and Talk to the Moon with goals, results, margins and reasons, copies with one change, outdated
+  results marked, a complete search of a small range, a file on the reader's computer and a printable report.
+- Spacecraft budget: mass and power solved together, every number marked as input, rule of thumb or computed.
+- Pointing: turns with reaction wheels, a delayed controller, full wheels and skipped pictures.
+- Earth observation: daylight chances for one place, detail, memory and the way to the ground. `store.py` for memories and
+  batteries.
+- Rescue in Orbit: docking and the battery of the station on one clock.
+- Launch to orbit: two leans side by side, checked with the first stage of Apollo 11.
+- Asteroid deflection: a push, the target plane and the best time, checked with DART.
+- Atmospheric entry: three angles, load, heat and corridor, checked with Stardust. `air.py` with the 1976 standard atmosphere.
+- A sixth group, The satellite itself, and a block for whole missions on the home page.
+- Challenges with a shared frame for goals: Connect the Moon, Save the Mars mission and Land near Shackleton. Tests show that
+  each can be won and that the easy answers fail.
+- Constellations: every arrangement of the same satellites over one place, a world map, the closest approach and the height
+  for full cover. Compared with Ground stations, a published group over Seoul and the height of Iridium.
 - Lunar relay: up to six relays, both legs of the path, one cause for every silence, the loss of any relay or station, and
   an optional radio check. Compared with the published gaps of Lunar Pathfinder at three places.
 - `windows_above` searches all peaks and crossings at once, which Link budget uses too.
@@ -109,7 +124,9 @@
 - Model finite-distance departure and encounter states before including correction reserves in the budget.
 - Earth–Moon transfer that arrives on a halo orbit or NRHO instead of a circular lunar orbit.
 - Refine station keeping in an ephemeris model (Sun, lunar eccentricity).
-- Add an Earth-rotating atmosphere and measured solar indices to the lifetime study.
+- Add an Earth-rotating atmosphere and measured solar indices to the lifetime study. Today it offers a quiet, an average and an
+  active Sun.
+- Turn the satellite from picture to picture inside Mission Builder, and weigh the relays of the Moon mission.
 - Sequential (Kalman) orbit determination and real tracking-data import.
 
 ## Completed — 2026-09-05

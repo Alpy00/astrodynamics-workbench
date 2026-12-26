@@ -3,9 +3,11 @@
 import { Check, Pause, Play, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { ChallengeOffer, ChallengePanel, useChallengeAsked } from "@/components/challenge";
 import { Choice, plain } from "@/components/lab";
-import { useWidth } from "@/components/line-chart";
+import { LineChart, useWidth } from "@/components/line-chart";
 import { calculate } from "@/lib/api";
+import { CHALLENGES, type Judgement } from "@/lib/challenges";
 import { groundAt, paintLanding, wantedView, type FlightState, type Ground, type View } from "@/lib/lander-view";
 
 interface CheckRow { label: string; value: number; limit: number; unit: string; passed: boolean; advice: string }
@@ -16,7 +18,12 @@ interface Setup {
   ground: Ground; limits: { vertical_m_s: number; horizontal_m_s: number; tilt_deg: number };
   example: { fuel_used_kg: number; path: { downrange_m: number[]; height_m: number[] } }; frame: string; notices: string[];
 }
-interface Step { state: FlightState; status: Status; verdict: Verdict | null; track: (FlightState & { throttle: number })[]; fuel_kg: number }
+interface Step { state: FlightState; status: Status; verdict: Verdict | null; track: (FlightState & { throttle: number })[]; fuel_kg: number;
+  challenge?: { contact: boolean; earth_above_horizon_deg: number; silence_s: number; helped_s: number; judgement: Judgement | null } }
+type Side = "near" | "far";
+/** The part of “Land near Shackleton” that is decided before the flight. */
+interface Approach { start_utc: string; side: Side }
+interface Month { utc: string[]; touchdown_deg: number[]; start_deg: Record<Side, number[]>; clearance_deg: number; start_distance_km: number; start_height_km: number; frame: string; notices: string[] }
 type Scenario = "final" | "approach" | "orbit";
 type Craft = "robotic" | "crewed";
 
@@ -29,6 +36,10 @@ const CRAFT: Record<Craft, string> = { robotic: "Robot lander", crewed: "Crew la
 const SPEEDS = [1, 5, 20];
 /** Below this height above the ground, time runs at normal speed. */
 const CALM_HEIGHT_M = 400;
+/** In the challenge the reader takes over at 500 m, so the page slows down earlier and says so. */
+const HAND_OVER = { calm: 1000, call: 800, hands: 500 };
+const SIDES: Record<Side, string> = { near: "Near side", far: "Far side" };
+const dayText = (utc: string) => new Date(utc).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const KEYS: Record<string, string> = { ArrowUp: "more", w: "more", ArrowDown: "less", s: "less", ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right", x: "cut" };
 
 interface Panel { state: FlightState; above: number; throttle: number; fuel: number }
@@ -57,21 +68,22 @@ function HoldButton({ label, onHold, children }: { label: string; onHold: (down:
     onKeyDown={(event) => { if (event.key === "Enter") onHold(true); }} onKeyUp={(event) => { if (event.key === "Enter") onHold(false); }} onBlur={() => onHold(false)}>{children}</button>;
 }
 
-function Flight({ setup, scenario, craft }: { setup: Setup; scenario: Scenario; craft: Craft }) {
+function Flight({ setup, scenario, craft, approach, inView = true, onJudged }: { setup: Setup; scenario: Scenario; craft: Craft; approach?: Approach; /** Whether the Earth is above the horizon at the start. */ inView?: boolean; onJudged?: (judgement: Judgement) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [box, width] = useWidth<HTMLDivElement>();
   const height = Math.round(Math.max(330, Math.min(560, width * 0.52)));
   const first = useMemo<Panel>(() => ({ state: setup.state, above: setup.state.height_m - groundAt(setup.ground, setup.state.downrange_m), throttle: 0, fuel: setup.lander.fuel_kg }), [setup]);
   const [panel, setPanel] = useState(first);
   const [mode, setMode] = useState<"ready" | "flying" | "paused" | "done">("ready");
-  const [ending, setEnding] = useState<{ status: Status; verdict: Verdict | null } | null>(null);
+  const [ending, setEnding] = useState<{ status: Status; verdict: Verdict | null; judgement?: Judgement | null } | null>(null);
+  const [earth, setEarth] = useState<Step["challenge"] | null>(null);
   const [throttle, setThrottle] = useState(0);
   const [auto, setAuto] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [trail, setTrail] = useState<[number, number][]>([]);
   const [error, setError] = useState<string | null>(null);
   const controls = useRef({ throttle: 0, left: false, right: false, more: false, less: false, auto: false, speed: 1 });
-  const sim = useRef<{ track: Step["track"]; clock: number; end: Step | null; busy: boolean; view: View | null; run: number }>({ track: [{ ...setup.state, throttle: 0 }], clock: 0, end: null, busy: false, view: null, run: 0 });
+  const sim = useRef<{ track: Step["track"]; clock: number; end: Step | null; busy: boolean; view: View | null; run: number; silence_s: number; helped_s: number; hidden: boolean; told: boolean }>({ track: [{ ...setup.state, throttle: 0 }], clock: 0, end: null, busy: false, view: null, run: 0, silence_s: 0, helped_s: 0, hidden: !inView, told: false });
 
   const throttleTo = useCallback((value: number) => {
     // The engine burns steadily only above its lowest setting.
@@ -82,10 +94,10 @@ function Flight({ setup, scenario, craft }: { setup: Setup; scenario: Scenario; 
   const takeOver = useCallback(() => { if (controls.current.auto) { controls.current.auto = false; setAuto(false); } }, []);
 
   const reset = useCallback(() => {
-    sim.current = { track: [{ ...setup.state, throttle: 0 }], clock: 0, end: null, busy: false, view: null, run: sim.current.run + 1 };
+    sim.current = { track: [{ ...setup.state, throttle: 0 }], clock: 0, end: null, busy: false, view: null, run: sim.current.run + 1, silence_s: 0, helped_s: 0, hidden: !inView, told: false };
     Object.assign(controls.current, { throttle: 0, left: false, right: false, more: false, less: false, auto: false });
-    setPanel(first); setThrottle(0); setAuto(false); setEnding(null); setTrail([]); setError(null); setMode("ready");
-  }, [first, setup]);
+    setPanel(first); setThrottle(0); setAuto(false); setEnding(null); setEarth(null); setTrail([]); setError(null); setMode("ready");
+  }, [first, setup, inView]);
   function start(withAutopilot: boolean) {
     if (mode === "done") reset();
     controls.current.auto = withAutopilot;
@@ -123,15 +135,17 @@ function Flight({ setup, scenario, craft }: { setup: Setup; scenario: Scenario; 
     let request = 0, previous = performance.now(), shown = 0;
 
     const ask = (seconds: number) => {
-      const { track, run } = sim.current;
+      const { track, run, silence_s, helped_s } = sim.current;
       const from: FlightState & { throttle?: number } = { ...track[track.length - 1] };
       delete from.throttle;
       const hold = controls.current;
       sim.current.busy = true;
-      calculate<Step>("landing-simulator/step", { state: from, vehicle: craft, throttle: hold.throttle, turn: Number(hold.right) - Number(hold.left), seconds, autopilot: hold.auto }).then((step) => {
+      const order = { state: from, vehicle: craft, throttle: hold.throttle, turn: Number(hold.right) - Number(hold.left), seconds, autopilot: hold.auto };
+      (approach ? calculate<Step>("landing-simulator/shackleton/step", { ...order, ...approach, silence_s, helped_s }) : calculate<Step>("landing-simulator/step", order)).then((step) => {
         if (run !== sim.current.run) return;
         // Keep a short tail so that drawing can look a little way back.
         sim.current.track = [...track.slice(-40), ...step.track.slice(1)];
+        if (step.challenge) { sim.current.silence_s = step.challenge.silence_s; sim.current.helped_s = step.challenge.helped_s; sim.current.hidden = !step.challenge.contact; setEarth(step.challenge); }
         if (step.status !== "flying") sim.current.end = step;
         sim.current.busy = false;
       }, (reason: Error) => {
@@ -149,18 +163,18 @@ function Flight({ setup, scenario, craft }: { setup: Setup; scenario: Scenario; 
       const last = current.track[current.track.length - 1];
       const here = flightAt(current.track, current.clock);
       const above = here.height_m - groundAt(setup.ground, here.downrange_m);
-      const pace = above < CALM_HEIGHT_M ? 1 : hold.speed;
+      const pace = above < (approach ? HAND_OVER.calm : CALM_HEIGHT_M) ? 1 : hold.speed;
       if (mode === "flying") {
         if (hold.more !== hold.less) throttleTo(hold.throttle + (hold.more ? 1 : -1) * elapsed * 0.75 + (hold.more && hold.throttle === 0 ? 0.04 : 0));
         current.clock = Math.min(last.elapsed_s, current.clock + elapsed * pace);
         if (!current.end && !current.busy && last.elapsed_s - current.clock < 0.14 * pace) ask(0.15 * pace);
-        if (current.end && current.clock >= last.elapsed_s - 1e-6) { setEnding({ status: current.end.status, verdict: current.end.verdict }); setMode("done"); }
+        if (current.end && !current.told && current.clock >= last.elapsed_s - 1e-6) { current.told = true; const judgement = current.end.challenge?.judgement; setEnding({ status: current.end.status, verdict: current.end.verdict, judgement }); setMode("done"); if (judgement) onJudged?.(judgement); }
       }
       const wanted = wantedView(here, setup.ground, width, height);
       const ease = current.view ? 1 - Math.exp(-elapsed * 2.6) : 1;
       current.view = current.view ? { metres: current.view.metres + (wanted.metres - current.view.metres) * ease, x: current.view.x + (wanted.x - current.view.x) * Math.max(ease, Math.min(1, elapsed * pace)) } : wanted;
       const over = mode === "done" || current.end !== null && current.clock >= last.elapsed_s - 1e-6;
-      paintLanding(ctx, width, height, here, over ? 0 : here.throttle, setup.ground, current.view, { crewed: craft === "crewed", accent, broken: over && current.end?.status === "crashed", time: now });
+      paintLanding(ctx, width, height, here, over ? 0 : here.throttle, setup.ground, current.view, { crewed: craft === "crewed", accent, broken: over && current.end?.status === "crashed", time: now, earth: !current.hidden });
       if (now - shown > 80) {
         shown = now;
         setPanel({ state: here, above: Math.max(0, above), throttle: here.throttle, fuel: Math.max(0, here.mass_kg - setup.lander.dry_mass_kg) });
@@ -175,7 +189,7 @@ function Flight({ setup, scenario, craft }: { setup: Setup; scenario: Scenario; 
     };
     request = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(request);
-  }, [width, height, mode, setup, craft, throttleTo]);
+  }, [width, height, mode, setup, craft, throttleTo, approach, onJudged]);
 
   const { limits, example } = setup;
   const { state, above } = panel;
@@ -185,12 +199,14 @@ function Flight({ setup, scenario, craft }: { setup: Setup; scenario: Scenario; 
     return { point, plan: `M${example.path.downrange_m.map((x, index) => point(x, example.path.height_m[index])).join("L")}` };
   }, [setup, example]);
   const press = (name: "left" | "right", down: boolean) => { if (down) takeOver(); controls.current[name] = down; };
-  const words = ending ? verdictText(ending.status, ending.verdict) : null;
+  const words = !ending ? null : ending.judgement?.passed ? ["You landed near Shackleton", "Safe, close enough, by hand, and the Earth saw all of it."] : verdictText(ending.status, ending.verdict);
+  const call = approach && auto && mode === "flying" && above < HAND_OVER.call;
   const meters: [string, string, string, boolean | null][] = [
     ["Height", `${plain(above, above < 20 ? 1 : 0)}`, "m", null],
     [state.vertical_m_s > 0.05 ? "Climbing" : "Falling", plain(Math.abs(state.vertical_m_s), 1), "m/s", -state.vertical_m_s <= limits.vertical_m_s],
     ["Sideways", plain(Math.abs(state.horizontal_m_s), 1), `m/s ${Math.abs(state.horizontal_m_s) < 0.05 ? "" : state.horizontal_m_s > 0 ? "→" : "←"}`, Math.abs(state.horizontal_m_s) <= limits.horizontal_m_s],
     ["Tilt", plain(state.tilt_deg), "°", Math.abs(state.tilt_deg) <= limits.tilt_deg],
+    ...(approach ? [["Earth", earth?.contact ?? inView ? "In view" : "Hidden", earth && earth.silence_s > 0 ? `${plain(earth.silence_s)} s lost` : "", earth?.contact ?? inView] as [string, string, string, boolean | null]] : []),
     ["To the pad", plain(Math.abs(state.downrange_m) / (Math.abs(state.downrange_m) > 9999 ? 1000 : 1)), `${Math.abs(state.downrange_m) > 9999 ? "km" : "m"} ${Math.abs(state.downrange_m) < 1 ? "" : state.downrange_m < 0 ? "→" : "←"}`, null],
   ];
   return (
@@ -198,14 +214,17 @@ function Flight({ setup, scenario, craft }: { setup: Setup; scenario: Scenario; 
       <section className="stage">
         <div className="sim-view" ref={box} style={{ height }}>
           <canvas ref={canvas} style={{ width, height }} role="img" aria-label={`Lander ${plain(above)} metres above the ground`} />
-          <dl className="sim-meters">{meters.map(([name, value, unit, good]) => <div key={name} data-good={good ?? undefined}><dt>{name}</dt><dd>{value} <small>{unit}</small></dd></div>)}</dl>
-          {mode === "ready" ? <div className="sim-card"><h2>{SCENARIOS[scenario].name}</h2><p>{SCENARIOS[scenario].text}</p>
-            <div><button type="button" className="button" onClick={() => start(false)}>Fly it yourself</button><button type="button" className="button secondary" onClick={() => start(true)}>Watch the autopilot</button></div>
+          <dl className="sim-meters" data-all={approach ? "" : undefined}>{meters.map(([name, value, unit, good]) => <div key={name} data-good={good ?? undefined}><dt>{name}</dt><dd>{value} <small>{unit}</small></dd></div>)}</dl>
+          {call ? <p className="sim-call" role="alert">{above > HAND_OVER.hands ? "Take over now. Any engine or tilt control ends the autopilot." : "The autopilot is flying the part that you should fly."}</p> : null}
+          {mode === "ready" ? <div className="sim-card"><h2>{approach ? "Ready above the Moon" : SCENARIOS[scenario].name}</h2><p>{approach ? "Let the autopilot brake first, with fast time if you like. The page slows down 1,000 m above the ground, and you take over before 500 m." : SCENARIOS[scenario].text}</p>
+            <div>{approach ? <><button type="button" className="button" onClick={() => start(true)}>Start with the autopilot</button><button type="button" className="button secondary" onClick={() => start(false)}>Fly all of it yourself</button></>
+              : <><button type="button" className="button" onClick={() => start(false)}>Fly it yourself</button><button type="button" className="button secondary" onClick={() => start(true)}>Watch the autopilot</button></>}</div>
             <p className="sim-keys"><kbd>↑</kbd> <kbd>↓</kbd> engine <kbd>←</kbd> <kbd>→</kbd> tilt <kbd>X</kbd> engine off <kbd>Space</kbd> pause</p></div> : null}
           {mode === "done" && words ? <div className="sim-card" role="status" data-outcome={ending!.status}><h2>{words[0]}</h2><p>{words[1]}</p>
-            {ending!.verdict ? <ul>{ending!.verdict.checks.map((row) => <li key={row.label} data-passed={row.passed}>{row.passed ? <Check size={17} aria-label="Good" /> : <X size={17} aria-label="Too much" />}<span>{row.label}<strong>{plain(row.value, 1)} {row.unit}</strong><small>limit {plain(row.limit, 1)} {row.unit}{row.passed ? "" : `. ${row.advice}`}</small></span></li>)}</ul> : null}
+            {ending!.judgement && !ending!.judgement.passed ? <p>{ending!.judgement.conditions.filter((item) => item.passed).length} of {ending!.judgement.conditions.length} conditions of the challenge are met. The list above the flight shows them all.</p> : null}
+            {ending!.verdict ? <ul>{ending!.verdict.checks.filter((row) => !approach || !row.passed).map((row) => <li key={row.label} data-passed={row.passed}>{row.passed ? <Check size={17} aria-label="Good" /> : <X size={17} aria-label="Too much" />}<span>{row.label}<strong>{plain(row.value, 1)} {row.unit}</strong><small>limit {plain(row.limit, 1)} {row.unit}{row.passed ? "" : `. ${row.advice}`}</small></span></li>)}</ul> : null}
             {ending!.verdict ? <p>Fuel left: {plain(ending!.verdict.fuel_left_kg)} kg. The autopilot has {plain(setup.lander.fuel_kg - example.fuel_used_kg)} kg left on this flight.</p> : null}
-            <div><button type="button" className="button" onClick={() => start(false)}>Fly again</button><button type="button" className="button secondary" onClick={() => start(true)}>Watch the autopilot</button></div></div> : null}
+            <div><button type="button" className="button" onClick={() => start(Boolean(approach))}>Fly again</button>{approach ? null : <button type="button" className="button secondary" onClick={() => start(true)}>Watch the autopilot</button>}</div></div> : null}
         </div>
         <div className="sim-controls">
           <div className="sim-buttons">
@@ -240,7 +259,70 @@ function Flight({ setup, scenario, craft }: { setup: Setup; scenario: Scenario; 
   );
 }
 
+const FIRST_TRY = { index: 32, side: "far" as Side }, GOOD_TRY = { index: 128, side: "near" as Side };
+
+/** “Land near Shackleton”: choose the day and the side, then fly. Counts the tries and compares the last two. */
+function Shackleton({ onLeave }: { onLeave: () => void }) {
+  const [month, setMonth] = useState<Month | null>(null), [setups, setSetups] = useState<Partial<Record<Craft, Setup>>>({}), [error, setError] = useState<string | null>(null);
+  const [plan, setPlan] = useState({ ...FIRST_TRY, craft: "robotic" as Craft });
+  const [log, setLog] = useState<{ tries: number; judgement: Judgement; plan: typeof plan; last?: { judgement: Judgement; plan: typeof plan } } | null>(null);
+  const [hinted, setHinted] = useState(false);
+  const setup = setups[plan.craft];
+  useEffect(() => {
+    let active = true;
+    calculate<Month>("landing-simulator/shackleton", {}).then((answer) => { if (active) setMonth(answer); }, (reason: Error) => { if (active) setError(reason.message); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (setup) return;
+    let active = true;
+    calculate<Setup>("landing-simulator/prepare", { scenario: "orbit", vehicle: plan.craft }).then(
+      (answer) => { if (active) setSetups((old) => ({ ...old, [plan.craft]: answer })); }, (reason: Error) => { if (active) setError(reason.message); });
+    return () => { active = false; };
+  }, [plan.craft, setup]);
+  const start_utc = month?.utc[plan.index];
+  const approach = useMemo(() => start_utc ? { start_utc, side: plan.side } : undefined, [start_utc, plan.side]);
+  const judged = useCallback((judgement: Judgement) => setLog((old) => ({ tries: (old?.tries ?? 0) + 1, judgement, plan, last: old ?? undefined })), [plan]);
+  const days = useMemo(() => month?.utc.map((_, index) => index * 28 / (month.utc.length - 1)) ?? [], [month]);
+  const series = useMemo(() => month ? [{ name: "At the start, 15 km up", values: month.start_deg[plan.side], slot: 2 as const }, { name: "At the landing site", values: month.touchdown_deg, slot: 3 as const }] : [], [month, plan.side]);
+  const limits = useMemo(() => month ? [{ value: month.clearance_deg, label: `Needed: ${month.clearance_deg}°` }] : [], [month]);
+  const nameDay = useCallback((day: number) => month ? new Date(Date.parse(month.utc[0]) + day * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "", [month]);
+  const changes = !log?.last || !month ? [] : ([
+    ["Day", dayText(month.utc[log.last.plan.index]), dayText(month.utc[log.plan.index])], ["Side", SIDES[log.last.plan.side], SIDES[log.plan.side]], ["Lander", CRAFT[log.last.plan.craft], CRAFT[log.plan.craft]],
+  ] as const).filter(([, from, to]) => from !== to).map(([name, from, to]) => `${name} ${from} → ${to}`);
+  if (error) return <div className="error-banner lab-error" role="alert">{error}</div>;
+  if (!month || !start_utc) return <div className="panel lab-loading" role="status"><div className="orbit-loader"><i /><i /></div><h2>Looking for the Earth</h2></div>;
+  return <div className="simulator">
+    <ChallengePanel text={CHALLENGES.shackleton} judgement={log?.judgement ?? null} before={log?.last?.judgement} changes={changes} tries={log?.tries ?? 0}
+      helped={hinted && "Solved, with a hint for the day and the side"} solution="Show a good day and side" onSolution={() => { setHinted(true); setPlan({ ...plan, ...GOOD_TRY }); }} onLeave={onLeave} />
+    <section className="panel shackleton-plan">
+      <div>
+        <h2>Plan the descent</h2>
+        <label><span>Landing day <output>{dayText(start_utc)}, {start_utc.slice(11, 16)} UTC</output></span>
+          <input type="range" min={0} max={month.utc.length - 1} step={1} value={plan.index} aria-valuetext={`${dayText(start_utc)}, ${start_utc.slice(11, 16)} UTC`} onChange={(event) => setPlan({ ...plan, index: Number(event.target.value) })} /></label>
+        <div className="shackleton-choice"><span>Come in over the</span><Choice label="Come in over the" value={plan.side} options={(Object.keys(SIDES) as Side[]).map((item) => [item, SIDES[item]] as const)} onChange={(side) => setPlan({ ...plan, side })} /></div>
+        <div className="shackleton-choice"><span>Lander</span><Choice label="Lander" value={plan.craft} options={(Object.keys(CRAFT) as Craft[]).map((item) => [item, CRAFT[item]] as const)} onChange={(craft) => setPlan({ ...plan, craft })} /></div>
+        <p>A new plan starts a new flight.</p>
+      </div>
+      <div><h3>How high does the Earth stand above the horizon?</h3>
+        <LineChart title="Height of the Earth above the horizon" x={days} series={series} xLabel="Day" unit="°" cursor={days[plan.index]} limits={limits} zero height={230} formatX={nameDay} digits={1} /></div>
+    </section>
+    {setup ? <Flight key={`${plan.craft}-${plan.index}-${plan.side}`} setup={setup} scenario="orbit" craft={plan.craft} approach={approach} inView={month.start_deg[plan.side][plan.index] >= month.clearance_deg} onJudged={judged} /> : <div className="panel lab-loading" role="status"><div className="orbit-loader"><i /><i /></div><h2>Preparing the lander</h2></div>}
+    {setup ? <details className="panel lab-model"><summary>Model limits and reference frame</summary><p>{month.frame} {setup.frame}</p><ul>{[...month.notices, ...setup.notices].map((notice) => <li key={notice}>{notice}</li>)}</ul></details> : null}
+  </div>;
+}
+
 export function LandingSimulator() {
+  const asked = useChallengeAsked();
+  return <FreeOrChallenge key={String(asked)} asked={asked} />;
+}
+
+function FreeOrChallenge({ asked }: { asked: boolean }) {
+  const [challenge, setChallenge] = useState(asked);
+  return challenge ? <Shackleton onLeave={() => setChallenge(false)} /> : <><FreeFlight /><ChallengeOffer text={CHALLENGES.shackleton} onStart={() => setChallenge(true)} /></>;
+}
+
+function FreeFlight() {
   const [scenario, setScenario] = useState<Scenario>("final");
   const [craft, setCraft] = useState<Craft>("robotic");
   const [done, setDone] = useState<{ key: string; setup?: Setup; error?: string } | null>(null);

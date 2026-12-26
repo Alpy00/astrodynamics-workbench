@@ -1,5 +1,86 @@
 # Architecture decision log
 
+## 2026-12-26 — Mission Builder: requirements, three states, and a mission in the reader's own file
+
+- **Saving:** A mission is saved to a file on the reader's own computer and opened from there. No accounts, no database, nothing
+  kept in the browser and nothing on the server. This is the recorded decision that the repository rules ask for.
+- **What the file holds:** Goals, place, every design with its inputs, and its results. Units are in the names. The version is
+  a whole number. A newer version, another kind of file or a broken one is refused with a reason. Nothing is guessed.
+- **Results are checked, not trusted:** After opening, the page calculates again and says whether the numbers agree.
+- **Three states:** Met, not met, could not be evaluated. The third one never counts as met. A missing number must look
+  different from a bad one, because the reader has to do something else about it.
+- **One failure stays local:** If one calculation fails, only the requirements that need it stay open.
+- **Outdated numbers stay visible, but marked:** They are useful for comparing. They no longer count, and the report waits.
+- **Reasons come from the core:** The chain from an input to a requirement is part of the answer. The browser only shows which
+  numbers on it changed.
+- **"Find the best" is a complete search of a small range.** The order is fixed and written on the page: most requirements met,
+  then the lightest satellite or the fewest relays. The page says "the best one tried". Methods such as NSGA-II wait for a problem
+  that needs them.
+- **Goals are examples:** The ready goals were chosen so that the ready design meets them and one change breaks them. The page and
+  the documents say that they belong to no real mission.
+- **The Mars mission keeps its own screen.** Its question is a date, not a list of requirements.
+- **Report:** A page of the browser, printed or saved as PDF by the browser. No PDF library.
+- **Desktop window:** Downloads are allowed there, because the window otherwise refuses to save a file.
+
+## 2026-12-26 — The satellite itself: a sixth group, sourced estimates and one store
+
+- **Sixth group:** Earth observation, Pointing, Eclipse and power, Link budget, Spacecraft budget and Mission Builder form *The
+  satellite itself*. The group *Around the Earth* would have grown past eleven modules otherwise. Addresses stay the same.
+- **One store:** `store.py` serves the memory of a camera and the battery of a station. The books always close.
+- **No invented masses:** Every number of the budget is marked as input, rule of thumb or computed. A rule of thumb comes from a
+  published part and is checked with another part that was not used for it. Shares without a source are inputs.
+- **A budget that does not settle has no result.** The page shows the gap instead of a wrong satellite.
+- **Margins once:** One margin on the dry mass and one on the power. No hidden margins inside the parts.
+- **Pictures:** Clouds are left out and named. They decide whether many real pictures are of use, but need weather data.
+- **Pointing:** The planner skips pictures that it cannot reach. A late picture would only show the wrong place.
+- **Rescue in Orbit:** The breakdown is invented and says so. Battery and flight share one clock, and the limits follow the rule for
+  challenges: a search proves that it can be won and that the easy answers fail.
+
+## 2026-12-26 — Flight experiments: one air, published flights as checks, invented asteroid
+
+- **One air:** Entry and launch use the U.S. Standard Atmosphere 1976 from `air.py`. The older exponential table stays in the
+  lifetime module, which needs heights far above 150 km.
+- **Checked with real flights:** Entry with Stardust, deflection with DART, launch with the first stage of Apollo 11. The tolerance is
+  written next to every check, because weather and unpublished data limit the match.
+- **The asteroid is invented.** A real name next to an impact date could be mistaken for a forecast.
+- **The rocket is called an education rocket.** Its masses are the published ones of a real rocket, but its simple path is not.
+- **Steering in the launch:** One lean and then a gravity turn. This keeps the lesson visible. The page says that only a narrow range of
+  leans works and that real rockets correct their path.
+- **Entry:** Upward lift only, no rolling. The corridor for a steered capsule shows what is missing.
+
+## 2026-12-26 — Challenges: judged by the core, limits only after a proof, nothing published before 2.0
+
+- **Who judges:** The scientific core checks the rules and decides every condition. The browser only shows the verdict, so a
+  page can never disagree with the calculation.
+- **Limits:** A limit is set only after a search has shown that it can be met and that the easy answers fail. The searches are
+  tests. The limits are called rules of a game, not requirements of a mission.
+- **Connect the Moon:** At least 99% contact after the worst breakdown, no silence over one hour, at most six parts. With three
+  relays and three well-placed stations it can be met. Two of either cannot.
+- **Save the Mars mission:** 30 days late, C₃ of at most 12 km²/s², 1,800 kg at launch and 680 kg of spacecraft. Seven arrival
+  days work. The planned day and the day with the least launch energy do not.
+- **Land near Shackleton:** The reader chooses the day and the side. The Earth's centre must stay 1° above the horizon of a
+  round Moon, with the dip of the horizon. The last 500 m are flown by hand; the autopilot may do the rest.
+- **Solutions:** Every challenge can show one. The page then does not count it as a success of the reader.
+- **Nothing stored:** Tries stay in memory. Scores that survive a visit would need the decision on saving planned for 2.0.
+- **Publishing:** By the owner's decision, nothing is pushed or released before 2.0. Versions 1.4 to 1.6 stay names for stages
+  of the work.
+
+## 2026-12-26 — Constellations: one pattern, every arrangement, and a warning when satellites meet
+
+- **Walker patterns only:** Equal circles, evenly spaced planes and one shift. Three whole numbers then describe a group, and
+  all arrangements of the same satellites can be tried. Mixed heights and elliptical orbits are left out and named.
+- **The shift is the main topic:** The comparison keeps height, tilt, place and the number of satellites, so a better result
+  never comes from more hardware. The page starts with a bad shift, because changing one number then shows the point.
+- **Never recommend a meeting:** In almost half of the arrangements of twelve satellites two of them pass through one point at
+  the same time. Below 50 km counts as meeting. Such dots stay visible, but no button leads to them.
+- **Two levels of precision:** The chosen place is solved to 0.01 s with `windows_above`. The comparison and the map use
+  samples with interpolated crossings, good to about a second, which keeps 72 satellites over three days near five seconds.
+- **Limits:** 72 satellites and three days. More would slow the answer without a new idea.
+- **Two-body orbits:** The bulge of the Earth turns all planes alike, so it does not change the pattern.
+- **Satellites behind the Earth are not drawn here:** Elsewhere they show as faint dots. With 66 satellites these dots
+  looked like satellites in front, so a mover can switch them off.
+- **Not included:** Walker's and Ballard's tables could not be read from the source, so they are not claimed as checks.
+
 ## 2026-12-26 — Lunar relay: simple relays, one cause for each silence
 
 - **What a relay can do:** It passes a signal on at once. No links between relays and no stored data, because the question is

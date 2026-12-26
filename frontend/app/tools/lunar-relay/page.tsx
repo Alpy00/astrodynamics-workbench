@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { LunarRelayLab } from "@/components/labs/lunar-relay";
 import { moduleMetadata } from "@/lib/labs";
@@ -33,5 +35,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage path="/tools/lunar-relay" guide={guide}><LunarRelayLab /></LabPage>;
+  return <LabPage path="/tools/lunar-relay" guide={guide}><Suspense fallback={<p role="status">Loading the relays…</p>}><LunarRelayLab /></Suspense></LabPage>;
 }

@@ -40,9 +40,9 @@ export const list = (names: string[]) => names.length < 2 ? names.join("") : `${
 export const short = (name: string) => name.split(",")[0].includes("°") ? name : name.split(",")[0];
 
 /** Ready towns from a list, and own places from the globe or from coordinates. */
-export function StationPicker({ values, change }: { values: LabValues; change: (next: LabValues) => void }) {
-  const entries = split(values.stations);
-  const save = (next: string[]) => change({ stations: next.join("|") });
+export function StationPicker({ values, change, most = MOST, field = "stations" }: { values: LabValues; change: (next: LabValues) => void; most?: number; field?: string }) {
+  const entries = split(values[field]);
+  const save = (next: string[]) => change({ [field]: next.join("|") });
   const spare = ["Los Angeles", "Sydney", "Santiago", "Tokyo", "Honolulu", "Cape Town", "Istanbul"].find((name) => !entries.includes(name)) ?? "London";
   /** The row that the dialog changes. The row after the last one adds a station. */
   const [open, setOpen] = useState<number | null>(null);
@@ -52,19 +52,19 @@ export function StationPicker({ values, change }: { values: LabValues; change: (
   return <div className="station-picker">
     {entries.map((entry, index) => {
       const own = known(entry) ? null : parsePlace(entry);
-      return <div key={index} className="station-row">
+      return <div key={index} className="station-row" data-single={most === 1 || undefined}>
         {own ? <button type="button" className="station-own" onClick={() => setOpen(index)} title="Change this place">
           <MapPin size={16} aria-hidden="true" /><span>{own.name || "My own place"}<small>{own.latitude}, {own.longitude}</small></span><Pencil size={14} aria-hidden="true" />
-        </button> : <select aria-label={`Station ${index + 1}`} value={entry} onChange={(event) => { if (event.target.value === "own") setOpen(index); else save(entries.map((item, at) => at === index ? event.target.value : item)); }}>
+        </button> : <select aria-label={most === 1 ? "Place" : `Station ${index + 1}`} value={entry} onChange={(event) => { if (event.target.value === "own") setOpen(index); else save(entries.map((item, at) => at === index ? event.target.value : item)); }}>
           <option value="own">My own place…</option>
           <optgroup label="Cities">{CITIES.map((item) => <option key={item.name}>{item.name}</option>)}</optgroup>
           <optgroup label="Between mountains">{MOUNTAIN_PLACES.map((item) => <option key={item.name}>{item.name}</option>)}</optgroup>
           <optgroup label="Near the poles">{REMOTE_PLACES.map((item) => <option key={item.name}>{item.name}</option>)}</optgroup>
         </select>}
-        <button type="button" className="station-remove" onClick={() => save(entries.filter((_, at) => at !== index))} disabled={entries.length === 1} aria-label={`Remove station ${index + 1}`} title="Remove"><X size={16} /></button>
+        {most === 1 ? null : <button type="button" className="station-remove" onClick={() => save(entries.filter((_, at) => at !== index))} disabled={entries.length === 1 && field === "stations"} aria-label={`Remove station ${index + 1}`} title="Remove"><X size={16} /></button>}
       </div>;
     })}
-    {entries.length < MOST ? <div className="station-add">
+    {entries.length < most ? <div className="station-add">
       <button type="button" onClick={() => save([...entries, spare])}><Plus size={16} />Add a city</button>
       <button type="button" onClick={() => setOpen(entries.length)}><MapPin size={15} />Add my own place</button>
     </div> : null}

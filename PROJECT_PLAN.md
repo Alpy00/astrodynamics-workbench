@@ -3,8 +3,22 @@
 ## Product
 
 A transparent orbital-mechanics laboratory for undergraduate students and preliminary engineering
-studies, open to curious beginners. Version 1.0 contains twenty laboratories and Mission Builder. Their equations, units, frames,
+studies, open to curious beginners. Version 1.0 contained twenty laboratories and Mission Builder. Version 2.0 has 35 modules. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
+
+## Version 2.0 — whole missions — 2026-12-26
+
+The reader designs a mission, changes one thing and sees on one screen which requirement breaks and why. Built in stages:
+
+- **1.4:** [Lunar relay](docs/LUNAR_RELAY.md), [Constellations](docs/CONSTELLATIONS.md) and [three challenges](docs/CHALLENGES.md).
+- **1.5:** [Atmospheric entry](docs/ATMOSPHERIC_ENTRY.md), [Asteroid deflection](docs/ASTEROID_DEFLECTION.md) and
+  [Launch to orbit](docs/LAUNCH.md).
+- **1.6:** [Earth observation](docs/EARTH_OBSERVATION.md), [Pointing](docs/POINTING.md),
+  [Spacecraft budget](docs/SPACECRAFT_BUDGET.md) and the challenge Rescue in Orbit.
+- **2.0:** [Mission Builder](docs/MISSION_BUILDER.md) with requirements, copies, a complete search, a file and a report.
+
+Versions 1.4 to 1.6 were never published on their own.
+Recommended next step: let a few students try it. Later topics are in `docs/YOL_HARITASI.md`.
 
 ## Version 1.3 — communication and real terrain — 2026-12-26
 
@@ -15,8 +29,7 @@ Version 1.3.0 joins the work planned as 1.2 and 1.3 in `docs/YOL_HARITASI.md`:
 - Seventeen real missions, rebuilt Earth modules, an on-board view and a guide on every page.
 - Real heights on the globe and around every station, and any place as a station.
 
-The lunar relay, first module of 1.4, is built but not released ([docs/LUNAR_RELAY.md](docs/LUNAR_RELAY.md)).
-Recommended next step: Constellations, the second module of 1.4.
+Nothing was published between 1.3.0 and 2.0.0, by the owner's decision of 2026-12-26.
 
 ## Version 1.1 — real orbits, missions and landing — 2026-12-25
 
@@ -138,6 +151,17 @@ documents the two-body scope and cross-checks. The budget model currently exclud
 24. **Launch from the Moon.** Guided climb from any site to a round orbit, with launch windows for a waiting ship.
 25. **Lunar relay.** Contact between a team on the Moon and the Earth through relays, the cause of every silence, and
     what is left after one breakdown.
+26. **Constellations.** Every arrangement of the same satellites, the longest silence at one place and everywhere, and
+    arrangements in which two satellites would meet.
+27. **Challenges.** Connect the Moon, Save the Mars mission, Land near Shackleton and Rescue in Orbit, judged by the
+    scientific core.
+28. **Atmospheric entry.** Three flights through the standard air, load, heat and the corridor of safe angles.
+29. **Asteroid deflection.** A push on an invented asteroid, its passage and the best time to push.
+30. **Launch to orbit.** One rocket with two leans, the losses of speed and the orbit that is reached.
+31. **Earth observation.** Chances for a picture, its detail, the memory and the way to the ground.
+32. **Pointing.** Turns with reaction wheels, settling, full wheels and missed pictures.
+33. **Spacecraft budget.** Mass and power of a satellite whose parts depend on each other.
+34. **Mission Builder.** Two missions with requirements, margins, reasons, a search, a file and a report, next to the Mars mission.
 
 Recommended next steps: join the launch from the Moon with docking, and add the deep-space branch of SGP4.
 

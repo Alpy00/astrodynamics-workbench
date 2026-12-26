@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from api.models import (
     CruiseRequest,
     CruiseResponse,
+    JudgementResponse,
     MissionPlanRequest,
     MissionPlanResponse,
     MissionSearchRequest,
@@ -12,6 +13,7 @@ from api.models import (
     TrajectoryRequest,
     TrajectoryResponse,
 )
+from astrodynamics.challenges import check_mars_rules, judge_mars
 from astrodynamics.cruise import compare_cruise
 from astrodynamics.mission import MissionDesign, build_mission_plan
 from astrodynamics.porkchop import evaluate_earth_mars_grid
@@ -29,7 +31,14 @@ def cruise(request: CruiseRequest) -> object:
 @router.post("/plan", response_model=MissionPlanResponse)
 def mission_plan(request: MissionPlanRequest) -> object:
     """Compare daily arrival budgets and return the selected mission timeline."""
-    return build_mission_plan(MissionDesign(**request.model_dump()))
+    design = MissionDesign(**request.model_dump(exclude={"challenge"}))
+    if not request.challenge:
+        return build_mission_plan(design)
+    check_mars_rules(design)
+    plan = build_mission_plan(design)
+    return MissionPlanResponse.model_validate(plan).model_copy(
+        update={"challenge": JudgementResponse(**judge_mars(design, plan))}
+    )
 
 
 @router.post("/search", response_model=MissionSearchResponse)

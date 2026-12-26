@@ -2,28 +2,54 @@
 
 *Space flight you can try yourself. Formerly Astrodynamics Workbench.*
 
-Trajectarium has 28 modules in five groups. Each one starts with a question in plain words, shows a
+Trajectarium has 35 modules in six groups. Each one starts with a question in plain words, shows a
 computed result in an interactive scene, and keeps the full maths one click away.
 
-| Orbit basics | Around the Earth | To the Moon | To the planets | Real missions |
-| --- | --- | --- | --- | --- |
-| Orbit gallery | Satellite passes | Landing simulator | Mission Builder | Mission replay: |
-| Orbital elements | Eclipse and power | Sun, Earth and Moon | Earth–Mars transfers | eight flights to the Moon, |
-| Maneuvers | Docking | Earth–Moon transfers | Venus gravity assist | three to Mars, |
-| Propagation | Satellite tracking | Earth–Moon orbits | Low-thrust transfer | three to the giant planets, |
-| Perturbations | Collision avoidance | Lunar landing | Mars arrival | a comet, an asteroid and a car |
-| | Lifetime and disposal | Launch from the Moon | Delivery accuracy | |
-| | Ground stations | Lunar relay | | |
-| | Link budget | Moon mission budget | | |
+| Orbit basics | Around the Earth | The satellite itself | To the Moon | To the planets | Real missions |
+| --- | --- | --- | --- | --- | --- |
+| Orbit gallery | Satellite passes | Earth observation | Landing simulator | Earth–Mars transfers | Mission replay: |
+| Orbital elements | Ground stations | Pointing | Sun, Earth and Moon | Venus gravity assist | eight flights to the Moon, |
+| Maneuvers | Constellations | Eclipse and power | Earth–Moon transfers | Low-thrust transfer | three to Mars, |
+| Propagation | Docking | Link budget | Earth–Moon orbits | Mars arrival | three to the giant planets, |
+| Perturbations | Launch to orbit | Spacecraft budget | Lunar landing | Delivery accuracy | a comet, an asteroid and a car |
+| | Atmospheric entry | **Mission Builder** | Launch from the Moon | Asteroid deflection | |
+| | Satellite tracking | | Lunar relay | | |
+| | Collision avoidance | | Moon mission budget | | |
+| | Lifetime and disposal | | | | |
 
 Every module lists its equations, units,
 reference frame and limits. The models are for learning and preliminary study, not flight operations.
 
-## Not released yet
+## New in 2.0.0
 
-- **Lunar relay** is a new module. It puts up to six relay satellites around the Moon, finds every silence between a team on
+**Design a whole mission, change one thing, and see which requirement breaks and why.**
+
+- **Mission Builder** opens with two new missions: a satellite that watches Istanbul, and contact with a team at the south pole of
+  the Moon. You write what the mission must do. A table shows goal, result and margin for every requirement, and says "could not
+  be evaluated" when a result is missing. Copies of a design stand side by side, outdated numbers are marked at once, and "Find
+  the best" searches a small range completely. A mission is saved to a file on your own computer, and the report can be printed.
+  The Mars mission stays. See [docs/MISSION_BUILDER.md](docs/MISSION_BUILDER.md).
+- **Earth observation** shows when a satellite can photograph a place, how sharp the picture is and when it reaches the ground.
+  See [docs/EARTH_OBSERVATION.md](docs/EARTH_OBSERVATION.md).
+- **Pointing** turns a satellite from picture to picture with reaction wheels. See [docs/POINTING.md](docs/POINTING.md).
+- **Spacecraft budget** weighs a satellite whose parts depend on each other, and marks every number as input, estimate or
+  calculation. See [docs/SPACECRAFT_BUDGET.md](docs/SPACECRAFT_BUDGET.md).
+- **Atmospheric entry** flies a capsule home at three angles. It is compared with the flight of Stardust. See
+  [docs/ATMOSPHERIC_ENTRY.md](docs/ATMOSPHERIC_ENTRY.md).
+- **Asteroid deflection** pushes an invented asteroid off its path. It is compared with the published result of DART. See
+  [docs/ASTEROID_DEFLECTION.md](docs/ASTEROID_DEFLECTION.md).
+- **Launch to orbit** flies the same rocket twice with a different lean. It is compared with the first stage of Apollo 11. See
+  [docs/LAUNCH.md](docs/LAUNCH.md).
+- **Lunar relay** puts up to six relay satellites around the Moon, finds every silence between a team on
   the surface and the stations on Earth, names its cause, and shows what is left when one relay breaks. Its gaps are
   checked against the published ones of Lunar Pathfinder. See [docs/LUNAR_RELAY.md](docs/LUNAR_RELAY.md).
+- **Constellations** arranges the same satellites in every possible way and shows how long each way
+  leaves a place without one. Twelve satellites leave Istanbul alone for 39 or for 10 minutes, depending only on the shift
+  between their planes. A world map, the closest approach and the height for full cover are included. See
+  [docs/CONSTELLATIONS.md](docs/CONSTELLATIONS.md).
+- **Challenges** give four modules a goal: Connect the Moon in Lunar relay, Save the Mars mission in Mission Builder,
+  Land near Shackleton in Landing simulator and Rescue in Orbit in Docking. The page checks every try and shows what changed
+  since the last one. Tests prove that each can be won. See [docs/CHALLENGES.md](docs/CHALLENGES.md).
 
 ## New in 1.3.0
 
@@ -139,7 +165,7 @@ Both packages include Python, the scientific libraries, Mission Builder and ever
 
 ## Try Mars 2033
 
-Open **Mission Builder** in the top navigation. The rehearsal opens on the delayed 6 May 2033 departure and a 1 February 2034 arrival.
+Open **Mission Builder** and choose **Fly to Mars**. The rehearsal opens on the delayed 6 May 2033 departure and a 1 February 2034 arrival.
 
 1. Choose **26 Apr · On time**, then **6 May · +10 days**. Both start with the original 26 January arrival. Watch how the launcher and capture requirements change.
 2. Pick an arrival or open **Compare all arrivals**. With the example spacecraft, 31 January minimizes departure C₃. Arriving on 1 February costs slightly less capture Δv. Both fit the two limits.
@@ -150,7 +176,7 @@ This is an educational, idealized transfer. The launch stage supplies departure,
 
 ## Compare gravity models
 
-In **Mission Builder → N-body comparison**, select Position, Velocity or Orbits and play the cruise. The default Mars 2033 comparison begins five days after departure and ends five days before arrival. Switch to ten days at both ends to see how moving those checkpoints affects the result.
+In **Mission Builder → Fly to Mars → N-body comparison**, select Position, Velocity or Orbits and play the cruise. The default Mars 2033 comparison begins five days after departure and ends five days before arrival. Switch to ten days at both ends to see how moving those checkpoints affects the result.
 
 The reference uses solar gravity alone. The uncorrected spacecraft starts with the same state and also feels Earth, Moon, Mars, Venus, Jupiter and Saturn. A third curve shows an ideal correction experiment. The [scientific comparison](docs/SCIENTIFIC_REVIEW.md#restricted-n-body-cruise) explains why the separation measures cruise sensitivity and cannot be used as a Mars miss distance. The launch and capture budgets still use the two-body transfer.
 
@@ -192,6 +218,9 @@ framework-independent astrodynamics package
         ├── Four-body Earth–Moon transfers, guided lunar landing and mission budgets
         ├── Conjunction probability, batch orbit determination and drag lifetime
         ├── SGP4 satellite passes, docking phases and guided launch from the Moon
+        ├── Atmospheric entry, launch to orbit and asteroid deflection
+        ├── Earth observation, pointing and the mass and power of a satellite
+        ├── Whole missions: requirements, margins and a complete search of a small range
         └── Seventeen real missions compared with tracked paths or published numbers
 ```
 
@@ -286,7 +315,19 @@ produce small differences while preserving the validated launch-window region.
 - `POST /api/v1/lunar-transfer/scan` solves the direct transfer for a series of departure dates.
 - `POST /api/v1/cislunar/station-keeping` runs the halo/NRHO station-keeping Monte Carlo.
 - `POST /api/v1/lunar-landing/plan` plans DOI, guided braking and terminal descent with site light.
-- `POST /api/v1/lunar-relay/analyze` finds the contact between a team on the Moon and the Earth through relays.
+- `POST /api/v1/constellations/analyze` compares every arrangement of the same satellites over one place.
+- `POST /api/v1/lunar-relay/analyze` finds the contact between a team on the Moon and the Earth through relays. This route,
+  `missions/earth-mars/plan` and `rendezvous/docking` also judge a challenge when the request holds `"challenge": true`.
+- `POST /api/v1/atmospheric-entry/analyze` flies a capsule home at three angles.
+- `POST /api/v1/asteroid-deflection/analyze` pushes an invented asteroid and follows it past the Earth.
+- `POST /api/v1/launch/analyze` flies one rocket with two different leans.
+- `POST /api/v1/earth-observation/analyze` finds the pictures of one place, their detail and their way to the ground.
+- `POST /api/v1/pointing/analyze` turns a satellite from picture to picture.
+- `POST /api/v1/spacecraft-budget/analyze` weighs a satellite and lists its power.
+- `POST /api/v1/mission-design/watch` and `/contact` judge a whole mission against its requirements. `/watch/best` and
+  `/contact/best` search a small range completely.
+- `POST /api/v1/landing-simulator/shackleton` returns how high the Earth stands over the landing site for four weeks, and
+  `POST /api/v1/landing-simulator/shackleton/step` flies the lander while watching that view.
 - `POST /api/v1/lunar-mission/plan` closes the Moon mission Δv and mass budget.
 - `POST /api/v1/conjunction/assess` computes the collision probability and the avoidance burn.
 - `POST /api/v1/orbit-determination/fit` fits an orbit to simulated station tracking.
@@ -329,4 +370,4 @@ Install Node.js 22, Python 3.12 and uv. From the repository root on macOS or in 
 python desktop/build.py --target macOS-arm64     # or Windows-x64
 ```
 
-The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v1.3.0`) to publish both verified archives.
+The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, the requirements of the ready satellite mission, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v2.0.0`) to publish both verified archives.

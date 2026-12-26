@@ -25,7 +25,7 @@ export function wantedView(state: FlightState, ground: Ground, width: number, he
   return { metres, x: Math.max(state.downrange_m - reach, Math.min(state.downrange_m + reach, 0)) };
 }
 
-export function paintLanding(ctx: CanvasRenderingContext2D, width: number, height: number, state: FlightState, throttle: number, ground: Ground, view: View, options: { crewed: boolean; accent: string; broken: boolean; time: number }) {
+export function paintLanding(ctx: CanvasRenderingContext2D, width: number, height: number, state: FlightState, throttle: number, ground: Ground, view: View, options: { crewed: boolean; accent: string; broken: boolean; time: number; earth?: boolean }) {
   const scale = height / view.metres;
   const base = Math.min(groundAt(ground, view.x), groundAt(ground, state.downrange_m));
   const px = (x: number) => width / 2 + (x - view.x) * scale;
@@ -35,11 +35,13 @@ export function paintLanding(ctx: CanvasRenderingContext2D, width: number, heigh
   ctx.fillRect(0, 0, width, height);
   for (const [x, y, size] of STARS) { ctx.globalAlpha = 0.25 + size * 0.4; ctx.fillStyle = "#e6ecff"; ctx.fillRect(x * width, y * height, size, size); }
   ctx.globalAlpha = 1;
-  // The Earth hangs low over the landing site.
-  const [ex, ey, er] = [width * 0.83, height * 0.17, Math.max(11, height * 0.034)];
-  const sea = ctx.createLinearGradient(ex - er, ey - er, ex + er, ey + er);
-  sea.addColorStop(0, "#9ccbff"); sea.addColorStop(0.45, "#2f6fc4"); sea.addColorStop(0.75, "#0b1530");
-  ctx.fillStyle = sea; ctx.beginPath(); ctx.arc(ex, ey, er, 0, 7); ctx.fill();
+  // The Earth hangs low over the landing site, unless it is below the horizon.
+  if (options.earth !== false) {
+    const [ex, ey, er] = [width * 0.83, height * 0.17, Math.max(11, height * 0.034)];
+    const sea = ctx.createLinearGradient(ex - er, ey - er, ex + er, ey + er);
+    sea.addColorStop(0, "#9ccbff"); sea.addColorStop(0.45, "#2f6fc4"); sea.addColorStop(0.75, "#0b1530");
+    ctx.fillStyle = sea; ctx.beginPath(); ctx.arc(ex, ey, er, 0, 7); ctx.fill();
+  }
 
   // Ground
   const left = view.x - width / scale / 2, right = view.x + width / scale / 2;

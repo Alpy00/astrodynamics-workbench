@@ -9,15 +9,17 @@ from api.routes.advanced import router as advanced_router
 from api.routes.earth_labs import router as earth_labs_router
 from api.routes.health import router as health_router
 from api.routes.maneuvers import router as maneuvers_router
+from api.routes.mission_design import router as mission_design_router
 from api.routes.missions import router as missions_router
 from api.routes.orbital_elements import router as orbital_elements_router
+from api.routes.spacecraft import router as spacecraft_router
 from astrodynamics.exceptions import AstrodynamicsError
 
 settings = get_settings()
 
 app = FastAPI(
     title="Trajectarium API",
-    version="1.3.0",
+    version="2.0.0",
     description=(
         "Documented scientific API. Internal units: km, km/s, s, rad, km^3/s^2; "
         "dates explicitly state their time-scale treatment in response diagnostics."
@@ -46,3 +48,5 @@ app.include_router(maneuvers_router)
 
 app.include_router(earth_labs_router)
 app.include_router(advanced_router)
+app.include_router(spacecraft_router)
+app.include_router(mission_design_router)

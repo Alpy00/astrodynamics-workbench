@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import { LabPage, type LabGuide } from "@/components/lab-page";
 import { RendezvousLab } from "@/components/labs/rendezvous";
 import { moduleMetadata } from "@/lib/labs";
@@ -28,5 +30,5 @@ const guide: LabGuide = {
 };
 
 export default function Page() {
-  return <LabPage path="/tools/rendezvous" guide={guide}><RendezvousLab /></LabPage>;
+  return <LabPage path="/tools/rendezvous" guide={guide}><Suspense fallback={<p role="status">Loading the flight…</p>}><RendezvousLab /></Suspense></LabPage>;
 }

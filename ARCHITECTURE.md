@@ -24,6 +24,27 @@ NumPy, SciPy, Astropy, and lamberthub, but never FastAPI or TypeScript.
 9. Plotly reshapes the departure/TOF grid for either departure/arrival or departure/TOF views.
 10. Selecting a candidate requests fresh trajectory samples; the browser animates returned states.
 
+## Mission Builder: missions with requirements
+
+`app/mission-builder/builder.tsx` holds three missions. Two of them, *watch* and *contact*, share one screen
+(`designer.tsx`); the Mars mission keeps its own (next section). `lib/mission-kinds.ts` describes the inputs and goals of the two,
+`use-work.ts` keeps the designs and their answers, `requirements.tsx` draws the table and the chain of effects, and
+`report.tsx` the printable page.
+
+1. Every design is sent on its own to `mission-design/watch` or `mission-design/contact`, with goals, place and stations.
+2. `mission_design.py` calls the public functions of `link_budget`, `earth_observation`, `spacecraft_budget` and
+   `lunar_relay`, and turns their numbers into requirements: goal, result, margin, state and a reason. It adds no physics.
+3. A calculation that fails gives `null` for its own requirements only. Their state is `unknown`, never `met`.
+4. The browser stores each answer with the exact request it belongs to. When the request of a design changes, its numbers are shown
+   as out of date. A late answer to an older request is dropped.
+5. The answer also holds the numbers in between and the requirements they feed. The browser compares two answers and lists what
+   changed on the way. It decides no state itself.
+6. `…/best` tries every combination of a fixed range on the server and returns the best one with a small map.
+
+**The mission file.** `lib/mission-file.ts` writes and reads a JSON file on the reader's computer: goals, place, every design and
+its results, with units in the names. Nothing is sent anywhere and the server keeps nothing. After opening a file the page
+calculates again and compares with the saved results. The desktop window allows downloads for this one purpose.
+
 ## Mission Builder and Mission Timeline
 
 The transfer laboratory passes a departure and arrival date to `/mission-builder` in the URL.
@@ -165,18 +186,39 @@ the Moon's dark plains (`scripts/data/moon-maria.json`) into the small globes th
 | `labs/lunar-ascent.tsx` | `lunar-ascent/plan` | `lunar_ascent.py` |
 | `labs/ground-network.tsx` | `ground-network/analyze`, `ground-network/sites` | `ground_network.py`, `ground_tracks.py`, `windows.py` |
 | `labs/link-budget.tsx`, `land-scene.tsx` | `terrain/land` | `horizon.py` (places of the square), `api/terrain_data.py` (heights) |
+| `labs/constellations.tsx` | `constellations/analyze` | `constellation.py`, `ground_tracks.py`, `windows.py` |
 | `labs/lunar-relay.tsx` | `lunar-relay/analyze` | `lunar_relay.py`, `sun_earth_moon.py`, `ground_tracks.py`, `windows.py` |
+| `labs/atmospheric-entry.tsx` | `atmospheric-entry/analyze` | `atmospheric_entry.py`, `air.py` |
+| `labs/launch.tsx` | `launch/analyze` | `launch.py`, `air.py` |
+| `labs/asteroid-deflection.tsx` | `asteroid-deflection/analyze` | `asteroid_deflection.py` |
+| `labs/earth-observation.tsx` | `earth-observation/analyze` | `earth_observation.py`, `store.py`, `windows.py` |
+| `labs/pointing.tsx` | `pointing/analyze` | `pointing.py` |
+| `labs/spacecraft-budget.tsx` | `spacecraft-budget/analyze` | `spacecraft_budget.py`, `eclipse_power.py`, `link_budget.py`, `pointing.py` |
+| `app/mission-builder/designer.tsx` | `mission-design/{watch,contact}` and `…/best` | `mission_design.py` |
 | `labs/link-budget.tsx` | `link-budget/analyze` | `link_budget.py`, `rain.py`, `horizon.py`, `ground_network.py`, `windows.py` |
 
+`store.py` follows anything that is made, kept, used and lost: pictures in a memory and energy in a battery. `air.py` is the
+air for flights that start or end on the ground. Both know nothing about the modules that use them.
+The routes of the group *The satellite itself* are in `api/routes/spacecraft.py`, whole missions in `api/routes/mission_design.py`.
 `windows.py` joins, overlaps and measures time windows. It knows nothing about orbits, so any module can use it.
 The ground-network answer holds every combination of the chosen stations, so switching a station off needs no new request.
 Clicking the map of the best place changes the inputs and runs the exact calculation through `Lab`'s `change` function.
 The lunar-relay answer does the same for every combination of relays. `windows_above` refines all peaks and crossings of a
 study at once on arrays, which keeps a month with six relays and six stations at about two seconds.
+The constellation answer holds every arrangement of the same satellites, so the dots of the comparison need no new request.
+Choosing one, or a place on its map, changes the inputs and runs the exact calculation, as in Ground stations.
 `components/stations.tsx` holds what the station modules share: the picker, names, time format and coloured strips.
 `components/moon-site.tsx` holds the Moon map for choosing a place, shared by Launch from the Moon and Lunar relay.
 `Lab` keeps the previous result and hands it over with a list of changed inputs. `Compare` draws both side by side.
 It lives only in memory and is gone when the page closes.
+
+**Challenges.** `challenges.py` turns the result of a module into conditions, each with a value, a limit and a verdict, and
+checks that the fixed inputs were kept. The routes call it only when a request asks for a challenge. The browser receives
+the verdict and never decides it. `components/challenge.tsx` draws the goal, the conditions and the difference from the try
+before. `Lab` shows it for any module that passes a `challenge`; Mission Builder and the landing simulator use the panel
+directly. The words are in `lib/challenges.ts`. `?challenge` in the address opens a page with its challenge.
+For the landing near Shackleton, `polar_descent.py` places the flight plane on the Moon and follows the view of the Earth.
+The running totals travel with every step, as the state of the lander does.
 
 Two files in `api` use the internet at run time, and only they do. `satellite_data.py` asks CelesTrak for the orbit data of
 one listed satellite, keeps the answer for two hours and hands plain mean elements to the scientific package.
@@ -262,7 +304,7 @@ Five laboratories and two follow-up studies keep the same boundary.
 | `departure-scan.tsx` (in the transfer lab) | `lunar-transfer/scan` | `lunar_transfer.scan_direct_departures` | One cached solve per date; failures are listed |
 | `station-keeping.tsx` (in the CR3BP lab) | `cislunar/station-keeping` | `station_keeping.py` | Uses `cr3bp` families, monodromy and equations |
 
-`lunar_mission.py` is the only module that composes other laboratories. It calls their public functions,
+`lunar_mission.py`, `spacecraft_budget.py` and `mission_design.py` compose other laboratories. They call their public functions,
 so their caches and validation apply unchanged. Every new module keeps a bounded `lru_cache` of
 frozen designs and returns deep copies. Random draws (tracking noise, navigation and burn errors) use
 `numpy.random.default_rng` with a seed from the request, so results are reproducible. The follow-up
@@ -342,4 +384,4 @@ longitude stability, access crossings/clipping/grazing and all three HTTP contra
 
 The desktop build exports the Next.js pages as local HTML and assets. The native window uses WebKit on macOS and WebView2 on Windows. A bundled CPython runs the existing FastAPI app in the same process on an OS-assigned IPv4 loopback port. API routes take precedence over the static UI mount. Requests from the interface use the same origin, and closing the window shuts down the server. The standalone web build continues to use its Next.js runtime proxy.
 
-The packages contain the uv-managed interpreter and platform-specific libraries resolved by `backend/uv.lock`. The desktop dependency group supplies the window implementation. GitHub Actions extracts each ZIP on its target OS, checks the initial orbit, opens Mission Builder, verifies the Mars 2033 C₃ and budget status and advances to the arrival timestamp before publishing a tagged release.
+The packages contain the uv-managed interpreter and platform-specific libraries resolved by `backend/uv.lock`. The desktop dependency group supplies the window implementation. GitHub Actions extracts each ZIP on its target OS, checks the initial orbit, opens Mission Builder, checks that the ready satellite mission meets its four requirements, verifies the Mars 2033 C₃ and budget status and advances to the arrival timestamp before publishing a tagged release.

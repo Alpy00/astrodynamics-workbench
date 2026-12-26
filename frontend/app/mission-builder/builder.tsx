@@ -3,9 +3,16 @@
 import { ArrowRight, ChevronDown, CircleCheck, CircleAlert, RotateCcw, LoaderCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
+import { ChallengeOffer, ChallengePanel, ONE_WAY } from "@/components/challenge";
+import { plain } from "@/components/lab";
 import { type MissionDesign, type MissionPlan, planMission } from "@/lib/api";
-import { MissionTimeline, displayDate } from "./timeline";
+import { CHALLENGES } from "@/lib/challenges";
+import { readMission } from "@/lib/mission-file";
+import { KINDS } from "@/lib/mission-kinds";
 import { CruisePanel } from "./cruise";
+import { Designer } from "./designer";
+import { MissionTimeline, displayDate } from "./timeline";
+import { useWork } from "./use-work";
 import styles from "./mission.module.css";
 
 const onTime = "2033-04-26";
@@ -22,8 +29,32 @@ const rehearsal: MissionDesign = {
   capture_altitude_km: 300,
 };
 
+// The rules in backend/src/astrodynamics/challenges.py keep the launch, the rocket, the engine and the orbit at Mars.
+const late: MissionDesign = {
+  ...rehearsal, challenge: true, departure_date: "2033-05-26", c3_limit_km2_s2: 12,
+  arrival_start_date: "2034-01-16", arrival_end_date: "2034-01-30", selected_arrival_date: "2034-01-26",
+};
+const rescue: MissionDesign = { ...late, arrival_start_date: "2034-01-26", arrival_end_date: "2034-02-10", selected_arrival_date: "2034-02-02", dry_mass_kg: 685, propellant_kg: 1115 };
+
+/** What the reader changed between two tries, in words. */
+function changesBetween(before: MissionDesign, now: MissionDesign): string[] {
+  const rows: [string, string, string][] = [
+    ["Arrival", displayDate(before.selected_arrival_date ?? before.arrival_start_date, false), displayDate(now.selected_arrival_date ?? now.arrival_start_date, false)],
+    ["Spacecraft", plain(before.dry_mass_kg, 1), `${plain(now.dry_mass_kg, 1)} kg`], ["Fuel", plain(before.propellant_kg, 1), `${plain(now.propellant_kg, 1)} kg`],
+  ];
+  return rows.filter(([, from, to]) => from !== to.replace(" kg", "")).map(([name, from, to]) => `${name} ${from} → ${to}`);
+}
+
+const TABS = [["watch", KINDS.watch.title, KINDS.watch.short], ["contact", KINDS.contact.title, KINDS.contact.short], ["mars", "Fly to Mars", "A spacecraft leaves in 2033"]] as const;
+type Tab = typeof TABS[number][0];
+
 export function MissionBuilder() {
   const params = useSearchParams();
+  // A new address opens a new mission.
+  return <Missions key={params.toString()} params={params} />;
+}
+
+function Missions({ params }: { params: URLSearchParams }) {
   const departure = params.get("departure");
   const arrival = params.get("arrival");
   const imported = departure && arrival ? {
@@ -33,7 +64,29 @@ export function MissionBuilder() {
     arrival_end_date: arrival,
     selected_arrival_date: arrival,
   } : null;
-  return <Workspace key={params.toString()} initial={imported ?? rehearsal} />;
+  const wanted = TABS.find(([key]) => key === params.get("mission"))?.[0];
+  const [tab, setTab] = useState<Tab>(imported || params.has("challenge") ? "mars" : wanted ?? "watch");
+  // Both missions stay on the workbench while another one is on the screen.
+  const benches = { watch: useWork("watch"), contact: useWork("contact") };
+  const [fileError, setFileError] = useState<string | null>(null);
+
+  async function openFile(file: File) {
+    setFileError(null);
+    try {
+      if (file.size > 1e6) throw new Error("This file is too large for a mission.");
+      const opened = readMission(await file.text());
+      setTab(opened.mission.kind);
+      benches[opened.mission.kind].open(opened);
+    } catch (reason) {
+      setFileError(reason instanceof Error ? reason.message : "This file could not be read.");
+    }
+  }
+  return <>
+    <div className="mission-tabs" role="group" aria-label="Mission">{TABS.map(([key, title, short]) => (
+      <button type="button" key={key} data-mission={key} aria-pressed={tab === key} onClick={() => { setTab(key); setFileError(null); }}><strong>{title}</strong><span>{short}</span></button>
+    ))}</div>
+    {tab === "mars" ? <Workspace initial={params.has("challenge") ? late : imported ?? rehearsal} /> : <Designer key={tab} bench={benches[tab]} openFile={(file) => void openFile(file)} fileError={fileError} />}
+  </>;
 }
 
 function Workspace({ initial }: { initial: MissionDesign }) {
@@ -41,18 +94,23 @@ function Workspace({ initial }: { initial: MissionDesign }) {
   const [revision, setRevision] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [compare, setCompare] = useState(false);
-  const [result, setResult] = useState<{ request: MissionDesign; plan?: MissionPlan; error?: string }>();
+  const [helped, setHelped] = useState(false);
+  const [result, setResult] = useState<{ request: MissionDesign; plan?: MissionPlan; error?: string; tries: number; last?: { request: MissionDesign; plan: MissionPlan } }>();
   const pending = design !== result?.request;
   const plan = result?.plan;
-  const isScenario = (design.departure_date === rehearsal.departure_date || design.departure_date === onTime) &&
+  const challenge = Boolean(design.challenge);
+  const isScenario = !challenge && (design.departure_date === rehearsal.departure_date || design.departure_date === onTime) &&
     design.arrival_start_date === rehearsal.arrival_start_date &&
     design.arrival_end_date === rehearsal.arrival_end_date;
 
   useEffect(() => {
     let current = true;
     planMission(design).then(
-      (data) => { if (current) setResult({ request: design, plan: data }); },
-      (error: Error) => { if (current) setResult({ request: design, error: error.message }); },
+      (data) => { if (current) setResult((old) => {
+        const same = Boolean(old?.request.challenge) === Boolean(design.challenge);
+        return { request: design, plan: data, tries: same ? (old?.tries ?? 0) + 1 : 1, last: !same || !old ? undefined : old.plan ? { request: old.request, plan: old.plan } : old.last };
+      }); },
+      (error: Error) => { if (current) setResult((old) => ({ request: design, error: error.message, tries: old?.tries ?? 0, last: old?.plan ? { request: old.request, plan: old.plan } : old?.last })); },
     );
     return () => { current = false; };
   }, [design]);
@@ -62,27 +120,32 @@ function Workspace({ initial }: { initial: MissionDesign }) {
     const data = new FormData(event.currentTarget);
     const first = String(data.get("arrival_start_date"));
     const last = String(data.get("arrival_end_date"));
+    // A challenge hides the inputs that its rules keep.
+    const number = (name: "parking_altitude_km" | "c3_limit_km2_s2" | "specific_impulse_s") => data.has(name) ? Number(data.get(name)) : design[name];
     const active = plan?.selected.candidate.arrival_date ?? design.selected_arrival_date;
     setDesign({
-      departure_date: String(data.get("departure_date")),
+      ...(challenge ? { challenge } : {}),
+      departure_date: String(data.get("departure_date") ?? design.departure_date),
       arrival_start_date: first,
       arrival_end_date: last,
       selected_arrival_date: active && active >= first && active <= last ? active : first,
-      parking_altitude_km: Number(data.get("parking_altitude_km")),
-      c3_limit_km2_s2: Number(data.get("c3_limit_km2_s2")),
+      parking_altitude_km: number("parking_altitude_km"),
+      c3_limit_km2_s2: number("c3_limit_km2_s2"),
       dry_mass_kg: Number(data.get("dry_mass_kg")),
       propellant_kg: Number(data.get("propellant_kg")),
-      specific_impulse_s: Number(data.get("specific_impulse_s")),
-      capture_altitude_km: data.has("capture_altitude_km") ? Number(data.get("capture_altitude_km")) : null,
+      specific_impulse_s: number("specific_impulse_s"),
+      capture_altitude_km: challenge ? design.capture_altitude_km : data.has("capture_altitude_km") ? Number(data.get("capture_altitude_km")) : null,
     });
     setDirty(false);
+    setHelped(false);
     if (window.matchMedia("(max-width: 880px)").matches) {
       document.getElementById("flight-results")?.scrollIntoView();
     }
   }
 
-  function load(next: MissionDesign) {
+  function load(next: MissionDesign, shown = false) {
     setDesign(next);
+    setHelped(shown);
     setRevision(revision + 1);
     setDirty(false);
   }
@@ -90,7 +153,7 @@ function Workspace({ initial }: { initial: MissionDesign }) {
   return (
     <div className={styles.workspace}>
       <header className={styles.heading}>
-        <div className={styles.overline}>Earth <ArrowRight size={14} /> Mars &nbsp; / &nbsp; {isScenario ? "2033 rehearsal" : "Custom mission"}</div>
+        <div className={styles.overline}>Earth <ArrowRight size={14} /> Mars &nbsp; / &nbsp; {challenge ? "Challenge" : isScenario ? "2033 rehearsal" : "Custom mission"}</div>
         <div className={styles.controls}>
           <a href="#flight-inputs" className={styles.reset}>Edit plan</a>
           <button className={styles.reset} onClick={() => load({ ...rehearsal })}><RotateCcw size={15} /> {isScenario ? "Reset" : "Load"} Mars 2033</button>
@@ -99,9 +162,10 @@ function Workspace({ initial }: { initial: MissionDesign }) {
       <div className={styles.columns}>
         <aside id="flight-inputs" className={styles.card}>
           <div className={styles.brief}>
-            <h2>{isScenario ? "Mars 2033" : "Flight plan"}</h2>
+            <h2>{challenge ? "Your new plan" : isScenario ? "Mars 2033" : "Flight plan"}</h2>
             <p>{isScenario
               ? "Launch slips ten days, from 26 April to 6 May. Can you keep the 26 January arrival? Compare both launches, then pick a new arrival."
+              : challenge ? "The launch day, the rocket, the engine and the orbit at Mars are fixed. Everything below is yours to change."
               : "Compare arrival days for one departure. Set the launcher limit for the mass you plan to send."}</p>
             {isScenario && (
               <div className={styles.launch}>
@@ -114,7 +178,8 @@ function Workspace({ initial }: { initial: MissionDesign }) {
               </div>
             )}
           </div>
-          <DesignForm key={revision} initial={design} onEdit={() => setDirty(true)} submit={apply} pending={pending} />
+          {challenge ? null : <ChallengeOffer text={CHALLENGES.mars} busy={pending} onStart={() => load(late)} />}
+          <DesignForm key={revision} challenge={challenge} initial={design} onEdit={() => setDirty(true)} submit={apply} pending={pending} />
         </aside>
         <div className={styles.results} id="flight-results" aria-busy={pending}>
           {dirty && <p role="status" className={styles.warning}>Inputs changed. Apply the new plan to update the results.</p>}
@@ -122,6 +187,8 @@ function Workspace({ initial }: { initial: MissionDesign }) {
           {!pending && result?.error && <p className={styles.warning} role="alert">{result.error}</p>}
           {plan && result && (
             <>
+              {challenge && plan.challenge ? <ChallengePanel text={CHALLENGES.mars} judgement={plan.challenge} before={result.last?.plan.challenge} tries={result.tries} helped={helped && ONE_WAY} busy={pending}
+                changes={result.last ? changesBetween(result.last.request, result.request) : []} onSolution={() => load(rescue, true)} onLeave={() => load({ ...rehearsal })} /> : null}
               <div>
                 <div className={styles.mode} role="group" aria-label="Flight model">
                   <button aria-pressed={!compare} onClick={() => setCompare(false)}>Mission Timeline</button>
@@ -132,7 +199,7 @@ function Workspace({ initial }: { initial: MissionDesign }) {
                   : <MissionTimeline key={revision + JSON.stringify(result.request)} plan={plan} design={result.request} />}
               </div>
               <Arrivals plan={plan} disabled={dirty || pending}
-                select={(day) => setDesign({ ...design, selected_arrival_date: day })} />
+                select={(day) => { setHelped(false); setDesign({ ...design, selected_arrival_date: day }); }} />
               <Budgets plan={plan} design={result.request} />
               <ModelNotes plan={plan} />
             </>
@@ -144,15 +211,16 @@ function Workspace({ initial }: { initial: MissionDesign }) {
 }
 
 type FormProps = {
+  challenge: boolean;
   initial: MissionDesign;
   onEdit: () => void;
   submit: (event: FormEvent<HTMLFormElement>) => void;
   pending: boolean;
 };
 
-function DesignForm({ initial, onEdit, submit, pending }: FormProps) {
+function DesignForm({ challenge, initial, onEdit, submit, pending }: FormProps) {
   const [capture, setCapture] = useState(initial.capture_altitude_km !== null);
-  function field(label: string, name: keyof MissionDesign, unit: string, min: number, max: number) {
+  function field(label: string, name: Exclude<keyof MissionDesign, "challenge">, unit: string, min: number, max: number) {
     return <label>{label} <span>{unit}</span>
       <input name={name} required type="number" step="any" min={min} max={max} defaultValue={initial[name] ?? 300} />
     </label>;
@@ -164,13 +232,13 @@ function DesignForm({ initial, onEdit, submit, pending }: FormProps) {
     <form className={styles.form} onChange={onEdit} onSubmit={submit}>
       <fieldset>
         <legend>01 &nbsp; Flight dates · UTC</legend>
-        {dateField("Earth departure", "departure_date")}
+        {challenge ? null : dateField("Earth departure", "departure_date")}
         <div className={styles.pair}>{dateField("Earliest arrival", "arrival_start_date")}{dateField("Latest arrival", "arrival_end_date")}</div>
         <small>Up to 31 dates, 30–1,500 days after launch.</small>
-        <div className={styles.pair}>
+        {challenge ? null : <div className={styles.pair}>
           {field("Parking orbit", "parking_altitude_km", "km", 150, 100000)}
           {field("C₃ limit", "c3_limit_km2_s2", "km²/s²", 0, 100000)}
-        </div>
+        </div>}
       </fieldset>
       <fieldset>
         <legend>02 &nbsp; Spacecraft</legend>
@@ -178,9 +246,9 @@ function DesignForm({ initial, onEdit, submit, pending }: FormProps) {
           {field("Dry mass", "dry_mass_kg", "kg", 0.01, 1e8)}
           {field("Propellant", "propellant_kg", "kg", 0, 1e8)}
         </div>
-        {field("Specific impulse", "specific_impulse_s", "s", 1, 10000)}
+        {challenge ? null : field("Specific impulse", "specific_impulse_s", "s", 1, 10000)}
       </fieldset>
-      <fieldset>
+      {challenge ? null : <fieldset>
         <legend>03 &nbsp; Mars arrival</legend>
         <div className={styles.pair}>
           <label>Objective
@@ -191,7 +259,7 @@ function DesignForm({ initial, onEdit, submit, pending }: FormProps) {
           </label>
           {capture && field("Altitude", "capture_altitude_km", "km", 150, 100000)}
         </div>
-      </fieldset>
+      </fieldset>}
       <button className="button" type="submit" disabled={pending}>{pending ? "Computing…" : "Apply flight plan"} <ArrowRight size={16} /></button>
     </form>
   );

@@ -135,3 +135,63 @@ export const ASCENT_STAGE: CraftModel = model([
   ...tube(2, [0, 0, 0], [[-0.4, 0.75], [0.4, 0.3], [0.7, 0.3]], ENGINE, 12),
   ...tube(2, [0, 0, 2.7], [[0, 0.5], [0.35, 0.42]], DARK, 10),
 ]);
+
+/** A crew capsule about 3.9 m wide. The blunt heat shield points along +x, into the air. */
+export const CAPSULE: CraftModel = model([
+  ...tube(0, [0, 0, 0], [[-2.4, 0.45], [-2.1, 0.75], [0.6, 1.9], [0.85, 1.95], [1.1, 1.75], [1.35, 1.1], [1.45, 0.05]], [DARK, HULL, HULL, "#8a5a3c", "#7a4c31", "#6b412a"], 16),
+]);
+
+/** A two-stage rocket, 70 m long and slightly thicker than life so that it can be seen. Nose along +x. */
+export const ROCKET: CraftModel = model([
+  ...tube(0, [0, 0, 0], [[-36.5, 2.4], [-34, 1.6]], ENGINE, 12),
+  ...tube(0, [0, 0, 0], [[-34, 3], [8, 3]], HULL, 12), ...tube(0, [0, 0, 0], [[8, 3], [12, 3]], DARK, 12),
+  ...tube(0, [0, 0, 0], [[12, 3], [22, 3], [23.5, 4], [31, 4], [34, 2.6], [36.5, 0.2]], HULL, 12),
+  ...[0, 1, 2, 3].map((k) => k * Math.PI / 2 + Math.PI / 4).flatMap((a) => box([-31, 3.4 * Math.cos(a), 3.4 * Math.sin(a)], [6, 0.9, 0.9], DARK)),
+]);
+
+/** Its upper stage alone, with one engine and the nose cone still on. */
+export const UPPER_STAGE: CraftModel = model([
+  ...tube(0, [0, 0, 0], [[-15.5, 2.4], [-12, 0.7]], ENGINE, 12),
+  ...tube(0, [0, 0, 0], [[-12, 3], [0, 3], [1.5, 4], [9, 4], [12, 2.6], [14.5, 0.2]], [HULL, HULL, HULL, HULL, HULL], 12),
+]);
+
+/** A lumpy rock without any real counterpart, about 100 m long. */
+export const ROCK: CraftModel = model((() => {
+  const [rows, columns] = [9, 14];
+  const at = (row: number, column: number) => {
+    const [theta, phi] = [Math.PI * row / rows, 2 * Math.PI * (column % columns) / columns];
+    const lump = 1 + 0.13 * Math.sin(3 * phi + 2 * theta) * Math.sin(theta) + 0.1 * Math.cos(2 * phi - 3 * theta) * Math.sin(theta) + 0.07 * Math.sin(5 * theta);
+    return [52 * lump * Math.sin(theta) * Math.cos(phi), 38 * lump * Math.sin(theta) * Math.sin(phi), 34 * lump * Math.cos(theta)];
+  };
+  const faces: Face[] = [];
+  for (let row = 0; row < rows; row += 1) for (let column = 0; column < columns; column += 1)
+    faces.push({ points: [at(row, column), at(row + 1, column), at(row + 1, column + 1), at(row, column + 1)], color: ["#8d8375", "#7c7266", "#978c7d"][(row * 5 + column * 3) % 3] });
+  return faces;
+})());
+
+/**
+ * A satellite drawn from its computed sizes (m): a box, two wings, a camera and a dish that look
+ * down. `plain` paints it in one colour, for a design from before.
+ */
+export function designedSatellite({ width, height, span, mirror, antenna }: { width: number; height: number; span: number; mirror: number; antenna: number }, plain?: string): CraftModel {
+  const wingspan = Math.max(0, (span - width) / 2), cells = Math.max(1, Math.round(wingspan / width * 3)), arm = Math.min(0.12, width * 0.12);
+  const lens = mirror / 2 * 1.12, dish = Math.max(0.03, antenna / 2), low = -height / 2;
+  const faces = [
+    ...box([0, 0, 0], [width, width, height], GOLD), ...box([0, 0, height / 2 + 0.01], [width * 0.86, width * 0.86, 0.02], HULL),
+    ...tube(2, [width * 0.5 - lens * 1.05, 0, low], [[-Math.max(0.08, mirror * 0.55), lens], [0, lens]], ["#3b4257", "#3b4257"], 18),
+    ...tube(2, [-width * 0.5 + Math.min(dish, width * 0.24), 0, low], [[-0.05 - dish * 0.5, dish], [-0.03, dish * 0.25], [0, dish * 0.2]], HULL, 16),
+    ...[-1, 1].flatMap((side) => [
+      ...box([0, side * (width / 2 + arm / 2), 0], [0.05, arm, 0.05], DARK),
+      ...(wingspan > 0.02 ? wing([-width / 2, side * (width / 2 + arm), 0], [0, side * wingspan, 0], [width, 0, 0], cells) : []),
+    ]),
+  ];
+  return model(plain ? faces.map((face) => ({ ...face, color: plain })) : faces);
+}
+
+/** A person of 1.75 m, to compare sizes. The origin is halfway up. */
+export const PERSON: CraftModel = model([
+  ...[-0.1, 0.1].flatMap((y) => tube(2, [0, y, 0], [[-0.875, 0.06], [-0.05, 0.085]], "#4a5a86", 8)),
+  ...tube(2, [0, 0, 0], [[-0.07, 0.17], [0.3, 0.19], [0.52, 0.2], [0.58, 0.07]], "#cf6f4e", 10),
+  ...[-0.25, 0.25].flatMap((y) => tube(2, [0, y, 0], [[-0.1, 0.045], [0.5, 0.055]], "#cf6f4e", 8)),
+  ...tube(2, [0, 0, 0], [[0.58, 0.05], [0.63, 0.09], [0.74, 0.11], [0.84, 0.08], [0.875, 0.02]], "#e8c3a4", 10),
+]);

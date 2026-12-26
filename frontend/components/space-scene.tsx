@@ -33,6 +33,8 @@ export interface SceneMover {
    * `pose` gives its forward, left and up directions. Without it the craft flies nose first.
    */
   model?: CraftModel; pixels?: number; pose?: Vec[];
+  /** A faint dot marks a mover behind a globe. Switch it off for large groups. */
+  ghost?: boolean;
   /** Draw nothing, for example when the camera sits inside this craft. */
   hidden?: boolean;
 }
@@ -58,6 +60,8 @@ export interface SpaceSceneProps {
   follow?: string; zoom?: number;
   /** Called when the reader steps on board or leaves again. */
   onBoard?: (aboard: boolean) => void;
+  /** Focal length in picture heights. 2 looks calm and shows 28 deg; 0.7 shows 71 deg. */
+  lens?: number;
   /** Hide the scale bar where the picture has no true lengths. */
   scaleBar?: boolean;
 }
@@ -216,7 +220,7 @@ function lensFor(scene: SpaceSceneProps, view: View, focus: string, bounds: Boun
   }
   const target = plus(point, view.shift);
   const scale = bounds.scale(frame) * view.zoom;
-  const focal = 2 * frame.height;
+  const focal = (scene.lens ?? 2) * frame.height;
   let distance = focal / scale;
   const { body } = scene;
   let eye = plus(target, turned.toward, distance);
@@ -497,6 +501,7 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
   }).filter(({ out }) => !out);
   for (const { mover, x, y, size, globe: solid, behind } of shown) {
     if (mover.follow !== false) hits.push({ name: mover.name, x, y, size });
+    if (behind && mover.ghost === false) continue;
     occupied.push([x - size, y - size, x + size, y + size]);
     if (solid) continue;
     ctx.globalAlpha = behind ? 0.25 : 1;

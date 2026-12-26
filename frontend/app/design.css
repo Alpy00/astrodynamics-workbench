@@ -1,5 +1,5 @@
 /* Design language: colour, type and page structure.
-   Five groups own one solid colour each. A data-group attribute hands that colour to everything inside it. */
+   Six groups own one solid colour each. A data-group attribute hands that colour to everything inside it. */
 :root {
   --page: 1680px;
   --bg: #f2f3f8; --surface: #ffffff; --surface-raised: #eaecf4; --surface-muted: #e2e5f0;
@@ -20,6 +20,7 @@
 }
 [data-group="basics"] { --fill: #f5b335; --on-fill: #211700; --light: #855600; --dark: #f7bd4b; }
 [data-group="earth"] { --fill: #2a67d8; --on-fill: #ffffff; --light: #2057bd; --dark: #86b4ff; }
+[data-group="spacecraft"] { --fill: #7443c4; --on-fill: #ffffff; --light: #6636b4; --dark: #c4a4ff; }
 [data-group="moon"] { --fill: #cdd1db; --on-fill: #141826; --light: #555c70; --dark: #d5d9e4; }
 [data-group="planets"] { --fill: #c2421d; --on-fill: #ffffff; --light: #ad3a17; --dark: #ff9169; }
 [data-group="missions"] { --fill: #0a7560; --on-fill: #ffffff; --light: #08654f; --dark: #55d3b1; }

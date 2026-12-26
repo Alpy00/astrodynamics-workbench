@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
+import { ChallengeList } from "@/components/challenge-list";
 import { GroupFigure, OrbitFigure } from "@/components/figure";
 import { LabArt } from "@/components/lab-art";
 import { FIGURES } from "@/lib/figures";
@@ -16,11 +17,17 @@ const PLACES: [string, number, string][] = [
   ["Mars", 5.46e7, "55 million km"], ["Neptune", 4.3e9, "4.3 billion km"],
 ];
 const REACH: Record<string, [number, number]> = {
-  basics: [110, 9.4e9], earth: [200, 1e5], moon: [6e4, 1.6e6], planets: [3.8e7, 4e8], missions: [3e5, 4.7e9],
+  basics: [110, 9.4e9], earth: [200, 1e5], spacecraft: [200, 4e4], moon: [6e4, 1.6e6], planets: [3.8e7, 4e8], missions: [3e5, 4.7e9],
 };
 
+const BUILDS = [
+  ["watch", "Watch a city", "A satellite photographs Istanbul. How small can its antenna be?"],
+  ["contact", "Talk to the Moon", "Relays connect a team at the lunar south pole with the Earth."],
+  ["mars", "Fly to Mars", "Pick the days, check the rocket and the fuel, and watch the flight."],
+] as const;
+
 export default function HomePage() {
-  const count = GROUPS.slice(0, 4).reduce((sum, group) => sum + group.labs.length, 0) + 1;
+  const count = GROUPS.filter((group) => group.id !== "missions").reduce((sum, group) => sum + group.labs.length, 0) + 1;
   return (
     <>
       <section className="hero">
@@ -42,6 +49,11 @@ export default function HomePage() {
           <p className="ruler-note">Each step to the right is ten times farther. Photo: NASA, Apollo 17 crew, 1972.</p>
         </div>
       </section>
+      <section className="home-builder" data-group="spacecraft" aria-labelledby="builder-name">
+        <div><h2 id="builder-name">Design a whole mission</h2><p>Write down what it must do, change one thing, and see at once what breaks and why.</p></div>
+        <ul>{BUILDS.map(([key, title, text]) => <li key={key}><Link href={`/mission-builder?mission=${key}`}><strong>{title}</strong><span>{text}</span><ArrowRight size={20} aria-hidden="true" /></Link></li>)}</ul>
+      </section>
+      <ChallengeList className="home-challenges" text="A goal, a few rules, and as many tries as you like." />
       {GROUPS.map((group) => (
         <section className="band" id={group.id} key={group.id} data-group={group.id} aria-labelledby={`${group.id}-name`}>
           <div className="band-inner">

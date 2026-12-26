@@ -9,10 +9,10 @@ const endpoints = new Set([
   "missions/mars-arrival/plan", "missions/mars-arrival/dispersion",
   "rendezvous/plan", "rendezvous/docking", "ground-tracks/passes", "lunar-ascent/plan", "lunar-relay/analyze", "eclipse-power/analyze", "cislunar/analyze", "sun-earth-moon/analyze", "lunar-transfer/design",
   "orbital-elements/state-to-elements", "orbital-elements/elements-to-state",
-  "maneuvers/analyze", "propagation/analyze", "perturbations/analyze", "ground-tracks/analyze", "ground-network/analyze", "ground-network/sites", "link-budget/analyze", "terrain/land",
+  "maneuvers/analyze", "propagation/analyze", "perturbations/analyze", "ground-tracks/analyze", "ground-network/analyze", "ground-network/sites", "constellations/analyze", "link-budget/analyze", "terrain/land",
   "lunar-transfer/scan", "lunar-landing/plan", "lunar-mission/plan", "cislunar/station-keeping",
-  "conjunction/assess", "orbit-determination/fit", "orbit-lifetime/plan",
-  "orbit-gallery/explore", "missions/replay", "landing-simulator/prepare", "landing-simulator/step",
+  "conjunction/assess", "orbit-determination/fit", "orbit-lifetime/plan", "asteroid-deflection/analyze", "launch/analyze", "earth-observation/analyze", "pointing/analyze", "spacecraft-budget/analyze", "mission-design/watch", "mission-design/watch/best", "mission-design/contact", "mission-design/contact/best", "atmospheric-entry/analyze",
+  "orbit-gallery/explore", "missions/replay", "landing-simulator/prepare", "landing-simulator/step", "landing-simulator/shackleton", "landing-simulator/shackleton/step",
 ]);
 
 export async function POST(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {

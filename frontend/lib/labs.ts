@@ -7,7 +7,7 @@ import { MISSIONS } from "@/lib/missions";
 
 export interface Module { title: string; href: string; question: string; what: string; how: string; tryIt: string }
 export interface ModuleGroup { id: GroupId; name: string; short: string; tagline: string; range: string; labs: Module[] }
-export type GroupId = "basics" | "earth" | "moon" | "planets" | "missions";
+export type GroupId = "basics" | "earth" | "spacecraft" | "moon" | "planets" | "missions";
 
 const REPLAY = "/tools/mission-replay";
 
@@ -39,7 +39,7 @@ export const GROUPS: ModuleGroup[] = [
       how: "Each effect is tiny, but it acts all the time. Switch them on one by one to see what each does over hours and days.",
       tryIt: "Turn on only the Earth's bulge. The orbit keeps its shape but slowly turns." },
   ] },
-  { id: "earth", name: "Around the Earth", short: "Earth", tagline: "Keeping satellites useful, powered and safe", range: "200 to 100,000 km up", labs: [
+  { id: "earth", name: "Around the Earth", short: "Earth", tagline: "Getting up there, staying in touch and staying safe", range: "200 to 100,000 km up", labs: [
     { title: "Satellite passes", href: "/tools/ground-tracks",
       question: "When does a satellite pass over you?",
       what: "Tells you when to look up, in which direction and for how long, for the Space Station and other real satellites.",
@@ -50,21 +50,26 @@ export const GROUPS: ModuleGroup[] = [
       what: "Shows when your antennas on the ground can talk to a satellite, and how long the silence lasts in between.",
       how: "An antenna sees a low satellite for only a few minutes per lap. Several antennas help when they see different laps, so the right place matters more than the number.",
       tryIt: "Add a second station next door, then one on the other side of the world. Only one of them helps." },
-    { title: "Link budget", href: "/tools/link-budget",
-      question: "Does the data really get through?",
-      what: "Shows how strong a satellite's radio signal is during each pass, and how much data reaches the ground.",
-      how: "A signal thins out with distance, so a satellite near the horizon is much harder to hear than one overhead. A wider dish, more power or slower data make up for it.",
-      tryIt: "Make the dish twice as wide and see how much more data arrives. Then switch on the hills and stand beside the dish." },
-    { title: "Eclipse & power", href: "/tools/eclipse-power",
-      question: "Will the battery last through the night side?",
-      what: "Follows a satellite through light and shadow, and tells you how large its panels and battery must be.",
-      how: "Solar panels work only in sunlight. In every shadow the battery empties, and in sunlight it must fill up again before the next one.",
-      tryIt: "Pick the example with too little battery and watch the charge fall. Then give it what the page suggests." },
+    { title: "Constellations", href: "/tools/constellations",
+      question: "How should many satellites share the sky?",
+      what: "Arranges the same number of satellites in every possible way and shows how long each way leaves your place, and the rest of the world, without one.",
+      how: "Satellites that follow each other closely all pass at the same time and are then all gone. Spread over several tilted planes, and shifted a little from plane to plane, they take turns.",
+      tryIt: "Change only the shift between the planes from 5 to 1. The same twelve satellites cut the longest silence from 39 to 10 minutes." },
     { title: "Docking", href: "/tools/rendezvous",
       question: "How does a spacecraft catch up with a station and dock?",
       what: "Flies a whole docking, from hundreds of kilometres behind to a gentle touch, and lets you look out of the window.",
       how: "A lower orbit is faster, so the ship catches up from below. Close to the station it moves in small hops and stops to check before each one.",
       tryIt: "Follow the six steps. Then open “What if…” and see why flying straight at the station does not work." },
+    { title: "Launch to orbit", href: "/tools/launch-to-orbit",
+      question: "Why does a rocket not fly straight up?",
+      what: "Launches the same two-stage rocket twice, with two different leans, and shows height, speed, air pressure and the orbit it reaches.",
+      how: "The rocket leans over once by a small angle. After that gravity turns its path, and the engine turns height into speed to the side.",
+      tryIt: "Compare no lean with 2.5°, then add one degree. The first falls back, the second reaches orbit, the third hits the ground." },
+    { title: "Atmospheric entry", href: "/tools/atmospheric-entry",
+      question: "How steeply must you enter when coming home?",
+      what: "Drops three capsules into the air at different angles and compares how hard they brake, how hot they get and where they land.",
+      how: "All the speed of an orbit must go into the air. A shallow path takes its time, so the braking is gentle but the heat lasts long. A steep path is over quickly and crushes everyone on board.",
+      tryIt: "Open the return from the Moon. At 5° the capsule bounces back into space, at 12° it brakes with almost 60 g. The safe angles in between are less than one degree wide." },
     { title: "Satellite tracking", href: "/tools/orbit-determination",
       question: "How do we know where a satellite is?",
       what: "Shows antennas measuring a passing satellite, and how a rough guess of a few kilometres shrinks to centimetres.",
@@ -80,6 +85,38 @@ export const GROUPS: ModuleGroup[] = [
       what: "Shows an orbit sinking year by year, and the last burn that brings the satellite down on time.",
       how: "There is still a trace of air hundreds of kilometres up. It brakes the satellite a little on every lap, and faster and faster as it sinks.",
       tryIt: "Compare the Space Station without boosts with a dead satellite at 800 km." },
+  ] },
+  { id: "spacecraft", name: "The satellite itself", short: "Spacecraft", tagline: "What it sees, sends and weighs, and what keeps it alive", range: "On board", labs: [
+    { title: "Earth observation", href: "/tools/earth-observation",
+      question: "When and how sharply can your satellite photograph a place?",
+      what: "Shows on which days a satellite can take a picture of your place, how much detail the camera sees, and when the picture reaches the ground.",
+      how: "The satellite passes at the same time of day, but never on the same line. It must look to the side to reach your place, and its memory must have room for the picture.",
+      tryIt: "Raise the satellite from 510 to 560 km. It then flies exactly 15 laps a day, always over the same places, and never sees Istanbul." },
+    { title: "Pointing", href: "/tools/pointing",
+      question: "Can the satellite turn to its target in time?",
+      what: "Lets a satellite turn from one picture to the next, and shows how fast it turns, how still it holds and how full its wheels get.",
+      how: "There is nothing to push against in space. A wheel inside spins one way, so the satellite turns the other way. A heavy satellite with weak wheels is slow.",
+      tryIt: "Open the large satellite with weak wheels. It skips four of six pictures. Then press “Give it enough wheel”." },
+    { title: "Eclipse & power", href: "/tools/eclipse-power",
+      question: "Will the battery last through the night side?",
+      what: "Follows a satellite through light and shadow, and tells you how large its panels and battery must be.",
+      how: "Solar panels work only in sunlight. In every shadow the battery empties, and in sunlight it must fill up again before the next one.",
+      tryIt: "Pick the example with too little battery and watch the charge fall. Then give it what the page suggests." },
+    { title: "Link budget", href: "/tools/link-budget",
+      question: "Does the data really get through?",
+      what: "Shows how strong a satellite's radio signal is during each pass, and how much data reaches the ground.",
+      how: "A signal thins out with distance, so a satellite near the horizon is much harder to hear than one overhead. A wider dish, more power or slower data make up for it.",
+      tryIt: "Make the dish twice as wide and see how much more data arrives. Then switch on the hills and stand beside the dish." },
+    { title: "Spacecraft budget", href: "/tools/spacecraft-budget",
+      question: "If one part changes, how much does the whole satellite change?",
+      what: "Adds up the weight and the power of a satellite, part by part, and says where each number comes from.",
+      how: "Every part leans on the others. A heavier camera needs a bigger frame, stronger wheels and more fuel, and those weigh something too. The page repeats the sum until it settles.",
+      tryIt: "Double the mirror with “See twice as sharp”. The satellite becomes almost three times as heavy." },
+    { title: "Mission Builder", href: "/mission-builder",
+      question: "You change one thing. Does the mission still work?",
+      what: "You write down what a mission must do, and the page checks a design against every point. Watch a city, talk to the south pole of the Moon, or fly to Mars.",
+      how: "Orbit, camera, radio, stations and weight are worked out together, because each one changes the others. A result that is missing never counts as met.",
+      tryIt: "Press “Half the antenna”. The satellite sees just as well, but its pictures no longer get home in time." },
   ] },
   { id: "moon", name: "To the Moon", short: "Moon", tagline: "Getting there, staying there and landing", range: "384,400 km away", labs: [
     { title: "Landing simulator", href: "/tools/landing-simulator",
@@ -124,11 +161,6 @@ export const GROUPS: ModuleGroup[] = [
       tryIt: "Double the payload, then try two stages instead of one." },
   ] },
   { id: "planets", name: "To the planets", short: "Planets", tagline: "Long flights around the Sun", range: "55 to 400 million km to Mars", labs: [
-    { title: "Mission Builder", href: "/mission-builder",
-      question: "Can you plan a whole flight to Mars?",
-      what: "Takes you through a Mars flight step by step, from choosing the date to entering orbit, and plays it back.",
-      how: "Each choice feeds the next one. An early arrival date, for example, means a faster and more expensive braking burn.",
-      tryIt: "Accept the suggested dates once, watch the flight, then change only the departure day." },
     { title: "Earth–Mars transfers", href: "/tools/earth-mars",
       question: "When is the best time to leave for Mars?",
       what: "Tests thousands of departure dates and flight times and shows which need the least energy.",
@@ -154,6 +186,11 @@ export const GROUPS: ModuleGroup[] = [
       what: "Launches many spacecraft with small random errors and shows where they reach Mars.",
       how: "An error of a few metres per second at the start becomes a huge miss months later. Small corrections on the way bring the flight back.",
       tryIt: "Turn up the launch error and see how much correction fuel you need." },
+    { title: "Asteroid deflection", href: "/tools/asteroid-deflection",
+      question: "How early must you push an asteroid?",
+      what: "Puts an invented asteroid on a collision course and lets you push it, by hand or with a spacecraft, years or days before the hit.",
+      how: "A tiny push makes every lap a little longer or shorter. After many laps the asteroid arrives minutes late, and the Earth has already moved out of its way.",
+      tryIt: "Give the same push eight years, one year and one month before the hit. The slow drift, not the push itself, saves the Earth." },
   ] },
   { id: "missions", name: "Real missions", short: "Real missions", tagline: "Flights that happened, computed again and checked", range: "From the Moon to Neptune",
     labs: MISSIONS.map(({ key, name, agency, when, question }) => ({ title: name, href: `${REPLAY}?mission=${key}`, question: `${question}. ${agency}, ${when.match(/\d{4}/)![0]}`, what: "", how: "", tryIt: "" })) },
@@ -171,7 +208,7 @@ export const REPLAY_MODULE: Module = {
 export const pathOf = (href: string) => href.split("?")[0];
 
 export function findModule(path: string): { group: ModuleGroup; lab: Module } | null {
-  if (path === REPLAY) return { group: GROUPS[4], lab: REPLAY_MODULE };
+  if (path === REPLAY) return { group: GROUPS.find((group) => group.id === "missions")!, lab: REPLAY_MODULE };
   for (const group of GROUPS) {
     const lab = group.labs.find((item) => item.href === path);
     if (lab) return { group, lab };

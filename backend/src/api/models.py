@@ -143,6 +143,7 @@ class MissionPlanRequest(BaseModel):
     propellant_kg: float
     specific_impulse_s: float
     capture_altitude_km: float | None = Field(description="Circular Mars orbit, null for flyby")
+    challenge: bool = Field(default=False, description="Judge the plan as Save the Mars mission")
 
 
 class ArrivalOptionResponse(BaseModel):
@@ -163,6 +164,21 @@ class MissionTimelineResponse(TrajectoryResponse):
     endpoint_error_km: float
 
 
+class ConditionResponse(BaseModel):
+    label: str
+    value: float | None
+    limit: float
+    unit: str
+    at_least: bool
+    passed: bool
+    hint: str
+
+
+class JudgementResponse(BaseModel):
+    conditions: list[ConditionResponse]
+    passed: bool
+
+
 class MissionPlanResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -172,6 +188,7 @@ class MissionPlanResponse(BaseModel):
     failed_arrivals: list[str]
     trajectory: MissionTimelineResponse
     reference_path_km: list[list[float]] | None
+    challenge: JudgementResponse | None = None
 
 
 class StateToElementsRequest(BaseModel):

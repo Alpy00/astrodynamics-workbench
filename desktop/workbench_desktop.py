@@ -56,10 +56,27 @@ def follow(window, selector):
     raise RuntimeError(f"The interface has no link for {selector}.")
 
 
+def check_requirements(window):
+    """The ready mission over Istanbul must meet its four requirements without internet."""
+    deadline = time.monotonic() + 35
+    while time.monotonic() < deadline:
+        states = window.evaluate_js("""
+            Array.from(document.querySelectorAll(".requirements td")).map(el => el.dataset.state)
+        """)
+        if states and "old" not in states:
+            if states != ["met"] * 4:
+                raise RuntimeError(f"Unexpected results of the ready mission: {states}")
+            return
+        time.sleep(0.2)
+    raise RuntimeError("Mission Builder did not judge the ready mission.")
+
+
 def check_mission(window):
     """Open the exported builder, verify the Mars 2033 response and scrub to arrival."""
     follow(window, 'header a[href^="/tools"]')
     follow(window, 'main a[href^="/mission-builder"]')
+    check_requirements(window)
+    follow(window, 'button[data-mission="mars"]')
     deadline = time.monotonic() + 35
     while time.monotonic() < deadline:
         value = window.evaluate_js("""
@@ -151,6 +168,8 @@ def open_workbench():
 
     import webview
 
+    # A saved mission is a download. Without this the window ignores the click.
+    webview.settings["ALLOW_DOWNLOADS"] = True
     resources = Path(sys.base_prefix).parent
     with local_service(resources / "web") as origin:
         window = webview.create_window(

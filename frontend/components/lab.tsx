@@ -3,8 +3,10 @@
 import { AlertCircle, ArrowRight, ChevronDown, LoaderCircle, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
+import { ChallengeOffer, ChallengePanel, ONE_WAY } from "@/components/challenge";
 import { useMeaning } from "@/components/term";
 import { calculate } from "@/lib/api";
+import type { ChallengeText, Judgement } from "@/lib/challenges";
 
 export type LabValues = Record<string, number | string | boolean>;
 export interface LabField { key: string; label: string; unit?: string; min?: number; max?: number; kind?: "number" | "date" | "datetime" | "check" | "select"; options?: [string | number, string][]; hint?: string; wide?: boolean;
@@ -14,7 +16,15 @@ export interface LabGroup { title: string; fields: LabField[]; advanced?: boolea
   /** Something to click instead of typing, for example a map. It changes several values at once. */
   picker?: (values: LabValues, change: (next: LabValues) => void) => ReactNode }
 export interface LabPreset { name: string; values: LabValues }
-export interface LabResultBase { notices: string[]; frame: string }
+export interface LabResultBase { notices: string[]; frame: string; challenge?: Judgement }
+/** A goal for this page. `payload` sees `challenge: true` in the values and passes it on, and the answer brings the judgement. */
+export interface LabChallenge {
+  text: ChallengeText; start: LabValues; solution: LabValues;
+  /** Inputs that the rules keep, by key, and whole groups by title. They disappear from the form. */
+  fixed: string[]; hidden: string[];
+  /** Open the page with it. */
+  open?: boolean;
+}
 /** The run before this one, and what the reader changed since. */
 export interface Before<T> { result: T; changes: string[] }
 type Draw<T> = (result: T, values: LabValues, change: (next: LabValues) => void, before: Before<T> | null) => ReactNode;
@@ -29,37 +39,39 @@ function changesBetween(groups: LabGroup[], was: LabValues, now: LabValues): str
   });
 }
 
-export function Lab<T extends LabResultBase>({ path, defaults, groups, presets = [], payload = (values) => values, action, waiting, children }: {
-  path: string; defaults: LabValues; groups: LabGroup[]; presets?: LabPreset[]; payload?: (values: LabValues) => unknown;
+export function Lab<T extends LabResultBase>({ path, defaults, groups, presets = [], challenge, payload = (values) => values, action, waiting, children }: {
+  path: string; defaults: LabValues; groups: LabGroup[]; presets?: LabPreset[]; challenge?: LabChallenge; payload?: (values: LabValues) => unknown;
   action: string; waiting: string;
   /** `change` sets some inputs from inside the results and runs again, for example after a click on a map. */
   children: Draw<T>;
 }) {
-  const [values, setValues] = useState(defaults);
-  const [done, setDone] = useState<{ result: T; values: LabValues; run: number; last?: { result: T; values: LabValues } } | null>(null);
+  const opening = challenge?.open ? { ...defaults, ...challenge.start, challenge: true } : defaults;
+  const [values, setValues] = useState<LabValues>(opening);
+  const [done, setDone] = useState<{ result: T; values: LabValues; run: number; tries: number; helped?: boolean; last?: { result: T; values: LabValues } } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [wide, setWide] = useState(false);
   const revision = useRef(0);
-  const first = useRef({ path, body: payload(defaults), defaults });
+  const first = useRef({ path, body: payload(opening), defaults: opening });
 
   useEffect(() => {
     const id = ++revision.current;
     const { path: url, body, defaults: initial } = first.current;
     calculate<T>(url, body).then(
-      (result) => { if (id === revision.current) setDone({ result, values: initial, run: id }); },
+      (result) => { if (id === revision.current) setDone({ result, values: initial, run: id, tries: 1 }); },
       (reason: Error) => { if (id === revision.current) setError(reason.message); },
     ).finally(() => { if (id === revision.current) setLoading(false); });
     return () => { revision.current += 1; };
   }, []);
 
-  async function run(next: LabValues) {
+  /** `fresh` forgets the run before, because the question has changed. */
+  async function run(next: LabValues, { fresh = false, helped = false } = {}) {
     const id = ++revision.current;
     setLoading(true);
     setError(null);
     try {
       const result = await calculate<T>(path, payload(next));
-      if (id === revision.current) setDone((last) => ({ result, values: next, run: id, last: last ? { result: last.result, values: last.values } : undefined }));
+      if (id === revision.current) setDone((last) => ({ result, values: next, run: id, tries: fresh || !last ? 1 : last.tries + 1, helped, last: last && !fresh ? { result: last.result, values: last.values } : undefined }));
     } catch (reason) {
       if (id === revision.current) setError(reason instanceof Error ? reason.message : "Calculation failed.");
     } finally {
@@ -71,14 +83,19 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
     void run(values);
   }
   const control = (field: LabField) => <Control key={field.key} field={field} value={values[field.key]} set={(next) => setValues({ ...values, [field.key]: next })} />;
-  const visible = groups.map((group) => ({ ...group, fields: group.fields.filter((field) => field.when?.(values) ?? true) })).filter((group) => group.fields.length);
+  const rules = values.challenge && challenge ? challenge : null;
+  const enter = (next: LabValues, options: { fresh?: boolean; helped?: boolean }) => { setValues(next); void run(next, options); };
+  const visible = groups.filter((group) => !rules?.hidden.includes(group.title))
+    .map((group) => ({ ...group, fields: group.fields.filter((field) => !rules?.fixed.includes(field.key) && (field.when?.(values) ?? true)) }))
+    .filter((group) => group.fields.length || group.picker);
   const changes = done?.last ? changesBetween(groups, done.last.values, done.values) : [];
   const dirty = done && JSON.stringify(done.values) !== JSON.stringify(values);
   return (
     <div className={wide ? "lab wide" : "lab"}>
       <form className="panel lab-form" onSubmit={submit}>
         <button type="button" className="lab-toggle" onClick={() => setWide(true)}><PanelLeftClose size={16} />Hide inputs for a wider view</button>
-        {presets.length ? <div className="lab-presets"><span>Try an example</span><div>{presets.map((preset) => {
+        {challenge && !rules ? <ChallengeOffer text={challenge.text} busy={loading} onStart={() => enter({ ...defaults, ...challenge.start, challenge: true }, { fresh: true })} /> : null}
+        {presets.length && !rules ? <div className="lab-presets"><span>Try an example</span><div>{presets.map((preset) => {
           const next = { ...defaults, ...preset.values };
           return <button type="button" key={preset.name} disabled={loading} aria-pressed={JSON.stringify(next) === JSON.stringify(values)}
             onClick={() => { setValues(next); void run(next); }}>{preset.name}</button>;
@@ -94,7 +111,9 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
         {error ? <div className="error-banner lab-error" role="alert"><AlertCircle size={18} /><span>{error}</span></div> : null}
         {!done && loading ? <div className="panel lab-loading" role="status"><div className="orbit-loader"><i /><i /></div><h2>{waiting}</h2></div> : null}
         {done ? <div key={done.run} className={`lab-output${loading || error ? " stale" : ""}`}>
-          <Output result={done.result} values={done.values} before={done.last && changes.length ? { result: done.last.result, changes } : null} change={(next) => { const all = { ...done.values, ...next }; setValues(all); void run(all); }}>{children}</Output>
+          {rules && done.result.challenge ? <ChallengePanel text={rules.text} judgement={done.result.challenge} before={done.last?.result.challenge} changes={changes} tries={done.tries} helped={done.helped && ONE_WAY} busy={loading}
+            onSolution={() => enter({ ...defaults, ...rules.start, ...rules.solution, challenge: true }, { helped: true })} onLeave={() => enter(defaults, { fresh: true })} /> : null}
+          <Output result={done.result} values={done.values} before={done.last && changes.length && !rules ? { result: done.last.result, changes } : null} change={(next) => { const all = { ...done.values, ...next }; setValues(all); void run(all); }}>{children}</Output>
           <details className="panel lab-model"><summary>Model limits and reference frame<ChevronDown size={16} /></summary><p>{done.result.frame}</p><ul>{done.result.notices.map((notice) => <li key={notice}>{notice}</li>)}</ul></details>
         </div> : null}
       </div>
@@ -107,7 +126,8 @@ function Output<T>({ result, values, change, before, children }: { result: T; va
   return children(result, values, change, before);
 }
 
-function Control({ field, value, set }: { field: LabField; value: number | string | boolean; set: (next: number | string | boolean) => void }) {
+/** One input with its label, unit and explanation. */
+export function Control({ field, value, set }: { field: LabField; value: number | string | boolean; set: (next: number | string | boolean) => void }) {
   const { kind = "number" } = field;
   const id = useId();
   const meaning = useMeaning(field.label);

@@ -2,18 +2,20 @@
 
 import { useMemo, useState } from "react";
 
+import { useChallengeAsked } from "@/components/challenge";
 import { Choice, Compare, Lab, plain, Readout, Stats, Takeaway, type Before, type LabResultBase, type LabValues } from "@/components/lab";
 import { placeName, SitePicker } from "@/components/moon-site";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { sampleAt, SpaceScene, type SceneTrack } from "@/components/space-scene";
 import { clock, list, short, span, spot, StationPicker, stationsOf, Strip, StripDays, type Span } from "@/components/stations";
+import { CHALLENGES } from "@/lib/challenges";
 import { SATELLITE } from "@/lib/craft-models";
 
 type Reason = "relay" | "signal" | "moon" | "station";
 interface Quality { service_fraction: number; longest_gap_s: number; longest_gap: { start_s: number; end_s: number; open: boolean } | null }
 interface Network extends Quality { relays: number[]; windows: Span[]; silence: [number, number, Reason][]; reasons_s: Record<Reason, number>; with_direct: Quality }
 interface Station { name: string; position_km: number[]; moon_windows: Span[]; moon_fraction: number; without: { service_fraction: number; longest_gap_s: number } }
-interface Result extends LabResultBase {
+export interface RelayResult extends LabResultBase {
   relays: { name: string; team_windows: Span[]; earth_windows: Span[] }[]; stations: Station[]; networks: Network[];
   one_broken: { service_fraction: number; longest_gap_s: number }; moon_up_fraction: number; direct: Quality & { windows: Span[] };
   distances: { team_to_relay_km: Span | null; fastest_bps: Span | null; reach_km: number | null; earth_height_deg: Span; moon_distance_km: Span };
@@ -38,7 +40,7 @@ const same = (a: number[], b: number[]) => a.join() === b.join();
 const speed = (bps: number) => bps >= 1e6 ? `${plain(bps / 1e6, 1)} Mbit/s` : `${plain(bps / 1e3)} kbit/s`;
 
 /** Two lanes for each relay, and the whole chain coloured by the reason for every silence. */
-function Strips({ data, on, toggle, network, time, seek }: { data: Result; on: boolean[]; toggle: (index: number) => void; network: Network; time: number; seek: (seconds: number) => void }) {
+function Strips({ data, on, toggle, network, time, seek }: { data: RelayResult; on: boolean[]; toggle: (index: number) => void; network: Network; time: number; seek: (seconds: number) => void }) {
   const long = data.duration_s > 9 * 86400;
   const [zoom, setZoom] = useState<"all" | "week">("week");
   const week = Math.min(Math.floor(time / WEEK), Math.ceil(data.duration_s / WEEK) - 1);
@@ -74,7 +76,7 @@ function Strips({ data, on, toggle, network, time, seek }: { data: Result; on: b
   </div>;
 }
 
-function Headline({ data, network, broken, place }: { data: Result; network: Network; broken: { service_fraction: number; longest_gap_s: number } | null; place: string }) {
+function Headline({ data, network, broken, place }: { data: RelayResult; network: Network; broken: { service_fraction: number; longest_gap_s: number } | null; place: string }) {
   const count = network.relays.length, service = network.service_fraction;
   const main = ORDER.reduce((best, reason) => network.reasons_s[reason] > network.reasons_s[best] ? reason : best, "relay" as Reason);
   const advice: Record<Reason, string> = {
@@ -95,16 +97,13 @@ function Headline({ data, network, broken, place }: { data: Result; network: Net
 }
 
 const VIEWS = [["moon", "Around the Moon"], ["earth", "On the Earth"]] as const;
-type View = typeof VIEWS[number][0];
+export type RelayView = typeof VIEWS[number][0];
 
-function Results({ data, values, before, view, setView }: { data: Result; values: LabValues; before: Before<Result> | null; view: View; setView: (view: View) => void }) {
+/** The Moon with the relays, or the Earth with the stations, and the strips of time below. */
+export function RelayStage({ data, on, toggle, south, view, setView }: { data: RelayResult; on: boolean[]; toggle: (index: number) => void; south: boolean; view: RelayView; setView: (view: RelayView) => void }) {
   const { track, moon_radius_km: radius } = data;
-  const [on, setOn] = useState(() => data.relays.map(() => true));
   const active = on.flatMap((yes, index) => yes ? [index] : []);
-  const find = (chosen: number[]) => data.networks.find((item) => same(item.relays, chosen))!;
-  const network = find(active), full = data.networks[data.networks.length - 1];
-  const losses = active.map((index) => ({ index, left: find(active.filter((item) => item !== index)) }));
-  const broken = losses.length > 1 ? { service_fraction: Math.min(...losses.map((item) => item.left.service_fraction)), longest_gap_s: Math.max(...losses.map((item) => item.left.longest_gap_s)) } : null;
+  const network = data.networks.find((item) => same(item.relays, active))!;
 
   const last = track.elapsed_s.length - 1, laps = data.duration_s / data.orbit.period_s;
   const play = usePlayback(last + 1, { seconds: Math.max(24, Math.min(160, laps * 2.8)) });
@@ -135,6 +134,37 @@ function Results({ data, values, before, view, setView }: { data: Result; values
   // In axes that turn with the Earth the stations stand still and the camera flies around them, right below the Moon.
   const [longitude, latitude] = [mix(track.below_moon_longitude_deg, 360), mix(track.below_moon_latitude_deg, 1000)];
   const [firstLongitude, firstLatitude] = [track.below_moon_longitude_deg[0], track.below_moon_latitude_deg[0]];
+  return <section className="stage">
+    <header><h2>{view === "moon" ? "From the team to a relay, and on to the Earth" : "Which stations can see the Moon now?"}</h2><Choice label="View" value={view} onChange={setView} options={VIEWS} /></header>
+    {view === "moon" ? <SpaceScene key="moon" label="The Moon with the relays, their orbits and the links to the team and to the Earth" frame={play.frame} tall azimuth={-62} elevation={south ? -14 : 14} fit={fit} centerOnBody={false} zoom={0.84}
+      body={{ name: "Moon", radius, texture: "moon", rotation }}
+      tracks={[...rings.map((points, index) => ({ name: data.relays[index].name, points, color: on[index] ? "#aebbd8" : "#4a5470", width: 1.6, legend: false })), ...links]}
+      arrows={[{ from: toward.map((value) => value * radius * 1.15), to: toward.map((value) => value * (radius * 1.15 + reach * 0.32)), color: "#8fd0ff", label: "To the Earth" }]}
+      markers={[{ name: "Team", at: site, color: passing.length ? CONTACT : HALF, shape: "diamond" }]}
+      movers={[
+        ...data.relays.map((relay, index) => ({ name: relay.name, points: track.relays_km[index], color: !on[index] ? "#5c6786" : works[index] ? CONTACT : hears[index] ? HALF : "#ffffff", model: SATELLITE, pixels: on[index] ? 54 : 30, chase: true })),
+        { name: "Earth", points: track.earth_km, color: "#8fd0ff", follow: false, label: false },
+      ]}
+      overlay={<Readout items={[["Time", clock(time)], ["Relays that work now", `${passing.length} of ${active.length}`]]} />}
+      note="Moon and orbits are to scale. The satellites are drawn far larger than life. Moon map: NASA LRO, evenly lit." />
+      : <SpaceScene key="earth" label="The Earth as seen from the Moon, with the ground stations" frame={play.frame} tall azimuth={firstLongitude} elevation={firstLatitude} swing={[longitude - firstLongitude, latitude - firstLatitude]} zoom={1.05}
+        body={{ name: "Earth", radius: 6378.137, texture: "earth", rotation: [1, 0, 0, 0, 1, 0, 0, 0, 1] }}
+        markers={data.stations.map((station, index) => ({ name: short(station.name), at: station.position_km, color: listening[index] ? CONTACT : HALF, shape: "diamond" as const }))}
+        overlay={<Readout items={[["Time", clock(time)], ["Stations that see the Moon", `${listening.filter(Boolean).length} of ${data.stations.length}`]]} />}
+        note="This is the side of the Earth that faces the Moon. A station can only help while it is on this side and not too close to the edge. Earth map: NASA Blue Marble, evenly lit." />}
+    <PlaybackBar play={play} name="relays" label={clock(time)} />
+    <p className="contact-now" data-contact={passing.length > 0 || undefined}><i />{active.length ? status : "Every relay is switched off"}</p>
+    <Strips data={data} on={on} toggle={toggle} network={network} time={time} seek={seek} />
+  </section>;
+}
+
+function Results({ data, values, before, view, setView }: { data: RelayResult; values: LabValues; before: Before<RelayResult> | null; view: RelayView; setView: (view: RelayView) => void }) {
+  const [on, setOn] = useState(() => data.relays.map(() => true));
+  const active = on.flatMap((yes, index) => yes ? [index] : []);
+  const find = (chosen: number[]) => data.networks.find((item) => same(item.relays, chosen))!;
+  const network = find(active), full = data.networks[data.networks.length - 1];
+  const losses = active.map((index) => ({ index, left: find(active.filter((item) => item !== index)) }));
+  const broken = losses.length > 1 ? { service_fraction: Math.min(...losses.map((item) => item.left.service_fraction)), longest_gap_s: Math.max(...losses.map((item) => item.left.longest_gap_s)) } : null;
 
   const lat = Number(values.latitude), lon = Number(values.longitude), name = placeName(lat, lon)?.split(",")[0];
   const place = name ? name.startsWith("South") ? "the south pole ridge" : `the ${name} site` : spot(lat, lon);
@@ -151,28 +181,7 @@ function Results({ data, values, before, view, setView }: { data: Result; values
       { label: "Longest silence", was: before.result.networks[before.result.networks.length - 1].longest_gap_s, now: network.longest_gap_s, show: span, more: "worse" },
       { label: "Contact after one breakdown", was: before.result.one_broken.service_fraction * 100, now: data.one_broken.service_fraction * 100, show: (value) => `${plain(value, 1)}%`, more: "better" },
     ]} /> : null}
-    <section className="stage">
-      <header><h2>{view === "moon" ? "From the team to a relay, and on to the Earth" : "Which stations can see the Moon now?"}</h2><Choice label="View" value={view} onChange={setView} options={VIEWS} /></header>
-      {view === "moon" ? <SpaceScene key="moon" label="The Moon with the relays, their orbits and the links to the team and to the Earth" frame={play.frame} tall azimuth={-62} elevation={lat < 0 ? -14 : 14} fit={fit} centerOnBody={false} zoom={0.84}
-        body={{ name: "Moon", radius, texture: "moon", rotation }}
-        tracks={[...rings.map((points, index) => ({ name: data.relays[index].name, points, color: on[index] ? "#aebbd8" : "#4a5470", width: 1.6, legend: false })), ...links]}
-        arrows={[{ from: toward.map((value) => value * radius * 1.15), to: toward.map((value) => value * (radius * 1.15 + reach * 0.32)), color: "#8fd0ff", label: "To the Earth" }]}
-        markers={[{ name: "Team", at: site, color: passing.length ? CONTACT : HALF, shape: "diamond" }]}
-        movers={[
-          ...data.relays.map((relay, index) => ({ name: relay.name, points: track.relays_km[index], color: !on[index] ? "#5c6786" : works[index] ? CONTACT : hears[index] ? HALF : "#ffffff", model: SATELLITE, pixels: on[index] ? 54 : 30, chase: true })),
-          { name: "Earth", points: track.earth_km, color: "#8fd0ff", follow: false, label: false },
-        ]}
-        overlay={<Readout items={[["Time", clock(time)], ["Relays that work now", `${passing.length} of ${active.length}`]]} />}
-        note="Moon and orbits are to scale. The satellites are drawn far larger than life. Moon map: NASA LRO, evenly lit." />
-        : <SpaceScene key="earth" label="The Earth as seen from the Moon, with the ground stations" frame={play.frame} tall azimuth={firstLongitude} elevation={firstLatitude} swing={[longitude - firstLongitude, latitude - firstLatitude]} zoom={1.05}
-          body={{ name: "Earth", radius: 6378.137, texture: "earth", rotation: [1, 0, 0, 0, 1, 0, 0, 0, 1] }}
-          markers={data.stations.map((station, index) => ({ name: short(station.name), at: station.position_km, color: listening[index] ? CONTACT : HALF, shape: "diamond" as const }))}
-          overlay={<Readout items={[["Time", clock(time)], ["Stations that see the Moon", `${listening.filter(Boolean).length} of ${data.stations.length}`]]} />}
-          note="This is the side of the Earth that faces the Moon. A station can only help while it is on this side and not too close to the edge. Earth map: NASA Blue Marble, evenly lit." />}
-      <PlaybackBar play={play} name="relays" label={clock(time)} />
-      <p className="contact-now" data-contact={passing.length > 0 || undefined}><i />{active.length ? status : "Every relay is switched off"}</p>
-      <Strips data={data} on={on} toggle={(index) => setOn(on.map((yes, item) => item === index ? !yes : yes))} network={network} time={time} seek={seek} />
-    </section>
+    <RelayStage data={data} on={on} toggle={(index) => setOn(on.map((yes, item) => item === index ? !yes : yes))} south={lat < 0} view={view} setView={setView} />
     {silent > 60 && active.length ? <section className="panel silence-why"><h2>Why is it silent?</h2>
       <ul className="budget">{ORDER.filter((key) => network.reasons_s[key] > 1).sort((a, b) => network.reasons_s[b] - network.reasons_s[a]).map((key) => <li key={key}><span>{REASONS[key].name}<small>{REASONS[key].note}</small></span><i><b style={{ width: `${Math.max(0.6, network.reasons_s[key] / most * 100)}%` }} /></i><strong>{span(network.reasons_s[key])}</strong></li>)}</ul>
       <p className="chart-note">Together {span(silent)} in {plain(data.duration_s / 86400, 1)} days. Each silent moment counts once, for the first thing that stops the message on its way.</p></section> : null}
@@ -198,11 +207,12 @@ const payload = (v: LabValues) => ({
   argument_of_perilune_deg: v.over === "south" ? 90 : v.over === "north" ? 270 : v.argument, node_deg: v.node, first_anomaly_deg: v.anomaly,
   start_utc: `${String(v.start).slice(0, 16)}:00Z`, duration_days: v.days, stations: stationsOf(v),
   radio: v.radio ? { data_rate_bps: Number(v.rate) * 1000, eirp_dbw: v.eirp, receiver_g_t_db_k: v.g_t, required_ebn0_db: v.ebn0, required_margin_db: v.margin } : null,
+  challenge: Boolean(v.challenge),
 });
 
 export function LunarRelayLab() {
-  const [view, setView] = useState<View>("moon");
-  return <Lab<Result> path="lunar-relay/analyze" action="Connect the team" waiting="Following the relays…" payload={payload}
+  const [view, setView] = useState<RelayView>("moon"), asked = useChallengeAsked();
+  return <Lab<RelayResult> key={String(asked)} path="lunar-relay/analyze" action="Connect the team" waiting="Following the relays…" payload={payload}
     defaults={{ latitude: -89.5, longitude: -137, site_low: 5, relays: 3, layout: "even", apart: 30, low: 879, high: 8729, tilt: 56.2, over: "south", argument: 90, stations: "Istanbul|Los Angeles|Sydney", lowest: 10, radio: false, rate: 300, eirp: 21.5, g_t: -10.1, ebn0: 4.5, margin: 3, days: 28, start: "2027-01-01T00:00", node: 0, anomaly: 0 }}
     presets={[
       { name: "Three relays", values: {} },
@@ -213,6 +223,8 @@ export function LunarRelayLab() {
       { name: "Farthest over the wrong pole", values: { over: "north" } },
       { name: "Too much data", values: { radio: true, rate: 500 } },
     ]}
+    challenge={{ text: CHALLENGES.relay, open: asked, hidden: ["The team on the Moon", "The team’s radio"], fixed: ["lowest", "days", "start"],
+      start: { relays: 2, low: 2000, high: 2000, tilt: 90, stations: "Istanbul" }, solution: { relays: 3, low: 879, high: 8729, tilt: 56.2, stations: "Istanbul|Bogotá|Sydney" } }}
     groups={[
       { title: "The team on the Moon", picker: (values, change) => <SitePicker values={values} change={change} what="place of the team" />, fields: [{ key: "latitude", label: "Latitude", unit: "° north", min: -90, max: 90 }, { key: "longitude", label: "Longitude", unit: "° east", min: -180, max: 180 }, { key: "site_low", label: "Lowest angle on the Moon", unit: "deg", min: 0, max: 80, wide: true, hint: "Hills hide everything below it" }] },
       { title: "The relays", fields: [

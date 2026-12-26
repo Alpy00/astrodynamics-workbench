@@ -3,10 +3,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 
 import { ChartPanel, Choice, Lab, Readout, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
-import { DataTable, format, steady } from "@/components/line-chart";
+import { DataTable, format, LineChart, steady } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
+import { useChallengeAsked } from "@/components/challenge";
 import { sampleAt, SpaceScene, type SceneMover } from "@/components/space-scene";
 import { StepText, Steps } from "@/components/story";
+import { CHALLENGES } from "@/lib/challenges";
 import { SHIP, targetModel } from "@/lib/craft-models";
 
 type Phase = "catch-up" | "climb" | "hold" | "hop" | "near" | "final";
@@ -17,6 +19,8 @@ interface Result extends LabResultBase {
   hop_min: number; final_min: number; contact_speed_m_s: number; period_min: number;
   failures: { at: string; frame: number; closest_m: number; clear: boolean; path_km: number[][] }[];
   straight_push: { speed_m_s: number; path_km: number[][]; closest_m: number; after_one_lap_km: number };
+  /** The battery of the station in the challenge, on the same clock as the flight. */
+  rescue?: { time_h: number[]; battery_percent: number[]; frame_battery_percent: number[]; frame_sunlit: boolean[]; dock_h: number; empty_h: number | null };
 }
 
 type Target = "iss" | "tiangong" | "hubble";
@@ -99,7 +103,7 @@ function Flight({ data, below, target }: { data: Result; below: boolean; target:
         : window ? [] : [{ name: "Path still to fly", points: track, color: CRAFT, width: 1.8, dash: [5, 6], legend: false }, { name: "Path of the ship", points: flown, color: CRAFT, width: 3 }]}
       movers={movers}
       markers={firing && !window ? [{ name: "Engine on", at: laps ? sampleAt(data.space.ship_km, play.frame) : at, color: "#ffb35c", shape: "flash" }] : []}
-      overlay={<><StepText step={order + 1} of={PHASES.length} title={title}>{text}</StepText><Readout items={[["Distance", far(data.range_km[now])], ["Closing speed", `${steady(data.closing_m_s[now], data.closing_m_s[now] < 10 ? 2 : 0)} m/s`]]} /></>}
+      overlay={<><StepText step={order + 1} of={PHASES.length} title={title}>{text}</StepText><Readout items={[["Distance", far(data.range_km[now])], ["Closing speed", `${steady(data.closing_m_s[now], data.closing_m_s[now] < 10 ? 2 : 0)} m/s`], ...(data.rescue ? [["Station’s battery", `${steady(data.rescue.frame_battery_percent[now], 0)}%`], ["Light", data.rescue.frame_sunlit[now] ? "Day" : "Earth’s shadow"]] as [string, string][] : [])]} /></>}
       note={laps ? `Height difference drawn ${data.space.height_scale}× larger, and both craft far larger than life.` : window ? "The view from the ship’s nose, at true scale." : order < 2 ? `The view travels with the station. Height difference drawn ${data.space.height_scale}× larger; both craft are enlarged while they are far apart.` : "True scale. The view travels with the station, so the Earth moves below."} />
     <PlaybackBar play={play} name="flight" label={clock(data.time_s[now])} />
     <Steps active={order} items={PHASES.map((name, index) => ({ title: texts[name][0], detail: clock((data.time_s[(index < 5 ? data.phase_start[PHASES[index + 1]] : last) - 1]) - data.time_s[data.phase_start[name]]), go: () => play.seek(data.phase_start[name]) }))} />
@@ -131,12 +135,24 @@ function WhatIf({ data, below, target }: { data: Result; below: boolean; target:
   </section>;
 }
 
+function Battery({ rescue }: { rescue: NonNullable<Result["rescue"]> }) {
+  const series = useMemo(() => [{ name: "Battery", values: rescue.battery_percent, slot: 1 as const }], [rescue]);
+  const limits = useMemo(() => [{ value: 5, label: "Goal" }], []);
+  return <ChartPanel title="How long does the battery last?" note={<>The steps come from day and night: in the Earth’s shadow the last panels give nothing. {rescue.empty_h === null ? <>You dock after {format(rescue.dock_h, 1)} hours, and from then on your ship feeds the station.</> : <>The battery is empty after {format(rescue.empty_h, 1)} hours, but you dock only after {format(rescue.dock_h, 1)}.</>}</>}>
+    <LineChart title="Charge of the station’s battery" x={rescue.time_h} series={series} xLabel="Hours since the start" unit="%" zero digits={0} yMax={100} limits={limits} cursor={rescue.dock_h} formatX={(value) => format(value, 1)} />
+  </ChartPanel>;
+}
+
 function Results({ data, below, target }: { data: Result; below: boolean; target: Target }) {
+  const late = data.rescue?.empty_h;
   return <>
-    <Takeaway tone="good" title={`Docked after ${clock(data.duration_h * 3600)}, using ${format(data.propellant_kg, 0)} kg of propellant`}>
+    {data.rescue && typeof late === "number" ? <Takeaway tone="warn" title={`The station goes dark after ${format(late, 1)} hours`}>
+      You reach it after {format(data.rescue.dock_h, 1)} hours. Start lower: a lower orbit is faster.
+    </Takeaway> : <Takeaway tone="good" title={`Docked after ${clock(data.duration_h * 3600)}, using ${format(data.propellant_kg, 0)} kg of propellant`}>
       Most of that time is waiting. The engines change the speed by only {format(data.total_delta_v_m_s, 1)} m/s in total, because the orbit itself does the travelling.
-    </Takeaway>
+    </Takeaway>}
     <Flight data={data} below={below} target={target} />
+    {data.rescue ? <Battery rescue={data.rescue} /> : null}
     <Stats items={[
       { label: "Whole trip", value: format(data.duration_h, 1), unit: "hours", note: `${format(data.catch_up_laps, 1)} laps of catching up` },
       { label: "Speed change", value: format(data.total_delta_v_m_s, 1), unit: "m/s", note: "All burns together" },
@@ -148,12 +164,14 @@ function Results({ data, below, target }: { data: Result; below: boolean; target
   </>;
 }
 
-const payload = (v: LabValues) => ({ station_altitude_km: v.station, behind_km: v.behind, below_km: v.below, side: v.side, mass_kg: v.ship, hold_km: v.hold, near_m: v.near, contact_speed_m_s: Number(v.contact) / 100, isp_s: v.isp });
+const payload = (v: LabValues) => ({ station_altitude_km: v.station, behind_km: v.behind, below_km: v.below, side: v.side, mass_kg: v.ship, hold_km: v.hold, near_m: v.near, contact_speed_m_s: Number(v.contact) / 100, isp_s: v.isp, ...(v.challenge ? { challenge: true } : {}) });
 
 export function RendezvousLab() {
+  const asked = useChallengeAsked();
   return <Lab<Result> path="rendezvous/docking" action="Plan the flight" waiting="Planning the flight…" payload={payload}
     defaults={{ station: 420, ship: 12000, behind: 600, below: 20, side: "behind", hold: 2, near: 250, contact: 10, isp: 300 }}
     presets={[{ name: "Crew to the Space Station", values: {} }, { name: "Dock from below", values: { side: "below" } }, { name: "Cargo from far away", values: { ship: 20000, behind: 4000, below: 60 } }, { name: "Visit Hubble", values: { station: 470, behind: 1500, below: 40, contact: 4 } }]}
+    challenge={{ text: CHALLENGES.rescue, open: asked, hidden: [], fixed: ["station", "behind", "ship", "contact", "isp"], start: { behind: 4000 }, solution: { below: 65, near: 500 } }}
     groups={[
       { title: "Where to", fields: [
         { key: "station", label: "Destination", kind: "select", wide: true, options: [[420, "International Space Station, 420 km"], [390, "Tiangong space station, 390 km"], [470, "Hubble’s orbit, 470 km"]] },
@@ -163,8 +181,10 @@ export function RendezvousLab() {
         { key: "behind", label: "Start behind", unit: "km", min: 10, max: 15000 }, { key: "below", label: "Start below", unit: "km", min: 2, max: 100 },
         { key: "ship", label: "Ship", kind: "select", wide: true, options: [[7000, "Small crew ship, 7 t"], [12000, "Crew capsule, 12 t"], [20000, "Large cargo ship, 20 t"]] },
       ] },
-      { title: "More settings", advanced: true, fields: [
+      { title: "Stops on the way", fields: [
         { key: "hold", label: "First stop", unit: "km", min: 0.5, max: 10 }, { key: "near", label: "Last stop", unit: "m", min: 100, max: 1000 },
+      ] },
+      { title: "More settings", advanced: true, fields: [
         { key: "contact", label: "Contact speed", unit: "cm/s", min: 2, max: 50 }, { key: "isp", label: "Specific impulse", unit: "s", min: 50, max: 500 },
       ] },
     ]}>{(data, values) => <Results data={data} below={values.side === "below"} target={TARGETS[Number(values.station)] ?? "iss"} />}</Lab>;

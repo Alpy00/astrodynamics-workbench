@@ -1,10 +1,10 @@
 interface WalkthroughStep { title: string; explanation: string; equation?: string; result: string }
 interface SymbolDefinition { symbol: string; meaning: string }
 
-export function CalculationWalkthrough({ intro, steps, symbols }: { intro: string; steps: WalkthroughStep[]; symbols: SymbolDefinition[] }) {
+export function CalculationWalkthrough({ title = "How it is calculated", intro, steps, symbols }: { title?: string; intro: string; steps: WalkthroughStep[]; symbols: SymbolDefinition[] }) {
   return (
     <section className="walkthrough">
-      <h3>How it is calculated</h3>
+      <h3>{title}</h3>
       <p>{intro}</p>
       <ol>{steps.map((step) => (
         <li key={step.title}>

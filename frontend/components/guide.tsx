@@ -35,7 +35,9 @@ function reveal(step: GuideStep, panel: HTMLElement | null) {
 
 /** Explains the page on the screen: what it is for, then one step at a time, each with a frame around the thing it talks about. */
 export function Guide({ path, onClose }: { path: string; onClose: () => void }) {
-  const guide = guideFor(path, findModule(path)?.lab);
+  // The Mars mission has a screen of its own inside the Mission Builder.
+  const [part] = useState(() => document.querySelector('[data-mission="mars"][aria-pressed="true"]') ? "?mission=mars" : "");
+  const guide = guideFor(path + part, findModule(path)?.lab);
   const [step, setStep] = useState(-1);
   const [missing, setMissing] = useState(false);
   const panel = useRef<HTMLElement>(null), frame = useRef<HTMLDivElement>(null), heading = useRef<HTMLHeadingElement>(null);

@@ -327,7 +327,7 @@ class Scene:
         return CubicHermiteSpline(times, y[:, :, 0], y[:, :, 1])
 
 
-def _together(groups: Iterable[list[Window]], duration_s: float) -> list[Window]:
+def join_windows(groups: Iterable[list[Window]], duration_s: float) -> list[Window]:
     return merge_windows([pair for group in groups for pair in group], duration_s)
 
 
@@ -364,13 +364,13 @@ def relay_service(
 
     def both(second):
         pairs = zip(team, second, strict=True)
-        return _together((overlap_windows(a, b, duration_s) for a, b in pairs), duration_s)
+        return join_windows((overlap_windows(a, b, duration_s) for a, b in pairs), duration_s)
 
     service = both(earth)
     steps = [
-        _together([*near, service], duration_s),
-        _together([*team, service], duration_s),
-        _together([both(clear), service], duration_s),
+        join_windows([*near, service], duration_s),
+        join_windows([*team, service], duration_s),
+        join_windows([both(clear), service], duration_s),
         service,
     ]
     silence = []
@@ -389,14 +389,31 @@ def relay_service(
     } | _quality(service, duration_s)
 
 
-def _legs(scene: Scene, stations: list[Station]) -> dict:
-    """Contact windows of every single leg."""
+def _grid(scene: Scene) -> np.ndarray:
+    """Search times, fine enough for the fastest leg."""
+    step = min(SEARCH_STEP_S, scene.design.period_s / 100)
+    return np.linspace(0, scene.duration, int(np.ceil(scene.duration / step)) + 1)
+
+
+def in_reach(scene: Scene, near: list[list[Window]], reach_km: float) -> list[list[Window]]:
+    """The parts of ``near`` in which each relay is also close enough for the team's radio."""
+    grid, found = _grid(scene), []
+    for index, risen in enumerate(near):
+
+        def spare_km(t, index=index):
+            return reach_km - np.linalg.norm(scene.relays(t)[:, index] - scene.site(t), axis=1)
+
+        found.append(overlap_windows(risen, windows_above(spare_km, grid, 0.0), scene.duration))
+    return found
+
+
+def contact_legs(scene: Scene, stations: list[Station], radio: bool = True) -> dict:
+    """Contact windows of every single leg. ``radio=False`` leaves the reach of the team out."""
     design, end = scene.design, scene.duration
-    step = min(SEARCH_STEP_S, design.period_s / 100)
-    grid = np.linspace(0, end, int(np.ceil(end / step)) + 1)
+    grid = _grid(scene)
     # The Moon crosses the sky of a station slowly, and a relay stays within a few degrees of it.
     slow = np.linspace(0, end, int(np.ceil(end / 600)) + 1)
-    low, radio = design.site_minimum_elevation_deg, design.radio
+    low = design.site_minimum_elevation_deg
 
     def above_team(position):
         """Windows in which something at ``position(t)`` stands high enough over the team."""
@@ -423,20 +440,13 @@ def _legs(scene: Scene, stations: list[Station]) -> dict:
 
         receivers.append((station_at, up, station.minimum_elevation_deg))
 
-    near, team, clear, earth = [], [], [], []
+    near, clear, earth = [], [], []
     for index in range(int(design.relays)):
 
         def relay(t, index=index):
             return scene.relays(t)[:, index]
 
-        def spare_km(t, relay=relay):
-            return radio.reach_km - np.linalg.norm(relay(t) - scene.site(t), axis=1)
-
-        risen = windows_above(above_team(relay), grid, low)
-        near.append(risen)
-        team.append(
-            overlap_windows(risen, windows_above(spare_km, grid, 0.0), end) if radio else risen
-        )
+        near.append(windows_above(above_team(relay), grid, low))
         clear.append([])
         earth.append([])
         for station_at, up, lowest in receivers:
@@ -462,7 +472,7 @@ def _legs(scene: Scene, stations: list[Station]) -> dict:
     ]
     return {
         "near": near,
-        "team": team,
+        "team": in_reach(scene, near, design.radio.reach_km) if radio and design.radio else near,
         "clear": clear,
         "earth": earth,
         "moon_up": moon_up,
@@ -542,6 +552,17 @@ def _distances(scene: Scene, legs: dict) -> dict:
     }
 
 
+def serve_with(legs: dict, relays, open_stations, duration_s: float) -> dict:
+    """``relay_service`` with some of the relays and some of the stations."""
+    return relay_service(
+        [legs["near"][i] for i in relays],
+        [legs["team"][i] for i in relays],
+        [join_windows((legs["clear"][i][s] for s in open_stations), duration_s) for i in relays],
+        [join_windows((legs["earth"][i][s] for s in open_stations), duration_s) for i in relays],
+        duration_s,
+    )
+
+
 def analyze_lunar_relay(design: RelayDesign, stations: list[Station]) -> dict:
     """Service through the relays, with every choice of them switched off, and the direct view.
 
@@ -555,24 +576,18 @@ def analyze_lunar_relay(design: RelayDesign, stations: list[Station]) -> dict:
     for _, station in stations:
         station.validate()
     scene = Scene(design)
-    end, legs = scene.duration, _legs(scene, stations)
+    end, legs = scene.duration, contact_legs(scene, stations)
     count, everyone = int(design.relays), range(len(stations))
 
     def serve(relays, open_stations=everyone):
-        return relay_service(
-            [legs["near"][i] for i in relays],
-            [legs["team"][i] for i in relays],
-            [_together((legs["clear"][i][s] for s in open_stations), end) for i in relays],
-            [_together((legs["earth"][i][s] for s in open_stations), end) for i in relays],
-            end,
-        )
+        return serve_with(legs, relays, open_stations, end)
 
-    direct = _together(legs["direct"], end)
+    direct = join_windows(legs["direct"], end)
     networks = []
     for size in range(count + 1):
         for chosen in combinations(range(count), size):
             result = serve(chosen)
-            joined = _together([result["windows"], direct], end)
+            joined = join_windows([result["windows"], direct], end)
             networks.append({"relays": list(chosen), "with_direct": _quality(joined, end)} | result)
     without = [
         {
@@ -589,7 +604,7 @@ def analyze_lunar_relay(design: RelayDesign, stations: list[Station]) -> dict:
             {
                 "name": f"Relay {index + 1}",
                 "team_windows": legs["team"][index],
-                "earth_windows": _together(legs["earth"][index], end),
+                "earth_windows": join_windows(legs["earth"][index], end),
             }
             for index in range(count)
         ],
@@ -611,7 +626,7 @@ def analyze_lunar_relay(design: RelayDesign, stations: list[Station]) -> dict:
             "service_fraction": min(item["service_fraction"] for item in broken),
             "longest_gap_s": max(item["longest_gap_s"] for item in broken),
         },
-        "moon_up_fraction": total_seconds(_together(legs["moon_up"], end)) / end,
+        "moon_up_fraction": total_seconds(join_windows(legs["moon_up"], end)) / end,
         "direct": {"windows": direct} | _quality(direct, end),
         "distances": _distances(scene, legs),
         "orbit": {

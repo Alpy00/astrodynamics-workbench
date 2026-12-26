@@ -7,14 +7,25 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.routes.earth_labs import EarthOrbitRequest, NetworkStation
+from astrodynamics.asteroid_deflection import DeflectionDesign, analyze_deflection
+from astrodynamics.atmospheric_entry import EntryDesign, analyze_entry
+from astrodynamics.challenges import (
+    check_relay_rules,
+    check_rescue_rules,
+    fly_to_shackleton,
+    judge_relays,
+    judge_rescue,
+)
 from astrodynamics.cislunar import CislunarDesign, analyze_cislunar_orbit
 from astrodynamics.conjunction import ConjunctionDesign, assess_conjunction
+from astrodynamics.constellation import Constellation, analyze_constellation
 from astrodynamics.cr3bp import NRHO_9_2_PERIOD_DAYS
 from astrodynamics.dispersion import DispersionStudy, simulate_dispersion
 from astrodynamics.docking import DockingDesign, plan_docking
 from astrodynamics.eclipse_power import PowerSystem, analyze_eclipse_power
 from astrodynamics.gravity_assist import search_gravity_assist
 from astrodynamics.landing_simulator import FlightState, prepare_landing, step_landing
+from astrodynamics.launch import LaunchDesign, Stage, analyze_launch
 from astrodynamics.low_thrust import LowThrustDesign, design_low_thrust
 from astrodynamics.lunar_ascent import AscentDesign, plan_lunar_ascent
 from astrodynamics.lunar_landing import LandingDesign, plan_lunar_landing
@@ -30,6 +41,7 @@ from astrodynamics.mission_replay import replay_mission
 from astrodynamics.orbit_determination import TrackingDesign, determine_orbit
 from astrodynamics.orbit_gallery import explore_orbit
 from astrodynamics.orbit_lifetime import LifetimeDesign, plan_orbit_lifetime
+from astrodynamics.polar_descent import earth_month
 from astrodynamics.rendezvous import RendezvousDesign, plan_rendezvous
 from astrodynamics.station_keeping import StationKeepingDesign, plan_station_keeping
 from astrodynamics.sun_earth_moon import SkyRequest, analyze_sun_earth_moon
@@ -114,6 +126,7 @@ class DockingRequest(StrictRequest):
     contact_speed_m_s: float = 0.1
     mass_kg: float = 12000
     isp_s: float = 300
+    challenge: bool = False
 
 
 class CislunarRequest(StrictRequest):
@@ -196,7 +209,12 @@ def rendezvous(request: RendezvousRequest):
 
 @router.post("/rendezvous/docking")
 def docking(request: DockingRequest):
-    return plan_docking(DockingDesign(**request.model_dump()))
+    design = DockingDesign(**request.model_dump(exclude={"challenge"}))
+    if not request.challenge:
+        return plan_docking(design)
+    check_rescue_rules(design)
+    plan = plan_docking(design)
+    return plan | judge_rescue(design, plan)
 
 
 @router.post("/eclipse-power/analyze")
@@ -307,15 +325,41 @@ class LunarRelayRequest(StrictRequest):
     duration_days: float = 28
     radio: RelayRadioRequest | None = None
     stations: list[NetworkStation] = Field(min_length=1, max_length=6)
+    challenge: bool = False
 
 
 @router.post("/lunar-relay/analyze")
 def lunar_relay(request: LunarRelayRequest):
-    values = request.model_dump(exclude={"radio", "stations"})
+    values = request.model_dump(exclude={"radio", "stations", "challenge"})
     radio = RelayRadio(**request.radio.model_dump()) if request.radio else None
-    return analyze_lunar_relay(
-        RelayDesign(**values, radio=radio), [item.station() for item in request.stations]
+    design, stations = (
+        RelayDesign(**values, radio=radio),
+        [item.station() for item in request.stations],
     )
+    if not request.challenge:
+        return analyze_lunar_relay(design, stations)
+    check_relay_rules(design, stations)
+    result = analyze_lunar_relay(design, stations)
+    return result | {"challenge": judge_relays(design, stations, result)}
+
+
+class ConstellationRequest(StrictRequest):
+    planes: int = Field(default=6, ge=1, le=72)
+    per_plane: int = Field(default=2, ge=1, le=72)
+    phase_steps: int = Field(default=1, ge=0, le=72)
+    altitude_km: float = 1200
+    inclination_deg: float = 53
+    spread_deg: float = 360
+    first_node_deg: float = 0
+    duration_days: float = 1
+    epoch_utc: str = "2026-12-26T00:00:00Z"
+    place: NetworkStation
+
+
+@router.post("/constellations/analyze")
+def constellation(request: ConstellationRequest):
+    design = Constellation(**request.model_dump(exclude={"place"}))
+    return analyze_constellation(design, *request.place.station())
 
 
 class ConjunctionRequest(StrictRequest):
@@ -487,3 +531,103 @@ class LandingStepRequest(StrictRequest):
 def landing_step(request: LandingStepRequest):
     controls = request.model_dump(exclude={"state"})
     return step_landing(FlightState(**request.state.model_dump()), **controls)
+
+
+class ShackletonRequest(StrictRequest):
+    start_utc: str = "2027-01-01T00:00:00Z"
+
+
+@router.post("/landing-simulator/shackleton")
+def shackleton_month(request: ShackletonRequest):
+    return earth_month(request.start_utc)
+
+
+class ShackletonStepRequest(LandingStepRequest):
+    start_utc: str
+    side: Literal["near", "far"]
+    silence_s: float = 0
+    helped_s: float = 0
+
+
+@router.post("/landing-simulator/shackleton/step")
+def shackleton_step(request: ShackletonStepRequest):
+    values = request.model_dump(exclude={"state"})
+    return fly_to_shackleton(FlightState(**request.state.model_dump()), **values)
+
+
+class EntryRequest(StrictRequest):
+    speed_km_s: float = 7.8
+    angles_deg: list[float] = Field(default=[1.5, 4, 10], min_length=3, max_length=3)
+    mass_kg: float = 5500
+    diameter_m: float = 3.9
+    nose_radius_m: float = 4.7
+    drag_coefficient: float = 1.3
+    lift_to_drag: float = 0
+    limit_g: float = 12
+
+
+@router.post("/atmospheric-entry/analyze")
+def atmospheric_entry(request: EntryRequest):
+    values = request.model_dump()
+    return analyze_entry(EntryDesign(**values | {"angles_deg": tuple(values["angles_deg"])}))
+
+
+class DeflectionRequest(StrictRequest):
+    impact_date: date = date(2045, 6, 15)
+    semi_major_axis_au: float = 1.35
+    eccentricity: float = 0.32
+    inclination_deg: float = 6
+    outbound: bool = True
+    warning_years: float = 5
+    method: Literal["push", "impactor"] = "push"
+    speed_change_cm_s: float = 1
+    diameter_m: float = 160
+    density_kg_m3: float = 2400
+    impactor_mass_kg: float = 580
+    impactor_speed_km_s: float = 6.1
+    momentum_factor: float = 3.6
+    speed_up: bool = True
+
+
+@router.post("/asteroid-deflection/analyze")
+def asteroid_deflection(request: DeflectionRequest):
+    return analyze_deflection(DeflectionDesign(**request.model_dump()))
+
+
+class LaunchRequest(StrictRequest):
+    payload_kg: float = 15_000
+    lower_propellant_kg: float = 410_900
+    lower_dry_kg: float = 22_200
+    lower_thrust_kn: float = 7_607
+    lower_isp_sea_s: float = 282
+    lower_isp_vacuum_s: float = 311
+    upper_propellant_kg: float = 107_500
+    upper_dry_kg: float = 4_000
+    upper_thrust_kn: float = 934
+    upper_isp_s: float = 348
+    width_m: float = 3.7
+    drag_coefficient: float = 0.3
+    latitude_deg: float = 28.5
+    longitude_deg: float = -80.6
+    lean_start_s: float = 10
+    lean_deg: float = 2.5
+    other_deg: float = 0
+
+
+@router.post("/launch/analyze")
+def launch(request: LaunchRequest):
+    values = request.model_dump()
+    lower = Stage(
+        values.pop("lower_propellant_kg"),
+        values.pop("lower_dry_kg"),
+        values.pop("lower_thrust_kn") * 1000,
+        values.pop("lower_isp_vacuum_s"),
+        values.pop("lower_isp_sea_s"),
+    )
+    upper = Stage(
+        values.pop("upper_propellant_kg"),
+        values.pop("upper_dry_kg"),
+        values.pop("upper_thrust_kn") * 1000,
+        values.pop("upper_isp_s"),
+    )
+    return analyze_launch(LaunchDesign(lower=lower, upper=upper, **values))
