@@ -1,7 +1,7 @@
 "use client";
 
 import { MapPin, Pencil, Plus, X } from "lucide-react";
-import { useState, type PointerEvent } from "react";
+import { useState, type PointerEvent, type ReactNode } from "react";
 
 import { plain, type LabValues } from "@/components/lab";
 import { PlaceDialog } from "@/components/place-dialog";
@@ -78,22 +78,27 @@ export const stationsOf = (v: LabValues) => split(v.stations).map(locate).map((i
 
 export type Span = [number, number];
 
-/** One coloured strip of time. A click hands over the moment. `under` lies below `windows` and `hidden` below both, `quiet` marks a gap. */
-export function Strip({ total, windows, under = [], hidden = [], quiet, label, time, seek }: { total: number; windows: Span[]; under?: Span[]; hidden?: Span[]; quiet?: { start_s: number; end_s: number } | null; label: string; time: number; seek: (seconds: number) => void }) {
-  const jump = (event: PointerEvent<SVGSVGElement>) => { const box = event.currentTarget.getBoundingClientRect(); seek(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * total); };
+/**
+ * One coloured strip of time, `total` seconds long and starting at `from`. A click hands over the moment.
+ * `under` lies below `windows` and `hidden` below both, `quiet` marks a gap. `children` are drawn first, in seconds and a height of 1.
+ */
+export function Strip({ total, from = 0, windows, under = [], hidden = [], quiet, label, time, seek, children }: { total: number; from?: number; children?: ReactNode; windows: Span[]; under?: Span[]; hidden?: Span[]; quiet?: { start_s: number; end_s: number } | null; label: string; time: number; seek: (seconds: number) => void }) {
+  const jump = (event: PointerEvent<SVGSVGElement>) => { const box = event.currentTarget.getBoundingClientRect(); seek(from + Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * total); };
   return <div className="strip">
-    <svg viewBox={`0 0 ${total} 1`} preserveAspectRatio="none" role="img" aria-label={label} onPointerDown={jump}>
-      {Array.from({ length: Math.ceil(total / 86400) - 1 }, (_, day) => <path key={day} d={`M${(day + 1) * 86400} 0V1`} className="strip-day" />)}
+    <svg viewBox={`${from} 0 ${total} 1`} preserveAspectRatio="none" role="img" aria-label={label} onPointerDown={jump}>
+      {Array.from({ length: Math.ceil(total / 86400) - 1 }, (_, day) => <path key={day} d={`M${from + (day + 1) * 86400} 0V1`} className="strip-day" />)}
+      {children}
       {quiet ? <rect x={quiet.start_s} width={quiet.end_s - quiet.start_s} height={1} className="strip-gap" /> : null}
       {hidden.map(([start, end]) => <rect key={start} x={start} width={end - start} height={1} className="strip-hidden" />)}
       {under.map(([start, end]) => <rect key={start} x={start} width={end - start} height={1} className="strip-weak" />)}
       {windows.map(([start, end]) => <rect key={start} x={start} width={end - start} height={1} className="strip-contact" />)}
     </svg>
-    <i style={{ left: `${time / total * 100}%` }} />
+    {time >= from && time <= from + total ? <i style={{ left: `${(time - from) / total * 100}%` }} /> : null}
   </div>;
 }
 
-/** Day names above the strips. */
-export function StripDays({ total }: { total: number }) {
-  return <div className="strip-row strip-scale" aria-hidden="true"><span /><div>{Array.from({ length: Math.ceil(total / 86400) }, (_, day) => <span key={day} style={{ left: `${day * 86400 / total * 100}%` }}>Day {day + 1}</span>)}</div><span /></div>;
+/** Day names above the strips. Long studies name one day a week. */
+export function StripDays({ total, from = 0 }: { total: number; from?: number }) {
+  const step = total > 9 * 86400 ? 7 : 1;
+  return <div className="strip-row strip-scale" aria-hidden="true"><span /><div>{Array.from({ length: Math.ceil(total / 86400 / step) }, (_, index) => <span key={index} style={{ left: `${index * step * 86400 / total * 100}%` }}>Day {Math.round(from / 86400) + index * step + 1}</span>)}</div><span /></div>;
 }

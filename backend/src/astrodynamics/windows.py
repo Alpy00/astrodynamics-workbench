@@ -5,11 +5,9 @@ its duration. Windows that touch are one window, and a moment covered twice coun
 """
 
 from collections.abc import Callable, Iterable
-from itertools import pairwise
 from math import isfinite
 
 import numpy as np
-from scipy.optimize import brentq, minimize_scalar
 
 from astrodynamics.exceptions import ValidationError
 
@@ -75,6 +73,22 @@ def longest_gap(windows: Iterable[Window], duration_s: float) -> Window | None:
     return max(find_gaps(windows, duration_s), key=lambda gap: gap[1] - gap[0], default=None)
 
 
+def _highest(function, low: np.ndarray, high: np.ndarray, tolerance: float) -> np.ndarray:
+    """Time of the highest value inside each bracket, by golden sections on all of them at once."""
+    ratio = (np.sqrt(5) - 1) / 2
+    low, high = low.copy(), high.copy()
+    left, right = high - ratio * (high - low), low + ratio * (high - low)
+    at_left, at_right = function(left), function(right)
+    while np.max(high - low) > tolerance:
+        rising = at_left < at_right
+        low, high = np.where(rising, left, low), np.where(rising, high, right)
+        fresh = np.where(rising, low + ratio * (high - low), high - ratio * (high - low))
+        value = function(fresh)
+        left, right = np.where(rising, right, fresh), np.where(rising, fresh, left)
+        at_left, at_right = np.where(rising, at_right, value), np.where(rising, value, at_left)
+    return (low + high) / 2
+
+
 def windows_above(
     function: Callable[[np.ndarray], np.ndarray], times: np.ndarray, level: float
 ) -> list[Window]:
@@ -83,37 +97,39 @@ def windows_above(
     ``function`` takes an array of times. ``times`` are ascending samples that must be close enough
     to show every peak. Peaks are refined before the crossings are solved, so a short stay above
     the level between two samples is found. A short dip below it between two samples is not.
+    All peaks are refined together, and so are all crossings, to about 0.005 s.
     """
 
-    def value(t: float) -> float:
-        return float(np.asarray(function(np.array([t])))[0])
+    def value(t: np.ndarray) -> np.ndarray:
+        # Some orbit functions only take ascending times.
+        order = np.argsort(t, kind="stable")
+        found = np.empty(len(t))
+        found[order] = function(t[order])
+        return found
 
     times = np.asarray(times, dtype=float)
-    samples = np.asarray(function(times), dtype=float)
-    points = list(zip(times.tolist(), samples.tolist(), strict=True))
+    samples = value(times)
     inner = samples[1:-1]
-    for index in np.where((inner >= samples[:-2]) & (inner >= samples[2:]))[0] + 1:
-        # A peak matters only when no sample beside it is above the level already.
-        if samples[index] >= level:
-            continue
-        peak = minimize_scalar(
-            lambda t: -value(t),
-            bounds=(times[index - 1], times[index + 1]),
-            method="bounded",
-            options={"xatol": 0.01},
-        )
-        points.append((float(peak.x), -float(peak.fun)))
-    points.sort()
-    found, start = [], points[0][0] if points[0][1] >= level else None
-    for (t0, v0), (t1, v1) in pairwise(points):
-        if (v0 >= level) == (v1 >= level):
-            continue
-        crossing = float(brentq(lambda t: value(t) - level, t0, t1, xtol=0.005))
-        if v1 >= level:
-            start = crossing
-        elif start is not None:
-            found.append((start, crossing))
-            start = None
-    if start is not None:
-        found.append((start, points[-1][0]))
-    return [(a, b) for a, b in found if b > a]
+    # A peak matters only when it lies below the level: it may still rise above it between samples.
+    peak = 1 + np.flatnonzero((inner >= samples[:-2]) & (inner >= samples[2:]) & (inner < level))
+    if len(peak):
+        moments = _highest(value, times[peak - 1], times[peak + 1], 0.01)
+        order = np.argsort(np.concatenate((times, moments)), kind="stable")
+        times = np.concatenate((times, moments))[order]
+        samples = np.concatenate((samples, value(moments)))[order]
+    above = samples >= level
+    change = np.flatnonzero(above[1:] != above[:-1])
+    edges = np.empty(0)
+    if len(change):
+        low, high, rising = times[change], times[change + 1], above[change + 1]
+        while np.max(high - low) > 0.005:
+            middle = (low + high) / 2
+            passed = (value(middle) >= level) == rising
+            low, high = np.where(passed, low, middle), np.where(passed, middle, high)
+        edges = (low + high) / 2
+    bounds = [
+        *([float(times[0])] if above[0] else []),
+        *edges.tolist(),
+        *([float(times[-1])] if above[-1] else []),
+    ]
+    return [(a, b) for a, b in zip(bounds[::2], bounds[1::2], strict=True) if b > a]

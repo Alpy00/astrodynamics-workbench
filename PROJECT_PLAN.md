@@ -15,7 +15,8 @@ Version 1.3.0 joins the work planned as 1.2 and 1.3 in `docs/YOL_HARITASI.md`:
 - Seventeen real missions, rebuilt Earth modules, an on-board view and a guide on every page.
 - Real heights on the globe and around every station, and any place as a station.
 
-Recommended next step: the lunar relay, first module of 1.4.
+The lunar relay, first module of 1.4, is built but not released ([docs/LUNAR_RELAY.md](docs/LUNAR_RELAY.md)).
+Recommended next step: Constellations, the second module of 1.4.
 
 ## Version 1.1 — real orbits, missions and landing — 2026-12-25
 
@@ -116,7 +117,7 @@ documents the two-body scope and cross-checks. The budget model currently exclud
    world map of the best place for one more. First module of the communication release planned in
    `docs/YOL_HARITASI.md`.
    **Link budget.** Signal margin along every pass, the data that arrives, and the dish, power or speed that uses the
-   passes best. Hills, rain, antenna direction and channel width can be switched on. The Earth and the land around each station are shown with their real heights, and any place can be a station. This completes the modules of that release. The next step in the plan is the lunar relay.
+   passes best. Hills, rain, antenna direction and channel width can be switched on. The Earth and the land around each station are shown with their real heights, and any place can be a station. This completes the modules of that release.
 7. **Venus gravity assist.** Two Lambert legs, powered flyby, comparison with the best direct flight of up to 900 days.
 8. **Low-thrust transfer.** Sims-Flanagan optimization with thrust, mass and launch-speed limits.
 9. **Mars arrival.** B-plane targets, hyperbolic approach and orbit-by-orbit aerobraking.
@@ -135,6 +136,8 @@ documents the two-body scope and cross-checks. The budget model currently exclud
 22. **Mission replay.** Seventeen real missions, compared with tracked paths or published numbers.
 23. **Landing simulator.** Manual flight or autopilot from three starts with two landers.
 24. **Launch from the Moon.** Guided climb from any site to a round orbit, with launch windows for a waiting ship.
+25. **Lunar relay.** Contact between a team on the Moon and the Earth through relays, the cause of every silence, and
+    what is left after one breakdown.
 
 Recommended next steps: join the launch from the Moon with docking, and add the deep-space branch of SGP4.
 

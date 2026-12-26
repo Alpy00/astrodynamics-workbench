@@ -1,5 +1,22 @@
 # Architecture decision log
 
+## 2026-12-26 — Lunar relay: simple relays, one cause for each silence
+
+- **What a relay can do:** It passes a signal on at once. No links between relays and no stored data, because the question is
+  whether the team can talk, not whether data arrives in the end. A relay that sees only the team and one that sees only
+  the Earth therefore give no contact.
+- **One cause per moment:** Check the path in its order: relay up, relay close enough, Moon out of the way, station looking.
+  The first "no" is the cause. The parts then add up to the whole silence, and the reader sees what to change.
+- **Breakdowns:** Return all combinations of relays, up to 64. Search the least contact and the longest silence separately.
+  The others keep their places after a breakdown.
+- **Axes:** Keep the scene axes still and tied to the Moon's path at the start. Measure the tilt from that path, because
+  frozen lunar orbits are described this way. The page and the frame note say so.
+- **Forces:** Point-mass Moon and Earth. Over 28 days this reproduces the published gaps of Lunar Pathfinder to 0.1 hours on
+  average, so the Sun and the lumpy gravity of the Moon are left out and named.
+- **Radio check is optional:** Without it, being in view is enough. The usual values are the guaranteed ones from SSTL's
+  guide and give lower speeds than SSTL's own examples. The page says so.
+- **Not included:** Saved challenges such as "Connect the Moon" wait for the mission frame of 1.4.
+
 ## 2026-12-26 — Real heights on the globe and around a station, and any place as a station
 
 - **One source:** Take all heights from Terrain Tiles, as the hills of Link budget do. What the reader sees and what the

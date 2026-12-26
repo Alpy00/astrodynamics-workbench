@@ -165,12 +165,16 @@ the Moon's dark plains (`scripts/data/moon-maria.json`) into the small globes th
 | `labs/lunar-ascent.tsx` | `lunar-ascent/plan` | `lunar_ascent.py` |
 | `labs/ground-network.tsx` | `ground-network/analyze`, `ground-network/sites` | `ground_network.py`, `ground_tracks.py`, `windows.py` |
 | `labs/link-budget.tsx`, `land-scene.tsx` | `terrain/land` | `horizon.py` (places of the square), `api/terrain_data.py` (heights) |
+| `labs/lunar-relay.tsx` | `lunar-relay/analyze` | `lunar_relay.py`, `sun_earth_moon.py`, `ground_tracks.py`, `windows.py` |
 | `labs/link-budget.tsx` | `link-budget/analyze` | `link_budget.py`, `rain.py`, `horizon.py`, `ground_network.py`, `windows.py` |
 
 `windows.py` joins, overlaps and measures time windows. It knows nothing about orbits, so any module can use it.
 The ground-network answer holds every combination of the chosen stations, so switching a station off needs no new request.
 Clicking the map of the best place changes the inputs and runs the exact calculation through `Lab`'s `change` function.
-`components/stations.tsx` holds what both station modules share: the picker, names, time format and coloured strips.
+The lunar-relay answer does the same for every combination of relays. `windows_above` refines all peaks and crossings of a
+study at once on arrays, which keeps a month with six relays and six stations at about two seconds.
+`components/stations.tsx` holds what the station modules share: the picker, names, time format and coloured strips.
+`components/moon-site.tsx` holds the Moon map for choosing a place, shared by Launch from the Moon and Lunar relay.
 `Lab` keeps the previous result and hands it over with a list of changed inputs. `Compare` draws both side by side.
 It lives only in memory and is gone when the page closes.
 

@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.routes.earth_labs import EarthOrbitRequest
+from api.routes.earth_labs import EarthOrbitRequest, NetworkStation
 from astrodynamics.cislunar import CislunarDesign, analyze_cislunar_orbit
 from astrodynamics.conjunction import ConjunctionDesign, assess_conjunction
 from astrodynamics.cr3bp import NRHO_9_2_PERIOD_DAYS
@@ -19,6 +19,7 @@ from astrodynamics.low_thrust import LowThrustDesign, design_low_thrust
 from astrodynamics.lunar_ascent import AscentDesign, plan_lunar_ascent
 from astrodynamics.lunar_landing import LandingDesign, plan_lunar_landing
 from astrodynamics.lunar_mission import MissionDesign, plan_lunar_mission
+from astrodynamics.lunar_relay import RelayDesign, RelayRadio, analyze_lunar_relay
 from astrodynamics.lunar_transfer import (
     TransferDesign,
     design_lunar_transfer,
@@ -276,6 +277,45 @@ class LunarAscentRequest(StrictRequest):
 @router.post("/lunar-ascent/plan")
 def lunar_ascent(request: LunarAscentRequest):
     return plan_lunar_ascent(AscentDesign(**request.model_dump()))
+
+
+class RelayRadioRequest(StrictRequest):
+    eirp_dbw: float = 21.5
+    receiver_g_t_db_k: float = -10.13
+    data_rate_bps: float = 3e5
+    frequency_ghz: float = 2.245
+    required_ebn0_db: float = 4.5
+    required_margin_db: float = 3
+
+
+class LunarRelayRequest(StrictRequest):
+    """A place on the Moon, relays on equal orbits, and stations on Earth. No radio: sight only."""
+
+    site_latitude_deg: float = -89.5
+    site_longitude_deg: float = -137
+    site_minimum_elevation_deg: float = 5
+    relays: int = 3
+    layout: Literal["even", "behind", "planes"] = "even"
+    apart_deg: float = 30
+    perilune_altitude_km: float = 879.2
+    apolune_altitude_km: float = 8728.8
+    inclination_deg: float = 56.2
+    argument_of_perilune_deg: float = 90
+    node_deg: float = 0
+    first_anomaly_deg: float = 0
+    start_utc: str = "2027-01-01T00:00:00Z"
+    duration_days: float = 28
+    radio: RelayRadioRequest | None = None
+    stations: list[NetworkStation] = Field(min_length=1, max_length=6)
+
+
+@router.post("/lunar-relay/analyze")
+def lunar_relay(request: LunarRelayRequest):
+    values = request.model_dump(exclude={"radio", "stations"})
+    radio = RelayRadio(**request.radio.model_dump()) if request.radio else None
+    return analyze_lunar_relay(
+        RelayDesign(**values, radio=radio), [item.station() for item in request.stations]
+    )
 
 
 class ConjunctionRequest(StrictRequest):

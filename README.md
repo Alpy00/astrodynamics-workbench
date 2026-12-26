@@ -2,7 +2,7 @@
 
 *Space flight you can try yourself. Formerly Astrodynamics Workbench.*
 
-Trajectarium has 27 modules in five groups. Each one starts with a question in plain words, shows a
+Trajectarium has 28 modules in five groups. Each one starts with a question in plain words, shows a
 computed result in an interactive scene, and keeps the full maths one click away.
 
 | Orbit basics | Around the Earth | To the Moon | To the planets | Real missions |
@@ -13,11 +13,17 @@ computed result in an interactive scene, and keeps the full maths one click away
 | Propagation | Satellite tracking | Earth–Moon orbits | Low-thrust transfer | three to the giant planets, |
 | Perturbations | Collision avoidance | Lunar landing | Mars arrival | a comet, an asteroid and a car |
 | | Lifetime and disposal | Launch from the Moon | Delivery accuracy | |
-| | Ground stations | Moon mission budget | | |
-| | Link budget | | | |
+| | Ground stations | Lunar relay | | |
+| | Link budget | Moon mission budget | | |
 
 Every module lists its equations, units,
 reference frame and limits. The models are for learning and preliminary study, not flight operations.
+
+## Not released yet
+
+- **Lunar relay** is a new module. It puts up to six relay satellites around the Moon, finds every silence between a team on
+  the surface and the stations on Earth, names its cause, and shows what is left when one relay breaks. Its gaps are
+  checked against the published ones of Lunar Pathfinder. See [docs/LUNAR_RELAY.md](docs/LUNAR_RELAY.md).
 
 ## New in 1.3.0
 
@@ -280,6 +286,7 @@ produce small differences while preserving the validated launch-window region.
 - `POST /api/v1/lunar-transfer/scan` solves the direct transfer for a series of departure dates.
 - `POST /api/v1/cislunar/station-keeping` runs the halo/NRHO station-keeping Monte Carlo.
 - `POST /api/v1/lunar-landing/plan` plans DOI, guided braking and terminal descent with site light.
+- `POST /api/v1/lunar-relay/analyze` finds the contact between a team on the Moon and the Earth through relays.
 - `POST /api/v1/lunar-mission/plan` closes the Moon mission Δv and mass budget.
 - `POST /api/v1/conjunction/assess` computes the collision probability and the avoidance burn.
 - `POST /api/v1/orbit-determination/fit` fits an orbit to simulated station tracking.

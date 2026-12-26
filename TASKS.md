@@ -4,6 +4,16 @@
 
 - Rename the GitHub repository to match the new name, Trajectarium.
 
+## Next
+
+- Constellations, the second module of 1.4 (`docs/YOL_HARITASI.md`).
+
+## Completed — 2026-12-26 (not released yet)
+
+- Lunar relay: up to six relays, both legs of the path, one cause for every silence, the loss of any relay or station, and
+  an optional radio check. Compared with the published gaps of Lunar Pathfinder at three places.
+- `windows_above` searches all peaks and crossings at once, which Link budget uses too.
+
 ## Completed — 2026-12-26 (1.3.0)
 
 - Ground stations: joint contact of up to six stations, the longest silence, what each station adds, and a world map

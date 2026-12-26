@@ -7,7 +7,7 @@ const endpoints = new Set([
   "missions/earth-mars/search", "missions/earth-mars/trajectory", "missions/earth-mars/plan",
   "missions/earth-venus-mars/search", "missions/earth-mars/low-thrust",
   "missions/mars-arrival/plan", "missions/mars-arrival/dispersion",
-  "rendezvous/plan", "rendezvous/docking", "ground-tracks/passes", "lunar-ascent/plan", "eclipse-power/analyze", "cislunar/analyze", "sun-earth-moon/analyze", "lunar-transfer/design",
+  "rendezvous/plan", "rendezvous/docking", "ground-tracks/passes", "lunar-ascent/plan", "lunar-relay/analyze", "eclipse-power/analyze", "cislunar/analyze", "sun-earth-moon/analyze", "lunar-transfer/design",
   "orbital-elements/state-to-elements", "orbital-elements/elements-to-state",
   "maneuvers/analyze", "propagation/analyze", "perturbations/analyze", "ground-tracks/analyze", "ground-network/analyze", "ground-network/sites", "link-budget/analyze", "terrain/land",
   "lunar-transfer/scan", "lunar-landing/plan", "lunar-mission/plan", "cislunar/station-keeping",

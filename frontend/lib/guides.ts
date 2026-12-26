@@ -177,6 +177,18 @@ const MODULES: Record<string, GuideStep[]> = {
     { title: "Follow the climb", text: "The picture follows the ship from the ground to orbit. Click a step below it to jump ahead.", target: ".stage" },
     onBoard("the ship"),
   ],
+  "/tools/lunar-relay": [
+    examples("Compare “Three relays” with “Only one station on Earth”."),
+    inputs("Place the team", "Click the Moon map. “Lowest angle on the Moon” stands for the hills around the team: anything lower in the sky is hidden.", "The team on the Moon"),
+    inputs("Send the relays", "Choose how many, and how they share the orbit. A relay moves slowly near its farthest point, so that point should be above the team.", "The relays"),
+    inputs("Choose the stations", "The message must also reach the ground. Stations on different continents take turns, because the Earth keeps turning.", "Stations on Earth"),
+    run("Connect the team"),
+    answer("It says how often a message gets through, and whether the plan survives the loss of one relay."),
+    { title: "Follow the message", text: "Green lines carry it from the team to a relay and on to the Earth. An orange line means that a relay hears the team but cannot pass the message on. “On the Earth” shows which stations face the Moon.", target: ".stage" },
+    { title: "Read the strips", text: "In each relay’s row the upper half shows when it sees the team, and the lower half when it reaches the Earth. Only where both meet is there contact, drawn in green. In “Whole chain” every silence has the colour of its cause.", target: ".strips" },
+    { title: "Break a relay", text: "Untick a relay to switch it off. This panel shows the damage for each relay and each station.", target: ".station-worth" },
+    onBoard("a relay", " Pick “Earth” and watch it set behind the Moon."),
+  ],
   "/tools/moon-mission": [
     examples("Compare the small lander with the heavy cargo."),
     inputs("Set the mission", "How much you want to put on the Moon, where, and when you leave.", "Mission"),

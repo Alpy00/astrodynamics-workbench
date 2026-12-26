@@ -1,7 +1,8 @@
 # Trajectarium | v2.0'a giden yol
 
 26 Aralık 2026. ChatGPT ile hazırlanan yol haritasının, kodun bugünkü hâline ve kaba deneme hesaplarına göre
-yeniden sıralanmış biçimi. 1.2 ve 1.3'ün işleri bitti ve birlikte **1.3.0** olarak yayımlandı. Sırada 1.4 var.
+yeniden sıralanmış biçimi. 1.2 ve 1.3'ün işleri bitti ve birlikte **1.3.0** olarak yayımlandı. 1.4'ün ilk
+modülü Lunar relay hazır, sırada Constellations var.
 
 **Hedef:** Kullanıcı bir uzay görevi tasarlasın, tek bir şeyi değiştirsin ve hangi gereksinimin neden bozulduğunu
 tek ekranda görsün.
@@ -69,7 +70,7 @@ En büyük risk, birleştirmeyi v2.0'a bırakmak. Bu yüzden ortak parçalar ilk
 
 ## 4. Sürüm 1.4 · Uydu grupları ve Ay
 
-### Lunar relay
+### Lunar relay ✓
 - **Soru:** Ay'ın güney kutbundaki bir ekip, bir uydu bozulunca Dünya ile konuşabilir mi?
 - **Değiştirdiğin:** Uydu sayısı, yörünge, uyduların aralığı, Dünya istasyonları, bozulan uydu.
 - **Gördüğün:** Ay çevresinde röleler, iki ayağın şeritleri ve her kesintinin nedeni.
@@ -79,6 +80,9 @@ En büyük risk, birleştirmeyi v2.0'a bırakmak. Bu yüzden ortak parçalar ilk
   bir kez sayılır. Doğrudan bağlantı ayrı gösterilir.
 - **Kaba deneme:** Eşit aralıklı 3 röle, biri bozulsa bile kutbu ve Dünya'yı hep birlikte görüyor. Asıl darboğaz
   Dünya: Ay, zamanın %41'inde İstanbul'dan, %77'sinde iki istasyondan, %95'inde üç kıtadaki üç istasyondan görülüyor.
+- **Sonuç:** 28 günde üç röleyle bağlantı %95, en uzun kesinti 3,8 saat; bir röle bozulunca neredeyse aynı. Yalnız
+  İstanbul'la %39. Kesinti süreleri, Lunar Pathfinder için yayımlanan değerlerle ortalamada 0,1 saat içinde uyuşuyor.
+  Ayrıntı: `docs/LUNAR_RELAY.md`.
 
 ### Constellations
 - **Soru:** Aynı sayıda uyduyu nasıl dizersen kesinti en kısa olur?

@@ -1,5 +1,16 @@
 /** Plain meanings for the technical words used as control and result labels. Keys are lower case. */
 const TERMS: [RegExp, string][] = [
+  [/^relay orbit tilt$/, "How much the relay’s orbit is tilted against the path of the Moon around the Earth. Near 56° a stretched orbit keeps its shape for years."],
+  [/^lowest angle on the moon$/, "How high a relay must stand above the team’s horizon. Hills around the pole hide everything lower."],
+  [/^distance between relays$/, "How far one relay follows behind the next, as a share of the lap time. 180° is half a lap later."],
+  [/^farthest point is over$/, "A satellite is slowest at its farthest point, so it stays longest above that side of the Moon."],
+  [/^argument of perilune$/, "Where the lowest point sits along the orbit. At 90° the farthest point is over the south, at 270° over the north."],
+  [/^radio power toward the relay$/, "Transmitter power and antenna gain together, in decibels over one watt. A small lander has about 21.5."],
+  [/^hearing of the relay$/, "How well the relay hears weak signals: its antenna gain against its own noise. Higher is better."],
+  [/^direction of the orbit$/, "Which way the tilted orbit faces, measured from the direction of the Earth at the start."],
+  [/^start of relay 1$/, "Where relay 1 begins on its lap. 0° is the lowest point, 180° the farthest."],
+  [/^without relays$/, "How often the team and a station can see each other directly, with no satellite between them."],
+  [/^team to relay$/, "Distance from the team to a relay while that relay is in view."],
   [/raan|ascending node|^(your|other) node/, "Which way the tilted orbit faces: the direction where it crosses the equator going north, measured around the Earth."],
   [/argument of|periapsis argument/, "Where the lowest point sits along the orbit, counted from the northward equator crossing."],
   [/true anomaly/, "Where the spacecraft is right now, as an angle from the lowest point of its orbit."],
