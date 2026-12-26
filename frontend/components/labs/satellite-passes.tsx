@@ -74,7 +74,7 @@ function Sky({ pass, name, zone, place, craft, data }: { pass: Pass; name: strin
             ...[0, 90].map((value) => ({ name: "Meridian", points: Array.from({ length: 37 }, (_, index) => spot(value, index * 5)), color: "#2c3654", width: 1, legend: false })),
             { name: "Path", points: trail.points, colors: trail.colors, color: SEEN, width: 5, legend: false }, ...(up ? [{ name: "Look", points: [[0, 0, 0], at], color: "#ffffff", width: 1.2, dash: [3, 5], legend: false }] : [])]}
           markers={[{ name: "You", at: [0, 0, 0], color: "#ffffff", shape: "diamond" }, ...["North", "East", "South", "West"].map((label, index) => ({ name: label, at: spot(index * 90, 0, 1060), color: "#c8d2ea" })), { name: "Straight up", at: [0, 0, 1000], color: "#7f8cb0" }, { name: "30° up", at: spot(lookAt + 62, 30), color: "#53618a" }]}
-          movers={up ? [{ name, points: dome, color: colors[now], ship: true }] : []}
+          movers={up ? [{ name, points: dome, color: colors[now], ship: true, onboard: false }] : []}
           overlay={overlay} note="The dome is the sky around you, seen from outside. Your outstretched fist covers about 10°." />
       : <SpaceScene key="space" label={`${name} passing over ${place}`} frame={play.frame} tall azimuth={Math.atan2(data.station_km[1], data.station_km[0]) * 180 / Math.PI - 40} elevation={22} fit={fit} closeUp centerOnBody={false}
           body={{ name: "Earth", radius: 6378.137, texture: "earth", rotation: [1, 0, 0, 0, 1, 0, 0, 0, 1], light: pass.sun_direction }}

@@ -83,9 +83,9 @@ function Flight({ data, below, target }: { data: Result; below: boolean; target:
   const firing = data.burns.some((burn, index) => index < 4 && Math.abs(play.frame - burn.frame) < 1.2);
   const pose = below && inside ? UPRIGHT : LEVEL;
   const movers: SceneMover[] = laps ? [
-    { name, points: data.space.station_km, color: STATION, model: station, pixels: 58 }, { name: "Ship", points: data.space.ship_km, color: CRAFT, model: SHIP, pixels: 38 },
+    { name, points: data.space.station_km, color: STATION, model: station, pixels: 58 }, { name: "Ship", points: data.space.ship_km, color: CRAFT, model: SHIP, onboard: false, pixels: 38 },
   ] : [
-    { name, points: [port], color: STATION, model: station, pixels: 44, pose: LEVEL, label: gap > 0.4 }, { name: "Ship", points: ship, color: CRAFT, model: SHIP, pixels: 34, pose, hidden: window, label: gap > 0.12 },
+    { name, points: [port], color: STATION, model: station, pixels: 44, pose: LEVEL, label: gap > 0.4 }, { name: "Ship", points: ship, color: CRAFT, model: SHIP, onboard: false, pixels: 34, pose, hidden: window, label: gap > 0.12 },
   ];
   const [title, text] = texts[phase];
   return <section className="stage">
@@ -121,7 +121,7 @@ function WhatIf({ data, below, target }: { data: Result; below: boolean; target:
     <header><h2>What if…</h2><Choice label="Situation" value={chosen} onChange={(next) => { setChosen(next); play.seek(0); }} options={[["push", "You fly straight at it"], ...names]} /></header>
     <SpaceScene key={chosen} label="Drifting path near the station" frame={play.frame} unit="m" azimuth={-96} elevation={9} fit={[...path, [0, 0, 0], [0.06, 0, 0.05], [-0.06, 0, -0.05]]}
       tracks={[{ name: "Path for one lap", points: path, color: chosen === "push" ? CRAFT : drift?.clear ? "#9fd9a0" : "#ff8a66", width: 2.4, trail: true }]}
-      movers={[{ name, points: [[0, 0, 0]], color: STATION, model: station, pixels: 40, pose: LEVEL }, { name: "Ship", points: path, color: CRAFT, model: SHIP, pixels: 30, pose: LEVEL }]}
+      movers={[{ name, points: [[0, 0, 0]], color: STATION, model: station, pixels: 40, pose: LEVEL }, { name: "Ship", points: path, color: CRAFT, model: SHIP, onboard: false, pixels: 30, pose: LEVEL }]}
       overlay={<Readout items={[["Time", `${steady(minutes, 0)} min`], ["Distance", far(Math.hypot(...at))]]} />}
       note="Right is the direction of flight and up is away from the Earth. True scale, except that small craft are enlarged." />
     <PlaybackBar play={play} name="what-if" label={`${steady(minutes, 0)} of ${steady(data.period_min, 0)} min`} />

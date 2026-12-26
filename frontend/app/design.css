@@ -87,9 +87,13 @@ h4 { margin: 0; font-size: 1.05rem; }
 .lab-art :is(.art-earth, .art-moon, .art-mars, .art-venus, .art-sun, .art-ship, .art-mark, .art-dot) { fill: currentColor; stroke: none; }
 .lab-art :is(.art-glow, .art-halo, .art-shadow) { fill: currentColor; stroke: none; opacity: .2; }
 .lab-art .art-night { stroke: var(--fill); stroke-width: 3; }
-.lab-art circle + .art-night { fill: var(--fill); stroke: none; opacity: .75; }
+.lab-art :is(circle, .drawn-globe) + .art-night { fill: var(--fill); stroke: none; opacity: .75; }
 .orbit-figure path, .group-figure path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 .orbit-figure circle, .group-figure circle { fill: currentColor; }
+/* The Earth and the Moon as drawings, in the ink of the card they sit on. */
+svg .drawn-globe circle { fill: currentColor; fill-opacity: .1; stroke: currentColor; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+svg .drawn-globe path { fill: currentColor; fill-opacity: .62; stroke: none; }
+svg .drawn-globe .globe-crater { fill: none; stroke: currentColor; stroke-opacity: .7; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .orbit-figure .figure-dim, .group-figure .figure-dim { opacity: .5; stroke-width: 1.2; stroke-dasharray: 3 4; }
 .group-figure .figure-dim.solid { stroke-dasharray: none; }
 .orbit-figure .figure-ring { opacity: .38; stroke-width: 1.2; }
@@ -101,8 +105,9 @@ h4 { margin: 0; font-size: 1.05rem; }
 .hero-words { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, .75fr); align-items: end; gap: 24px 64px; margin-bottom: 64px; }
 .hero h1 { max-width: 14ch; margin: 0; color: inherit; font-size: clamp(2.7rem, 6.2vw, 5.6rem); font-weight: 780; line-height: .98; }
 .hero-words p { max-width: 46ch; margin: 0; color: #c0c7dc; font-size: 1.18rem; }
-.ruler { position: relative; padding-left: 130px; }
-.ruler::before { position: absolute; top: 50%; left: -330px; width: 420px; height: 420px; border-radius: 50%; background: url(/textures/earth-blue-marble.jpg) 58% 50% / 840px 420px; box-shadow: inset -24px 0 60px -20px #0a0d16, 0 0 0 5px #86b4ff26; content: ""; transform: translateY(-50%); }
+.ruler { position: relative; padding-left: 280px; }
+/* The ruler starts at a photograph of the Earth, taken by the crew of Apollo 17. */
+.ruler::before { position: absolute; z-index: 0; top: 50%; left: -236px; width: 480px; height: 480px; border-radius: 50%; background: url(/earth-apollo17.jpg) center / 101%; box-shadow: 0 0 0 1px #9cc4ff33, 0 0 46px 6px #6fa8ff2e; content: ""; transform: translateY(-50%); }
 .ruler-title { margin: 0 0 26px; font-size: 1.18rem; font-weight: 650; }
 .ruler-places { position: relative; height: 58px; }
 .ruler-places > div { position: absolute; bottom: 0; padding: 0 0 10px 9px; border-left: 2px solid #5b6484; line-height: 1.25; white-space: nowrap; }
@@ -126,7 +131,6 @@ h4 { margin: 0; font-size: 1.05rem; }
 .group-figure path { stroke-width: 1.3; }
 .group-figure .wedge { fill: color-mix(in srgb, currentColor, transparent 62%); stroke-width: .7; }
 .group-figure .wedge.alt { fill: color-mix(in srgb, currentColor, transparent 88%); }
-.group-figure image { mix-blend-mode: luminosity; }
 .group-figure figcaption { max-width: 44ch; margin-top: 18px; font-size: .95rem; }
 .band-modules { display: grid; margin: 0; padding: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; list-style: none; }
 .band-modules a { display: grid; position: relative; height: 100%; padding: 18px 20px 20px; grid-template-columns: 1fr auto; grid-template-rows: auto auto 1fr; border-radius: 12px; background: color-mix(in srgb, var(--on-fill), var(--fill) 88%); transition: background .2s, color .2s; }
@@ -260,7 +264,9 @@ h4 { margin: 0; font-size: 1.05rem; }
   .mission-shelves { grid-template-columns: minmax(0, 1fr); }
   .mission-shelves > section:not(:first-child) .band-modules { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 }
-@media (max-width: 1100px) {
+@media (max-width: 1250px) {
+  .ruler { padding-left: 180px; }
+  .ruler::before { left: -336px; }
   .ruler-places > div:nth-child(2), .ruler nav span:first-child { display: none; }
   .ruler nav span + span { display: inline; }
 }
@@ -282,6 +288,8 @@ h4 { margin: 0; font-size: 1.05rem; }
 }
 @media (max-width: 640px) {
   body { font-size: 1rem; }
+  .bar-inner { gap: 12px; }
+  .bar-links { gap: 9px; }
   .page-shell, .bar-inner, .foot-inner, .module-band > div { width: calc(100% - 32px); }
   .hero, .band { padding: 40px 16px 48px; }
   .bar-panel section { padding: 22px 16px 24px; }
@@ -312,6 +320,48 @@ h4 { margin: 0; font-size: 1.05rem; }
   .ruler nav span + span { display: inline; }
   .ruler nav [data-group="planets"] { position: relative; }
   .ruler nav [data-group="planets"] span { position: absolute; right: 100%; color: #f1f3fa; }
+}
+
+/* The question mark in the top bar: a guide beside the page that frames what it talks about. */
+.bar-help { border-color: var(--ink); font-size: 1.1rem; font-weight: 700; }
+.bar-help[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
+.guide { display: grid; position: fixed; z-index: 29; top: 65px; right: 0; bottom: 0; grid-template-rows: auto auto minmax(0, 1fr) auto; width: 372px; border-left: 1px solid var(--line-strong); background: var(--surface); }
+.guide header { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 20px 0 26px; }
+.guide h2 { margin: 0; font-size: 1.4rem; font-stretch: 110%; line-height: 1.15; outline: none; }
+.guide-what { margin: 0; padding: 10px 26px 18px; border-bottom: 1px solid var(--line); }
+.guide ol { margin: 0; padding: 10px 14px; overflow-y: auto; list-style: none; }
+.guide li { border-radius: 10px; }
+.guide li[data-open] { background: var(--surface-muted); }
+.guide li > button { display: grid; width: 100%; padding: 9px 12px; grid-template-columns: 26px 1fr; align-items: center; gap: 12px; border: 0; background: none; color: var(--ink); font-size: 1rem; font-weight: 600; text-align: left; cursor: pointer; }
+.guide li span { display: grid; height: 26px; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.guide li:is([data-open], [data-done]) span, .guide li > button:hover span { border-color: var(--fill); background: var(--fill); color: var(--on-fill); }
+.guide li > p { margin: 0; padding: 0 16px 14px 50px; }
+.guide li em { display: block; margin-top: 8px; color: var(--muted); font-style: normal; }
+.guide footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px 18px 26px; border-top: 1px solid var(--line); }
+.guide footer > span { color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; }
+.guide-back { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 0; border: 0; background: none; color: var(--ink); font-weight: 600; cursor: pointer; }
+.guide-back:disabled { visibility: hidden; }
+.guide footer .button { min-width: 98px; justify-content: center; }
+.guide-frame { position: fixed; z-index: 28; top: 0; left: 0; border: 3px solid var(--accent); border-radius: 16px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent), transparent 72%); pointer-events: none; }
+.guide-frame[data-bar="true"] { z-index: 31; }
+@media (min-width: 1280px) {
+  html[data-guide] :is(main, .foot) { margin-right: 372px; }
+  html[data-guide] .ruler { padding-left: 180px; }
+  html[data-guide] .ruler::before { left: -336px; }
+  html[data-guide] :is(.ruler-places > div:nth-child(2), .ruler nav span:first-child) { display: none; }
+  html[data-guide] .ruler nav span + span { display: inline; }
+}
+@media (max-width: 1279px) {
+  /* Too narrow for a column: the guide becomes a sheet that shows one step at a time. */
+  .guide { top: auto; right: 12px; bottom: 12px; width: min(460px, calc(100vw - 24px)); grid-template-rows: none; max-height: 52svh; overflow-y: auto; border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 18px 60px #0008; }
+  .guide header { padding: 14px 14px 0 20px; }
+  .guide h2 { font-size: 1.15rem; }
+  .guide-what { padding: 6px 20px 12px; border: 0; }
+  .guide-what:not([data-open]), .guide li:not([data-open]) { display: none; }
+  .guide ol { padding: 6px 10px 0; }
+  .guide ol:not(:has([data-open])) { display: none; }
+  .guide footer { padding: 10px 14px 14px 20px; border: 0; }
+  html[data-guide] body { padding-bottom: 46svh; }
 }
 
 /* Orbit gallery and mission picker: every thumbnail is a computed path. */

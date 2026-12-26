@@ -87,9 +87,10 @@ function Flight({ data }: { data: Result }) {
   const holds = useMemo(() => order.slice(2).map((phase) => flight.phase_start[phase]!), [order, flight]);
   const play = usePlayback(flight.time_s.length, { seconds: flight.time_s.length / 13, holds });
   const [view, setView] = useState<View>("story");
+  const [aboard, setAboard] = useState(false);
   const now = play.index, phase = flight.phase[now], texts = useMemo(() => story(data), [data]);
   const powered = phase === "rise" || phase === "climb";
-  const side = view === "story" && (powered || phase === "fall");
+  const side = view === "story" && !aboard && (powered || phase === "fall");
 
   // For the close view everything is turned so that the launch direction points right and the sky is up.
   const turn = useMemo(() => (point: number[]) => axes.map((row) => row.reduce((sum, value, axis) => sum + value * point[axis], 0)), [axes]);
@@ -126,13 +127,13 @@ function Flight({ data }: { data: Result }) {
   const overlay = <><StepText step={order.indexOf(phase) + 1} of={order.length} title={title}>{text}</StepText><Readout items={readout} /></>;
   const names: Record<Phase, string> = { rise: "Straight up", climb: "Speed up", coast: "Coast up", wait: "Go to the crossing", orbit: data.outcome === "orbit" ? "In orbit" : "Not there yet", fall: "Falling" };
   return <section className="stage">
-    <header><h2>From the ground to orbit</h2><Choice label="View" value={view} onChange={setView} options={VIEWS} />{view === "map" ? <ExpandButton /> : null}</header>
+    <header><h2>From the ground to orbit</h2><Choice label="View" value={view} onChange={(next) => { setAboard(false); setView(next); }} options={VIEWS} />{view === "map" ? <ExpandButton /> : null}</header>
     {view === "map" ? <><SurfaceMap body="moon" label="Moon map with the path of the ship" longitude={flight.longitude_deg} latitude={flight.latitude_deg} frame={play.frame}>
       {({ x, y }) => { const [cx, cy] = [x(flight.longitude_deg[0]), y(flight.latitude_deg[0])]; return <><path d={`M${cx},${cy - 8}l7,8l-7,8l-7,-8Z`} className="map-station" /><text x={cx + 12} y={cy + 5} className="map-label">Launch site</text></>; }}
     </SurfaceMap><div className="stage-readout"><Readout items={readout} /></div></>
     : <SpaceScene key={side ? "side" : view} label={side ? "The ship climbing from the Moon’s surface" : "The Moon with the ship’s path and the target orbit"} frame={play.frame} tall
         azimuth={side ? -96 : home0[0]} elevation={side ? 5 : home0[1]} swing={side ? undefined : [live[0] - home0[0], live[1] - home0[1]]} closeUp={side} centerOnBody={!side} fit={fit}
-        follow={view === "behind" ? "Ship/chase" : undefined}
+        follow={aboard ? "Ship/onboard" : view === "behind" ? "Ship/chase" : undefined} onBoard={setAboard}
         body={{ name: "Moon", radius, texture: "moon", rotation, light: sunlit ? local.sun : undefined }}
         tracks={[
           ...(side ? [] : [{ name: "Target orbit", points: data.target_orbit_km, color: TARGET, width: 1.6, dash: [6, 5] }]),

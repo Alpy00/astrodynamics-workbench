@@ -208,7 +208,7 @@ export function MissionReplay() {
       <section className="story"><h2>{card.name}<small>{card.agency}. {card.when}</small></h2><dl><div><dt>The flight</dt><dd>{card.story}</dd></div><div><dt>What to look for</dt><dd>{card.look}</dd></div></dl></section>
       {ready?.error ? <div className="error-banner lab-error" role="alert">{ready.error}</div> : null}
       {ready?.data ? <div className="lab-output" key={card.key}><Replay data={ready.data} /><Proof data={ready.data} />
-        <section className="mission-sources"><h2>Where the facts come from</h2><ul>{card.sources.map(([name, url]) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{name}</a></li>)}</ul></section></div>
+        <section className="mission-sources"><h2>Where the facts come from</h2><ul>{card.sources.map(([name, url]) => <li key={name}><a href={url} target="_blank" rel="noreferrer">{name}</a></li>)}</ul></section></div>
         : ready ? null : <div className="panel lab-loading" role="status"><div className="orbit-loader"><i /><i /></div><h2>Flying the mission</h2></div>}
     </div>
   );

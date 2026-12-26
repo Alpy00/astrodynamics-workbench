@@ -4,6 +4,15 @@
 
 - Rename the GitHub repository to match the new name, Trajectarium.
 
+## Completed — 2026-12-26 (after 1.1.0, not released yet)
+
+- Venus gravity assist: fair comparison with direct flights of up to 900 days, and the speed gained at Venus.
+- On-board view in every scene that is to scale and has a moving craft.
+- Step-by-step guide behind the "?" button for all 25 modules and the other pages.
+- Small drawings use real coastlines and the traced dark plains of the Moon.
+- Home page shows the Apollo 17 photograph of the Earth. Close views load a sharper Earth map.
+- Phone layout: the top bar fits, and the playback time has its own row.
+
 ## Completed — 2026-12-25 (after 1.1.0, not released yet)
 
 - Playback speed in Mission Builder's timeline and every other animation.

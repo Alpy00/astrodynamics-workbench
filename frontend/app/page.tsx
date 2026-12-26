@@ -39,7 +39,7 @@ export default function HomePage() {
               return <a key={group.id} href={`#${group.id}`} data-group={group.id} style={{ marginLeft: `${at(near)}%`, width: `${at(far) - at(near)}%` }}><span>{group.name}</span><span aria-hidden="true">{group.short}</span></a>;
             })}</nav>
           </div>
-          <p className="ruler-note">Each step to the right is ten times farther.</p>
+          <p className="ruler-note">Each step to the right is ten times farther. Photo: NASA, Apollo 17 crew, 1972.</p>
         </div>
       </section>
       {GROUPS.map((group) => (

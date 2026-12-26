@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -25,6 +26,16 @@ from astrodynamics.orbit_lifetime import plan_orbit_lifetime
 from astrodynamics.sun_earth_moon import ICRS_TO_ECLIPTIC
 
 TARGET = Path(__file__).resolve().parents[1] / "frontend/lib/figures.ts"
+DATA = Path(__file__).resolve().parent / "data"
+EARTH_FACE = (20.0, 22.0)  # longitude and latitude in the middle of the drawn Earth, degrees
+CRATERS = (  # name, latitude and longitude in degrees, diameter in km (IAU gazetteer)
+    ("Tycho", -43.3, -11.2, 85),
+    ("Clavius", -58.8, -14.1, 231),
+    ("Schickard", -44.4, -54.6, 206),
+    ("Petavius", -25.3, 60.4, 177),
+    ("Janssen", -45.4, 40.3, 190),
+    ("Copernicus", 9.6, -20.1, 96),
+)
 WIDTH, HEIGHT = 240.0, 124.0
 RADIUS_KM = {"earth": 6378.137, "moon": 1737.4}
 ORBITS = {  # view, azimuth and elevation of the eye in degrees
@@ -84,6 +95,70 @@ def text(path: np.ndarray, tolerance: float = 0.15) -> str:
     return "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in thin(path, tolerance))
 
 
+def in_sight(points: np.ndarray, azimuth_deg: float, elevation_deg: float, radius: float):
+    """True where the globe does not cover the path."""
+    azimuth, elevation = np.radians([azimuth_deg, elevation_deg])
+    eye = np.array(
+        [
+            np.sin(azimuth) * np.cos(elevation),
+            -np.cos(azimuth) * np.cos(elevation),
+            np.sin(elevation),
+        ]
+    )
+    flat = project(points, azimuth_deg, elevation_deg)
+    return (points @ eye > 0) | (np.hypot(*flat.T) > radius)
+
+
+def visible_text(path: np.ndarray, seen: np.ndarray, tolerance: float = 0.15) -> str:
+    """The path without the stretches behind the globe."""
+    return "".join(text(path[a:b], tolerance) for a, b in runs(seen) if b - a > 1)
+
+
+def globes() -> dict[str, dict[str, str]]:
+    """The Earth and the Moon as line drawings on a disc of radius 100."""
+    longitude, latitude = np.radians(EARTH_FACE)
+    east = np.array([-np.sin(longitude), np.cos(longitude), 0])
+    toward = np.array(
+        [
+            np.cos(latitude) * np.cos(longitude),
+            np.cos(latitude) * np.sin(longitude),
+            np.sin(latitude),
+        ]
+    )
+    north = np.cross(toward, east)
+    land = ""
+    for ring_deg in json.loads((DATA / "land-110m.json").read_text())["rings"]:
+        corner = np.radians(np.array(ring_deg))
+        share = np.linspace(0, 1, 6)[:-1, None]
+        corner = np.vstack([a + (b - a) * share for a, b in pairwise(corner)])
+        lon, lat = corner.T
+        points = np.stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)], 1)
+        front = points @ toward > 0
+        if not front.any():
+            continue
+        flat = np.stack([points @ east, points @ north], axis=1)
+        # Whatever lies behind the edge is folded onto it, so coasts end at the rim.
+        flat = np.where(front[:, None], flat, flat / np.linalg.norm(flat, axis=1)[:, None])
+        area = 0.5 * abs(np.sum(flat[:, 0] * np.roll(flat[:, 1], 1)
+                                - flat[:, 1] * np.roll(flat[:, 0], 1)))  # fmt: skip
+        if area > 0.0035:
+            land += text(flat * [100, -100], 0.7) + "Z"
+    maria = "".join(
+        text(np.array(area) * [100, -100], 0.6) + "Z"
+        for area in json.loads((DATA / "moon-maria.json").read_text())["areas"]
+    )
+    craters = ""
+    for _, lat_deg, lon_deg, size in CRATERS:
+        lat, lon = np.radians([lat_deg, lon_deg])
+        middle = np.array([np.cos(lat) * np.sin(lon), np.sin(lat), np.cos(lat) * np.cos(lon)])
+        side = np.array([np.cos(lon), 0, -np.sin(lon)])
+        up = np.cross(middle, side)
+        turn = np.linspace(0, 2 * np.pi, 25)[:, None]
+        rim = middle + size / 2 / RADIUS_KM["moon"] * (np.cos(turn) * side + np.sin(turn) * up)
+        craters += text(rim[:, :2] * [100, -100], 0.05) + "Z"
+    return {"earth": {"land": land}, "moon": {"land": maria, "craters": craters}}
+
+
 class Frame:
     """Fits flat points into the drawing area and flips the vertical axis."""
 
@@ -113,11 +188,13 @@ def orbit_figure(name: str) -> dict[str, object]:
         frame = Frame(np.vstack([flat, [[flat[:, 0].min(), -flat[:, 1].max()]]]))
         line = frame(np.array([[flat[:, 0].min() - 60, 0], [flat[:, 0].max() + 60, 0]]))
         return {"path": text(frame(flat)), "bodies": [], "equator": text(line)}
-    flat = project(np.array(result[view]), azimuth, elevation)
+    points = np.array(result[view])
     if name in ("station", "sun-synchronous", "low-polar"):  # One lap is clearer than a day.
         lap = np.searchsorted(result["days"], result["facts"]["period_days"] * 1.01)
-        flat = flat[: int(lap) + 1]
+        points = points[: int(lap) + 1]
+    flat = project(points, azimuth, elevation)
     radius = RADIUS_KM[centre]
+    seen = in_sight(points, azimuth, elevation, radius)
     bodies = [(centre, np.zeros(2), radius)]
     other = result["other_body"]
     if other and view == "rotating" and name not in ("near-rectilinear", "l2-halo"):
@@ -126,7 +203,7 @@ def orbit_figure(name: str) -> dict[str, object]:
     around = [np.vstack([at + size, at - size]) for _, at, size in bodies]
     frame = Frame(np.vstack([flat, *around]))
     return {
-        "path": text(frame(flat)),
+        "path": visible_text(frame(flat), seen),
         "bodies": [[body, *disc(frame, at, size, 3.0)] for body, at, size in bodies],
     }
 
@@ -398,24 +475,25 @@ def main() -> None:
     focus = [round(float(value), 1) for value in big(np.zeros(2))[0]]
 
     # Four real orbits and the Earth at one scale.
-    near = [
-        project(np.array(explore_orbit(name)["inertial"]), 24, 20)
-        for name in ("station", "navigation", "molniya", "geostationary")
-    ]
+    def around(names, azimuth, elevation, radius):
+        paths = [np.array(explore_orbit(name)["inertial"]) for name in names]
+        flat = [project(path, azimuth, elevation) for path in paths]
+        return flat, [in_sight(path, azimuth, elevation, radius) for path in paths]
+
+    near, seen = around(
+        ("station", "navigation", "molniya", "geostationary"), 24, 20, RADIUS_KM["earth"]
+    )
     frame = Frame(np.vstack(near), margin=2)
     earth = {
-        "paths": [text(frame(path)) for path in near],
+        "paths": [visible_text(frame(a), b) for a, b in zip(near, seen, strict=True)],
         "disc": disc(frame, np.zeros(2), RADIUS_KM["earth"], 0),
     }
 
     # Two real lunar orbits and the Moon at one scale.
-    near = [
-        project(np.array(explore_orbit(name)["inertial"]), 35, 14)
-        for name in ("low-polar", "frozen")
-    ]
+    near, seen = around(("low-polar", "frozen"), 35, 14, RADIUS_KM["moon"])
     frame = Frame(np.vstack([*near, [[-1737, 0], [1737, 0]]]), margin=2)
     moon = {
-        "paths": [text(frame(path)) for path in near],
+        "paths": [visible_text(frame(a), b) for a, b in zip(near, seen, strict=True)],
         "disc": disc(frame, np.zeros(2), RADIUS_KM["moon"], 0),
     }
 
@@ -439,6 +517,7 @@ def main() -> None:
             "earth": earth,
             "moon": moon,
             "planets": planets,
+            "globes": globes(),
         },
         ensure_ascii=False,
         separators=(",", ":"),
@@ -452,7 +531,8 @@ def main() -> None:
         " dots: [string, number, number, number][] }>;"
         " wedges: { paths: string[]; focus: number[] };"
         " earth: { paths: string[]; disc: number[] }; moon: { paths: string[]; disc: number[] };"
-        " planets: { paths: string[]; flight: string; ends: number[][]; sun: number[] } }\n"
+        " planets: { paths: string[]; flight: string; ends: number[][]; sun: number[] };"
+        " globes: Record<string, { land: string; craters?: string }> }\n"
         f"export const FIGURES = {body} as unknown as Figures;\n",
         encoding="utf-8",
     )

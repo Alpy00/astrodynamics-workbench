@@ -29,6 +29,12 @@ reference frame and limits. The models are for learning and preliminary study, n
   how a ship docks step by step, and which battery a satellite needs. See [docs/EARTH_LABS.md](docs/EARTH_LABS.md).
 - Animations have one camera control, a speed control, larger panels and a full-screen button.
 - The Moon uses a sharper NASA picture, and orbits around the Moon are drawn on a Moon map.
+- **On board** puts the camera in the spacecraft. Look ahead, back or at a planet, and drag to look around.
+- The **?** button in the top bar explains the open page step by step and points at each part of it.
+- **Venus gravity assist** now compares with a fair direct flight of up to 900 days. In all three examples Venus
+  opens an extra launch date but costs more than the best direct flight.
+- Small drawings show the real outlines of the Earth and the Moon, and the home page shows the Earth photographed
+  by the Apollo 17 crew.
 
 ## New in 1.1.0
 
@@ -91,7 +97,7 @@ Models, default cases and checks are in [docs/MISSION_OPERATIONS_LABS.md](docs/M
 
 ## New in 0.6.0
 
-- **Venus gravity assist** searches Earth–Venus–Mars dates and compares each launch date with a direct flight.
+- **Venus gravity assist** searches Earth–Venus–Mars dates and compares the result with flying direct.
 - **Low-thrust transfer** optimizes when an ion engine should thrust and how much propellant it needs.
 - **Mars arrival** turns the approach into B-plane targets and compares a full capture burn with aerobraking.
 - **Delivery accuracy** flies a seeded sample of imperfect launches through two course corrections.

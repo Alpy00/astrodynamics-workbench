@@ -21,9 +21,19 @@ burn there matches unequal speeds. Passes below the altitude limit are rejected 
 from a 300 km circular Earth orbit to a 400 km circular Mars orbit. A failed cell never stops the search.
 
 Default window, July 2029 to December 2030: leave on 30 January 2030, pass Venus on 12 July 2030 at
-1,655 km, and reach Mars on 1 February 2031 for 7.72 km/s. Flying direct on nearly the same date costs about
-32 km/s. The cheapest direct flight in the window leaves on 23 December 2030 and costs 6.22 km/s.
+1,655 km, and reach Mars on 1 February 2031 for 7.72 km/s. Passing Venus raises the speed around the Sun by
+5.12 km/s. The cheapest direct flight in the window leaves on 23 December 2030, takes 280 days and costs 6.22 km/s.
 The Venus route therefore adds a launch opportunity here. It does not give the lowest cost.
+
+Direct flights of 120 to 900 days and less than one lap are searched for every departure date. On the date of the
+Venus launch the best of them costs 15.07 km/s and takes 740 days. That figure shows only that the date is poor for
+flying direct. It is not a saving, so the page does not present it as one.
+
+| Launch window | By way of Venus | Best direct | Direct on the same date | Speed gained at Venus |
+|---|---|---|---|---|
+| 2028 | 7.97 km/s | 5.86 km/s | 15.94 km/s | 3.56 km/s |
+| 2030 | 7.72 km/s | 6.22 km/s | 15.07 km/s | 5.12 km/s |
+| 2034 | 7.87 km/s | 5.74 km/s | 12.40 km/s | 2.30 km/s |
 
 ## Low-thrust transfer
 

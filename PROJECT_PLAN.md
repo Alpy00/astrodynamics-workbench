@@ -101,7 +101,7 @@ documents the two-body scope and cross-checks. The budget model currently exclud
    Sun/Moon tidal gravity, osculating element histories and average nodal precession comparison.
 6. **Satellite passes.** SGP4 with public orbit data, passes over a chosen place and whether they can be
    seen by eye. The earlier ground-track and access calculation stays in the API.
-7. **Venus gravity assist.** Two Lambert legs, powered flyby, direct-flight comparison by launch date.
+7. **Venus gravity assist.** Two Lambert legs, powered flyby, comparison with the best direct flight of up to 900 days.
 8. **Low-thrust transfer.** Sims-Flanagan optimization with thrust, mass and launch-speed limits.
 9. **Mars arrival.** B-plane targets, hyperbolic approach and orbit-by-orbit aerobraking.
 10. **Delivery accuracy.** Seeded Monte Carlo delivery through two trajectory corrections.

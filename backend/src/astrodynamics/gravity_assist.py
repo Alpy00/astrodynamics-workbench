@@ -180,12 +180,17 @@ def _refine(search: _Search, best: AssistCandidate, limits) -> AssistCandidate:
     return best
 
 
+# Flight times of the direct comparison, days. On a poor date a very long way round is the
+# cheapest direct flight, so stopping early would flatter the route through Venus.
+DIRECT_DAYS = (*range(120, 421, 10), *range(440, 901, 20))
+
+
 def _direct_options(search: _Search, starts: list[date]) -> list[dict]:
-    """Cheapest direct zero-revolution transfer for every departure date in the window."""
+    """Cheapest direct zero-revolution transfer of 120 to 900 days for every departure date."""
     options = []
     for departure in starts:
         best = None
-        for days in range(120, 421, 10):
+        for days in DIRECT_DAYS:
             leg = search.leg("earth", "mars", departure, days)
             if leg is None:
                 continue
@@ -317,11 +322,17 @@ def search_gravity_assist(
     first = search.leg("earth", "venus", start, best.leg_1_days)
     second = search.leg("venus", "mars", date.fromisoformat(best.flyby_date), best.leg_2_days)
     direct = _direct_options(search, starts)
+    same_day = _direct_options(search, [start])
+    before, after = (
+        float(np.linalg.norm(velocity))
+        for velocity in (first[0].arrival_velocity_km_s, second[0].departure_velocity_km_s)
+    )
     return {
         "best": asdict(best),
         "by_departure": [asdict(option) for _, option in sorted(by_start.items())],
         "direct_by_departure": direct,
         "direct": min(direct, key=lambda item: item["total_delta_v_km_s"], default=None),
+        "direct_same_day": same_day[0] if same_day else None,
         "evaluated_count": evaluated,
         "rejected_count": rejected,
         "epochs_utc": stamps,
@@ -331,8 +342,9 @@ def search_gravity_assist(
         "speed_km_s": np.linalg.norm(states[:, 3:], axis=1).tolist(),
         "sun_distance_km": np.linalg.norm(states[:, :3], axis=1).tolist(),
         "planets_km": planets,
-        "heliocentric_speed_before_km_s": float(np.linalg.norm(first[0].arrival_velocity_km_s)),
-        "heliocentric_speed_after_km_s": float(np.linalg.norm(second[0].departure_velocity_km_s)),
+        "heliocentric_speed_before_km_s": before,
+        "heliocentric_speed_after_km_s": after,
+        "heliocentric_speed_gain_km_s": after - before,
         "flyby_path_km": flyby_path(
             first[2],
             second[1],
@@ -346,7 +358,7 @@ def search_gravity_assist(
             "Zero-revolution, prograde, low-path Lambert legs meet at planet centres.",
             "Venus's gravity acts as an instantaneous turn plus an ideal periapsis impulse.",
             "Δv starts in a 300 km circular Earth orbit and ends in a 400 km circular Mars orbit.",
-            "The direct comparison searches 120 to 420 day transfers from the same window.",
+            "The direct comparison searches 120 to 900 day flights of less than one lap.",
             "Approximate built-in ephemerides. No navigation corrections or reserves.",
         ],
     }

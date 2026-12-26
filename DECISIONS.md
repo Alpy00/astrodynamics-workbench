@@ -1,5 +1,22 @@
 # Architecture decision log
 
+## 2026-12-26 — Fair Venus comparison, on-board view, guide and truer pictures of the Earth
+
+- **Venus gravity assist:** Search direct flights of 120 to 900 days instead of stopping at 420. The old limit forced
+  the direct flight on the same date onto a very fast path, so the page claimed a saving of 24.2 km/s that was not
+  real. The headline now compares with the best direct flight in the window. The same-date flight and the speed
+  gained at Venus are separate results.
+- **On-board view:** Reuse the API samples of each path and add only a camera. Leave it out where a scene is not to
+  scale. Docking keeps its own window view.
+- **Centre-to-centre paths:** Interplanetary paths pass through a planet's centre in the model. The on-board camera
+  stops beside the planet and says so, instead of showing the inside of a globe.
+- **Guide:** Explain each page beside the page, and point at the real controls. Text lives in one file, so a module
+  change needs one matching edit.
+- **Drawings:** Small globes come from real coastlines and the traced dark plains of the Moon, not from invented shapes.
+- **Home page:** Use the Apollo 17 crew's photograph AS17-148-22727 (NASA) with a visible credit instead of a flat map.
+- **Earth map:** Add the 5400×2700 Blue Marble Next Generation picture of July 2004 for close views. It is 2 MB, so it
+  loads only when needed. The desktop package carries it.
+
 ## 2026-12-25 — Better views, useful Earth modules, lunar launch and more missions
 
 - **Camera:** One shared control for every 3D view. The wheel zooms only when the gesture starts on the view, so the

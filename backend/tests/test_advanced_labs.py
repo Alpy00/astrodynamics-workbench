@@ -92,8 +92,18 @@ def test_gravity_assist_legs_close_and_beat_direct_at_the_same_departure():
     assert best["total_delta_v_km_s"] <= min(
         option["total_delta_v_km_s"] for option in result["by_departure"]
     )
-    # The planets are poorly placed for a direct departure in this window.
-    assert result["direct"]["total_delta_v_km_s"] > 2 * best["total_delta_v_km_s"]
+    # The planets are poorly placed for a direct departure in this window, even when the direct
+    # flight may take the long way round. Its cost must not be exaggerated by a short time limit.
+    same_day = result["direct_same_day"]
+    assert same_day["departure_date"] == best["departure_date"]
+    assert same_day["tof_days"] > 420
+    assert 1.5 * best["total_delta_v_km_s"] < same_day["total_delta_v_km_s"] < 16
+
+    # Venus turns the path. Relative to Venus the speed stays, around the Sun it grows.
+    assert best["flyby_v_inf_out_km_s"] == pytest.approx(best["flyby_v_inf_in_km_s"], abs=0.1)
+    gain = result["heliocentric_speed_gain_km_s"]
+    turn = 2 * best["flyby_v_inf_in_km_s"] * np.sin(np.radians(best["flyby_turn_deg"] / 2))
+    assert 4.5 < gain <= turn + 0.1
 
     # Independent numerical propagation must bring both legs to the planet centres.
     start, middle = (date.fromisoformat(best[k]) for k in ("departure_date", "flyby_date"))

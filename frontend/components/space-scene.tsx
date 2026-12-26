@@ -1,6 +1,6 @@
 "use client";
 
-import { Crosshair, Minus, Plus, RotateCcw } from "lucide-react";
+import { Crosshair, Eye, Minus, Plus, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { ExpandButton } from "@/components/expand-button";
@@ -26,6 +26,8 @@ export interface SceneMover {
   chase?: boolean;
   /** Leave this mover out of the list of things to follow. */
   follow?: boolean;
+  /** Every craft with a path offers a camera on board. Switch it off where the picture is not to scale. */
+  onboard?: boolean;
   /**
    * A solid model instead of a dot, at true size but never smaller than `pixels` across.
    * `pose` gives its forward, left and up directions. Without it the craft flies nose first.
@@ -52,8 +54,10 @@ export interface SpaceSceneProps {
    *  ship on the near side of its planet. The user's own turning adds to it. */
   swing?: [number, number];
   overlay?: ReactNode; note?: ReactNode; top?: boolean; unit?: "km" | "m";
-  /** Mover to follow when the view opens. Add "/chase" to fly behind it. */
+  /** Mover to follow when the view opens. Add "/chase" to fly behind it, "/onboard" to sit in it. */
   follow?: string; zoom?: number;
+  /** Called when the reader steps on board or leaves again. */
+  onBoard?: (aboard: boolean) => void;
   /** Hide the scale bar where the picture has no true lengths. */
   scaleBar?: boolean;
 }
@@ -86,7 +90,7 @@ function scaleLabel(distance: number, unitName: "km" | "m"): string {
 }
 
 interface View { azimuth: number; elevation: number; zoom: number; shift: Vec }
-interface Lens { eye: Vec; target: Vec; right: Vec; up: Vec; toward: Vec; focal: number; scale: number; centre: [number, number] }
+interface Lens { eye: Vec; target: Vec; right: Vec; up: Vec; toward: Vec; focal: number; scale: number; centre: [number, number]; seat?: Seat; craft?: SceneMover }
 interface Frame { width: number; height: number; ratio: number; inset: number }
 interface Bounds { center: Vec; radius: number; scale: (frame: Frame) => number }
 interface Hit { name: string; x: number; y: number; size: number }
@@ -115,13 +119,91 @@ function flightPose(points: Vec[], now: number): Vec[] {
 }
 
 const chased = (focus: string) => focus.endsWith("/chase");
+const boarded = (focus: string) => focus.endsWith("/onboard");
+const subject = (focus: string) => focus.replace(/\/(chase|onboard)$/, "");
+const AHEAD = "@ahead", BACK = "@back";
+const LOOK: View = { azimuth: 180, elevation: 0, zoom: 1, shift: [0, 0, 0] };
+
+/** Movers that carry a camera: any craft that travels along a path. */
+const riders = (scene: SpaceSceneProps) => (scene.movers ?? []).filter((mover) => mover.onboard !== false && (mover.ship || mover.model) && mover.points.length > 2);
+
+/** Every body with a real size: the central one first, then planets and moons that move. */
+function spheres(scene: SpaceSceneProps, now: number): { name: string; at: Vec; radius: number }[] {
+  return [
+    ...(scene.body ? [{ name: scene.body.name, at: [0, 0, 0], radius: scene.body.radius }] : []),
+    ...(scene.movers ?? []).flatMap((mover) => {
+      const radius = mover.texture && mover.radius ? mover.radius : getBodyPreset(mover.name)?.meanRadiusKm;
+      return radius ? [{ name: mover.name, at: sampleAt(mover.points, now), radius }] : [];
+    }),
+  ];
+}
+
+/** A smooth curve through the samples, so a camera on board does not turn in little jerks. */
+function glide(points: Vec[], frame: number): Vec {
+  const last = points.length - 1, index = Math.max(0, Math.min(last - 1, Math.floor(frame))), t = Math.max(0, Math.min(1, frame - index));
+  const [a, b, c, d] = [points[Math.max(0, index - 1)], points[index], points[index + 1], points[Math.min(last, index + 2)]];
+  return b.map((_, axis) => b[axis] + 0.5 * t * (c[axis] - a[axis] + t * (2 * a[axis] - 5 * b[axis] + 4 * c[axis] - d[axis] + t * (3 * (b[axis] - c[axis]) + d[axis] - a[axis]))));
+}
+
+interface Seat { eye: Vec; up: Vec; near: number; clear: number; ahead: Vec; front: Vec; pole: Vec; tilt: number; dip: number; away: number | null;
+  /** Set where a planet-to-planet path runs through the centre of a body. */
+  within?: string }
+
+/** Where the camera on board sits, and the direction it faces before the user turns their head. */
+function seat(scene: SpaceSceneProps, craft: SceneMover, gaze: string): Seat {
+  const now = scene.frame ?? 0, { points } = craft, last = points.length - 1;
+  const at = glide(points, now), around = spheres(scene, now);
+  // Up points away from whatever looks largest, and to the north of the scene far from everything.
+  // Weighting by size keeps the change gradual.
+  let up = [0, 0, 0.0036], gap = Infinity, nearest = around[0], largest = 0;
+  for (const item of around) {
+    const from = plus(at, item.at, -1), range = Math.hypot(...from), size = item.radius / Math.max(range, item.radius * 0.5);
+    if (range > 0 && !(scene.body?.glow && item === around[0])) up = plus(up, unit(from), size * size);
+    if (range - item.radius < gap) { gap = range - item.radius; nearest = item; }
+    largest = Math.max(largest, range > 0 ? item.radius / range : 1);
+  }
+  up = unit(up);
+  const middle = Math.max(0, Math.min(last - 1, Math.floor(now)));
+  const step = plus(glide(points, Math.min(last, now + 0.5)), glide(points, Math.max(0, now - 0.5)), -1);
+  const still = Math.hypot(...step) === 0;
+  const ahead = still ? flightPose(points, now)[0] : unit(step);
+  const flat = plus(ahead, up, -dot(ahead, up));
+  const level = Math.hypot(...flat) > 0.02 ? unit(flat) : unit(cross(Math.abs(up[2]) > 0.95 ? EAST : NORTH, up));
+  // Sit a little above the drawn path, so the way ahead is a line to follow and not a point.
+  const bend = Math.hypot(...plus(glide(points, middle + 0.5), sampleAt(points, middle + 0.5), -1));
+  const radius = nearest?.radius ?? 1;
+  const inside = gap < -0.02 * radius;
+  const within = inside ? nearest.name : undefined;
+  const lift = !Number.isFinite(gap) ? 1 : inside ? 3 * radius : Math.max(gap * 0.02, radius * 0.0006, Math.min(bend * 2.5, gap * 0.5));
+  const eye = plus(at, up, lift);
+  // Lines start a little way off, so the craft's own path does not cut the picture in two.
+  const clear = Math.max(lift * 0.4, Number.isFinite(gap) ? Math.abs(gap) * 0.4 : 0);
+  const dip = Math.acos(Math.min(1, largest)) * 180 / Math.PI;
+  const target = around.find((item) => item.name === gaze);
+  if (target) {
+    const line = plus(target.at, eye, -1), front = unit(line);
+    // Looking straight down, the way ahead is at the top of the picture.
+    const pole = Math.abs(dot(front, up)) > 0.9 ? level : up;
+    return { eye, up, near: lift * 0.4, clear, within, ahead, front, pole: unit(plus(pole, front, -dot(pole, front))), tilt: 0, dip, away: Math.max(0, Math.hypot(...plus(target.at, at, -1)) - target.radius) };
+  }
+  // Close to a body the horizon stays near the middle of the picture. Far out the view is level.
+  const share = Math.max(0, Math.min(1, (72 - dip) / 22));
+  return { eye, up, near: lift * 0.4, clear, within, ahead, front: gaze === BACK ? level.map((value) => -value) : level, pole: up, tilt: share * share * (3 - 2 * share) * dip * 0.85, dip, away: null };
+}
 function focusPoint(scene: SpaceSceneProps, focus: string, bounds: Bounds): Vec {
   if (focus === "@body") return [0, 0, 0];
-  const mover = scene.movers?.find((item) => item.name === focus.replace("/chase", ""));
+  const mover = scene.movers?.find((item) => item.name === subject(focus));
   return mover ? sampleAt(mover.points, scene.frame ?? 0) : bounds.center;
 }
 
-function lensFor(scene: SpaceSceneProps, view: View, focus: string, bounds: Bounds, frame: Frame): Lens {
+function lensFor(scene: SpaceSceneProps, view: View, focus: string, bounds: Bounds, frame: Frame, gaze = AHEAD): Lens {
+  const craft = boarded(focus) ? scene.movers?.find((item) => item.name === subject(focus)) : undefined;
+  if (craft) {
+    const place = seat(scene, craft, gaze);
+    const turned = axes(view.azimuth, Math.max(-90, Math.min(90, place.tilt + view.elevation)), place.front, place.pole);
+    const focal = 0.72 * Math.max(frame.width, frame.height * 0.9) * view.zoom;
+    return { eye: place.eye, target: place.eye, ...turned, focal, scale: focal / (place.near * 50), centre: [frame.width / 2, frame.inset + (frame.height - frame.inset) / 2], seat: place, craft };
+  }
   const point = focusPoint(scene, focus, bounds);
   let turned = axes(view.azimuth, view.elevation);
   if (chased(focus)) {
@@ -146,13 +228,14 @@ function lensFor(scene: SpaceSceneProps, view: View, focus: string, bounds: Boun
   return { eye, target, ...turned, focal: distance * scale, scale, centre: [frame.width / 2, frame.inset + (frame.height - frame.inset) / 2] };
 }
 
-interface Globe { at: Vec; radius: number; pixels: number; x: number; y: number }
+interface Globe { at: Vec; radius: number; pixels: number; x: number; y: number; depth: number }
 
 function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceSceneProps, lens: Lens): Hit[] {
   const { width, height, ratio } = frame;
   const { tracks = [], movers = [], markers = [], arrows = [], body, frame: now = 0, unit: unitName = "km" } = scene;
   const { eye, right, up, toward, focal, scale, centre } = lens;
   const near = focal / scale * 0.02;
+  const clear = lens.seat?.clear ?? near;
   const place = (point: Vec): [number, number, number] => {
     const p = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
     const depth = -dot(p, toward);
@@ -165,7 +248,7 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
   for (const [x, y, z, size, bright] of STARS) {
     const depth = -(x * toward[0] + y * toward[1] + z * toward[2]);
     if (depth < 0.55) continue;
-    const reach = 1.15 * Math.max(width, height) / depth;
+    const reach = (lens.seat ? focal : 1.15 * Math.max(width, height)) / depth;
     const [sx, sy] = [centre[0] + (x * right[0] + y * right[1] + z * right[2]) * reach, centre[1] - (x * up[0] + y * up[1] + z * up[2]) * reach];
     if (sx < 0 || sy < 0 || sx > width || sy > height) continue;
     ctx.globalAlpha = bright;
@@ -180,15 +263,17 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
     const [x, y, depth] = place(at);
     const size = focal / Math.max(depth, near);
     const radius = Math.max(trueRadius, minimum / size);
-    const item = { at, radius, pixels: radius * size, x, y };
+    const item = { at, radius, pixels: radius * size, x, y, depth };
     if (depth > -trueRadius) globes.push(item);
     return item;
   }
   /** True when a globe stands between the camera and the point. */
-  function hidden(point: Vec, slack = 0.997): boolean {
+  function hidden(point: Vec, slack = 0.997, except?: Globe | null): boolean {
     const d = plus(point, eye, -1);
     const a = dot(d, d);
-    return globes.some(({ at, radius }) => {
+    return globes.some((item) => {
+      if (item === except) return false;
+      const { at, radius } = item;
       const limit = radius * slack;
       const e = plus(eye, at, -1), b = dot(e, d), gap = b * b - a * (dot(e, e) - limit * limit);
       if (gap <= 0) return false;
@@ -197,14 +282,14 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
     });
   }
 
-  const placed = movers.filter((mover) => !mover.hidden).map((mover) => {
+  const placed = movers.filter((mover) => !mover.hidden && mover !== lens.craft).map((mover) => {
     const at = sampleAt(mover.points, now);
     const known = getBodyPreset(mover.name);
     const real = mover.texture && mover.radius ? { radius: mover.radius, texture: mover.texture } : known ? { radius: known.meanRadiusKm, texture: known.texture } : null;
     return { mover, at, texture: real?.texture, ball: real ? globe(at, real.radius, mover.size ?? 5) : null };
   });
   const central = body ? globe([0, 0, 0], body.radius, body.minimum ?? 3) : null;
-  const light = body?.light ? unit(body.light) : unit([0, 1, 2].map((axis) => -0.55 * right[axis] + 0.5 * up[axis] + 0.67 * toward[axis]));
+  const light = body?.light ? unit(body.light) : lens.seat ? unit(plus(lens.seat.up, lens.seat.ahead, 0.7)) : unit([0, 1, 2].map((axis) => -0.55 * right[axis] + 0.5 * up[axis] + 0.67 * toward[axis]));
   function ring(front: boolean) {
     if (!body?.rings || !central) return;
     for (let step = 0; step < 14; step += 1) {
@@ -219,7 +304,7 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
     const lit = body?.glow ? unit(item.at.map((value) => -value)) : light;
     drawGlobe(ctx, {
       kind: texture, eye: [0, 1, 2].map((axis) => (eye[axis] - item.at[axis]) / item.radius), right, up, toward, focal, centre,
-      width, height, ratio, rotation, light: lit, ambient: body?.light || body?.glow ? 0.07 : 0.2,
+      width, height, ratio, rotation, light: lit, ambient: body?.light || body?.glow ? lens.seat ? 0.16 : 0.07 : 0.2,
     });
   }
 
@@ -243,19 +328,19 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
         }
         if (beforeSeen) to = place(a); else from = place(b);
       }
-      if (from[2] < near || to[2] < near) {
-        if (from[2] < near && to[2] < near) drawn = false;
+      if (from[2] < clear || to[2] < clear) {
+        if (from[2] < clear && to[2] < clear) drawn = false;
         else {
           const [a, b] = [before, next];
-          const cut = plus(a, plus(b, a, -1), (near * 1.01 - from[2]) / (to[2] - from[2]));
-          if (from[2] < near) { from = place(cut); open = false; } else to = place(cut);
+          const cut = plus(a, plus(b, a, -1), (clear * 1.01 - from[2]) / (to[2] - from[2]));
+          if (from[2] < clear) { from = place(cut); open = false; } else to = place(cut);
         }
       }
       if (drawn) {
         if (!open || !beforeSeen) ctx.moveTo(from[0], from[1]);
         ctx.lineTo(to[0], to[1]);
       }
-      open = drawn && seen && at[2] >= near;
+      open = drawn && seen && at[2] >= clear;
       before = next; beforeSeen = seen; beforeAt = at;
     }
     ctx.setLineDash(dash);
@@ -296,7 +381,7 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
   // Below a few pixels a photograph is only a dark speck, so a plain bright dot stands in.
   const drawings: { depth: number; draw: () => void }[] = placed.flatMap(({ texture, ball: item }) => item && texture && item.pixels >= 9
     ? [{ depth: Math.hypot(...plus(eye, item.at, -1)), draw: () => ball(item, texture) }] : []);
-  if (body && central) drawings.push({
+  if (body && central && !(body.glow && central.depth < near)) drawings.push({
     depth: Math.hypot(...eye),
     draw: () => {
       if (!body.glow) { ball(central, body.texture, body.rotation); return; }
@@ -325,7 +410,7 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
     }
   }
 
-  for (const arrow of arrows) {
+  for (const arrow of lens.seat ? [] : arrows) {
     const [x0, y0, z0] = place(arrow.from);
     const [x1, y1, z1] = place(arrow.to);
     const size = Math.hypot(x1 - x0, y1 - y0);
@@ -404,7 +489,7 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
   const shown = placed.map(({ mover, at, ball: item }) => {
     const [x, y, depth] = place(at);
     const size = drawn.get(mover) ?? item?.pixels ?? mover.size ?? (mover.ship ? 6 : 8);
-    return { mover, x, y, size, globe: drawn.has(mover) || Boolean(item && item.pixels >= 9), behind: item ? false : hidden(at), out: depth < near };
+    return { mover, x, y, size, globe: drawn.has(mover) || Boolean(item && item.pixels >= 9), behind: item ? hidden(at, 0.997, item) : hidden(at), out: depth < near };
   }).filter(({ out }) => !out);
   for (const { mover, x, y, size, globe: solid, behind } of shown) {
     if (mover.follow !== false) hits.push({ name: mover.name, x, y, size });
@@ -430,11 +515,34 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
   }
   for (const { mover, x, y, size, behind } of shown) if (mover.label !== false && !behind && size < height) label(mover.name, x, y, size + 9, mover.color);
   if (body && central) {
-    if (central.pixels < 42) label(body.name, central.x, central.y, central.pixels + 7, body.glow ?? "#dfe5f5");
-    hits.push({ name: "@body", x: central.x, y: central.y, size: central.pixels });
+    if (central.pixels < 42 && central.depth > near) label(body.name, central.x, central.y, central.pixels + 7, body.glow ?? "#dfe5f5");
+    if (central.depth > near) hits.push({ name: "@body", x: central.x, y: central.y, size: central.pixels });
   }
   for (const { marker, at: [x, y], covered } of marks) if (marker.label !== false && !covered) label(marker.name, x, y, 12, marker.color);
 
+  if (lens.seat) {
+    // A ring marks where the craft is heading, as on a pilot's display.
+    const { ahead, away, within } = lens.seat, depth = -dot(ahead, toward);
+    const [x, y] = [centre[0] + dot(ahead, right) * focal / depth, centre[1] - dot(ahead, up) * focal / depth];
+    if (depth > 0.05 && x > 0 && y > 0 && x < width && y < height) {
+      ctx.strokeStyle = "#cfec92";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, 7);
+      ctx.moveTo(x - 18, y); ctx.lineTo(x - 8, y); ctx.moveTo(x + 8, y); ctx.lineTo(x + 18, y); ctx.moveTo(x, y - 16); ctx.lineTo(x, y - 8);
+      ctx.stroke();
+      label("Direction of flight", x, y, 22, "#cfec92");
+    }
+    const wide = 2 * Math.atan(width / 2 / focal) * 180 / Math.PI;
+    ctx.fillStyle = "#d5dbeb";
+    ctx.font = "12.5px 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif";
+    const caption = within ? `The journey is calculated from centre to centre, so the camera waits beside ${within}.` : `${away === null ? "" : `${scaleLabel(away >= AU * 0.09 ? away : Number(away.toPrecision(3)), "km")} away. `}The view is ${wide >= 10 ? Math.round(wide) : Number(wide.toPrecision(2))}° wide.`;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#0a0d15cc";
+    ctx.strokeText(caption, 18, height - 20);
+    ctx.fillText(caption, 18, height - 20);
+    return hits;
+  }
   if (scene.scaleBar === false) return hits;
   // Scale bar for the distance of the point the camera looks at.
   const raw = 96 / scale;
@@ -454,7 +562,6 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
 
 const ANGLES = [["3D", 32], ["Top", 90], ["Side", 0]] as const;
 
-/** Interactive view of API positions with a perspective camera. It formats geometry; it never propagates it. */
 /** View from behind a craft, close enough that the ground fills the lower part of the picture. */
 function behind(scene: SpaceSceneProps, focus: string, edge: Bounds): View {
   const ground = scene.body?.radius ?? 0;
@@ -462,12 +569,14 @@ function behind(scene: SpaceSceneProps, focus: string, edge: Bounds): View {
   return { azimuth: 200, elevation: 14, zoom: Math.max(1, edge.radius / (height * 3.2)), shift: [0, 0, 0] };
 }
 
+/** Interactive view of API positions with a perspective camera. It formats geometry; it never propagates it. */
 export function SpaceScene(props: SpaceSceneProps) {
   const { label, tracks = [], movers = [], body, fit, centerOnBody = Boolean(body), closeUp, tall, overlay, note, top } = props;
   const { azimuth = -58, elevation = top ? 90 : 32, zoom: openingZoom = 1 } = props;
   const home = useMemo<View>(() => ({ azimuth, elevation, zoom: openingZoom, shift: [0, 0, 0] }), [azimuth, elevation, openingZoom]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [focus, setFocus] = useState(props.follow ?? "");
+  const [gaze, setGaze] = useState(AHEAD);
   const [angle, setAngle] = useState<number | null>(elevation);
   // Top and Side are fixed directions, so the automatic turning stops there.
   const [fixed, setFixed] = useState(false);
@@ -500,7 +609,7 @@ export function SpaceScene(props: SpaceSceneProps) {
     };
   }, [source, closeUp, body, centerOnBody, azimuth, elevation, overlay]);
 
-  const latest = useRef({ props, bounds, focus, swing });
+  const latest = useRef({ props, bounds, focus, swing, gaze });
   const camera = useRef<{ now: View; goal: View; request: number; time: number; hits: Hit[]; draw: () => void } | null>(null);
 
   useEffect(() => {
@@ -514,8 +623,8 @@ export function SpaceScene(props: SpaceSceneProps) {
       return { width: element.clientWidth, height: element.clientHeight, ratio: Math.min(2, window.devicePixelRatio || 1), inset: over };
     };
     let size = box();
-    const { props: opening, bounds: around, focus: subject } = latest.current;
-    const start = chased(subject) ? behind(opening, subject, around) : home;
+    const { props: opening, bounds: around, focus: first } = latest.current;
+    const start = chased(first) ? behind(opening, first, around) : boarded(first) ? LOOK : home;
     const state = camera.current ?? { now: start, goal: start, request: 0, time: 0, hits: [], draw: () => undefined };
     camera.current = state;
     const swung = (view: View): View => {
@@ -528,7 +637,7 @@ export function SpaceScene(props: SpaceSceneProps) {
       const [w, h] = [Math.round(size.width * size.ratio), Math.round(size.height * size.ratio)];
       if (element.width !== w || element.height !== h) { element.width = w; element.height = h; }
       ctx.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
-      state.hits = paint(ctx, size, scene, lensFor(scene, swung(state.now), target, edge, size));
+      state.hits = paint(ctx, size, scene, lensFor(scene, swung(state.now), target, edge, size, latest.current.gaze));
     };
     function step(time: number) {
       const pull = still ? 1 : 1 - Math.exp(-Math.min(60, time - state.time) / 70);
@@ -553,11 +662,17 @@ export function SpaceScene(props: SpaceSceneProps) {
       state.now = { ...state.now, azimuth: state.now.azimuth + 360 * Math.round((state.goal.azimuth - state.now.azimuth) / 360) };
       if (!state.request) { state.time = performance.now(); state.request = requestAnimationFrame(step); }
     };
-    const lens = () => lensFor(latest.current.props, swung(state.goal), latest.current.focus, latest.current.bounds, size);
+    const lens = () => lensFor(latest.current.props, swung(state.goal), latest.current.focus, latest.current.bounds, size, latest.current.gaze);
+    const aboard = () => boarded(latest.current.focus);
     const detach = attachView(element, {
-      turn: (dx, dy) => { setAngle(null); aim((goal) => ({ azimuth: goal.azimuth - dx * 0.35, elevation: goal.elevation + dy * 0.35 })); },
-      move: (dx, dy) => { const { right, up, scale } = lens(); aim((goal) => ({ shift: plus(plus(goal.shift, right, -dx / scale), up, dy / scale) })); },
+      turn: (dx, dy) => {
+        // On board the hand drags the sky, so the point under the cursor stays under it.
+        if (aboard()) { const hold = 180 / Math.PI / lens().focal; aim((goal) => ({ azimuth: goal.azimuth + dx * hold, elevation: goal.elevation - dy * hold })); return; }
+        setAngle(null); aim((goal) => ({ azimuth: goal.azimuth - dx * 0.35, elevation: goal.elevation + dy * 0.35 }));
+      },
+      move: (dx, dy) => { if (aboard()) return; const { right, up, scale } = lens(); aim((goal) => ({ shift: plus(plus(goal.shift, right, -dx / scale), up, dy / scale) })); },
       zoom: (factor, x, y) => {
+        if (aboard()) { aim((goal) => ({ zoom: Math.max(0.5, Math.min(2000, goal.zoom * factor)) })); return; }
         const { right, up, scale, centre } = lens();
         aim((goal) => {
           const zoom = Math.max(0.3, Math.min(40000, goal.zoom * factor));
@@ -570,7 +685,7 @@ export function SpaceScene(props: SpaceSceneProps) {
       },
       press: (x, y) => {
         const hit = state.hits.find((item) => Math.hypot(item.x - x, item.y - y) < Math.max(18, Math.min(item.size, 60)));
-        if (hit && hit.name !== "@body") element.dispatchEvent(new CustomEvent("scene-focus", { detail: hit.name }));
+        if (hit && (hit.name !== "@body" || aboard())) element.dispatchEvent(new CustomEvent("scene-focus", { detail: hit.name }));
       },
     });
     const steer = (event: Event) => aim((event as CustomEvent<(goal: View) => Partial<View>>).detail);
@@ -582,12 +697,55 @@ export function SpaceScene(props: SpaceSceneProps) {
   }, [home]);
 
   useEffect(() => {
-    latest.current = { props, bounds, focus, swing };
+    latest.current = { props, bounds, focus, swing, gaze };
     // While the camera is moving its own loop repaints with the newest frame.
     if (camera.current && !camera.current.request) camera.current.draw();
   });
 
+  const crew = riders(props);
+  const aboard = boarded(focus) && crew.some((item) => item.name === subject(focus));
+  const views: [string, string][] = [
+    [AHEAD, "Ahead"], [BACK, "Back"],
+    ...[...new Set(spheres(props, props.frame ?? 0).map((item) => item.name))].slice(0, 9).map((name): [string, string] => [name, name]),
+  ];
   const aim = (change: (goal: View) => Partial<View>) => canvas.current?.dispatchEvent(new CustomEvent("scene-aim", { detail: change }));
+  const fade = () => {
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) canvas.current?.animate([{ opacity: 0.05 }, { opacity: 1 }], { duration: 420, easing: "ease-out" });
+  };
+  function board(name: string) {
+    const state = camera.current, craft = riders(props).find((item) => item.name === name);
+    if (!state || !craft) return;
+    const now = props.frame ?? 0;
+    const goals = movers.filter((item) => item.name !== "Earth" && (item.texture || getBodyPreset(item.name))).map((item) => {
+      const gaps = craft.points.map((point, index) => Math.hypot(...plus(point, sampleAt(item.points, index), -1)));
+      return { name: item.name, met: gaps.indexOf(Math.min(...gaps)) };
+    }).sort((a, b) => a.met - b.met);
+    // Close to the ground the horizon is the view. Farther out, look at the next world on the way.
+    const low = body && !body.glow && craft.points.every((point) => Math.hypot(...point) < 1.5 * body.radius);
+    setGaze(low ? AHEAD : (goals.find((item) => item.met >= now) ?? goals[goals.length - 1])?.name ?? body?.name ?? spheres(props, now)[0]?.name ?? AHEAD);
+    state.now = state.goal = LOOK;
+    setFixed(false); setAngle(null); setFocus(`${name}/onboard`);
+    props.onBoard?.(true);
+    fade();
+  }
+  function leave() {
+    const state = camera.current;
+    if (state) state.now = state.goal = home;
+    setFocus(""); setAngle(home.elevation);
+    props.onBoard?.(false);
+    fade();
+  }
+  function look(next: string) {
+    const state = camera.current, craft = riders(props).find((item) => item.name === subject(focus));
+    if (!state || !craft) return;
+    // Turn the head from the present direction to the new one.
+    const { toward } = lensFor(props, state.now, focus, bounds, { width: 100, height: 100, ratio: 1, inset: 0 }, gaze);
+    const { front, pole, tilt } = seat(props, craft, next), side = cross(pole, front);
+    const turned = Math.atan2(dot(toward, side), dot(toward, front)) * 180 / Math.PI;
+    state.now = { ...LOOK, azimuth: turned < 0 ? turned + 360 : turned, elevation: Math.asin(Math.max(-1, Math.min(1, dot(toward, pole)))) * 180 / Math.PI - tilt, zoom: state.now.zoom };
+    setGaze(next);
+    aim((goal) => ({ ...LOOK, zoom: goal.zoom }));
+  }
   function follow(next: string) {
     const state = camera.current;
     if (!state) return;
@@ -603,16 +761,26 @@ export function SpaceScene(props: SpaceSceneProps) {
     } else if (!next) aim(() => ({ ...home }));
     else aim((goal) => ({ shift: [0, 0, 0], zoom: globe ? Math.max(1, edge.radius / globe * 0.4) : Math.max(goal.zoom, 4), ...(chased(before) ? { azimuth: home.azimuth, elevation: home.elevation } : {}) }));
   }
-  const reset = () => { setFixed(false); if (focus) follow(""); setAngle(home.elevation); aim(() => ({ ...home })); };
+  const reset = () => {
+    if (boarded(focus)) { aim(() => LOOK); return; }
+    setFixed(false); if (focus) follow(""); setAngle(home.elevation); aim(() => ({ ...home }));
+  };
   useEffect(() => {
     const element = canvas.current;
-    const listen = (event: Event) => follow((event as CustomEvent<string>).detail);
+    const listen = (event: Event) => {
+      const name = (event as CustomEvent<string>).detail;
+      if (boarded(focus)) { const seen = name === "@body" ? body?.name ?? AHEAD : name; if (views.some(([value]) => value === seen)) look(seen); }
+      else follow(name);
+    };
     element?.addEventListener("scene-focus", listen);
     return () => element?.removeEventListener("scene-focus", listen);
   });
 
   function keys(event: KeyboardEvent) {
-    const turn = (dx: number, dy: number) => { setAngle(null); aim((goal) => ({ azimuth: goal.azimuth + dx, elevation: goal.elevation + dy })); };
+    const turn = (dx: number, dy: number) => {
+      if (boarded(focus)) { aim((goal) => ({ azimuth: goal.azimuth - dx, elevation: goal.elevation - dy })); return; }
+      setAngle(null); aim((goal) => ({ azimuth: goal.azimuth + dx, elevation: goal.elevation + dy }));
+    };
     const zoom = (factor: number) => aim((goal) => ({ zoom: goal.zoom * factor }));
     const actions: Record<string, () => void> = {
       ArrowLeft: () => turn(-8, 0), ArrowRight: () => turn(8, 0), ArrowUp: () => turn(0, 8), ArrowDown: () => turn(0, -8),
@@ -631,22 +799,32 @@ export function SpaceScene(props: SpaceSceneProps) {
   ];
   return (
     <figure className="space-scene">
-      <div className={`space-view${tall ? " tall" : ""}`}>
+      <div className={`space-view${tall ? " tall" : ""}`} data-aboard={aboard || undefined}>
         <canvas ref={canvas} tabIndex={0} role="img" onKeyDown={keys} onDoubleClick={reset}
           aria-label={`${label}. Use the arrow keys to turn, plus and minus to zoom, 0 to reset.`} />
         {overlay ? <div className="space-overlay">{overlay}</div> : null}
         <div className="space-tools">
-          {targets.length ? <label className="space-follow" title="Keep the camera on one object">
+          {crew.length ? <button type="button" className="space-board" aria-pressed={aboard} title="See what the spacecraft sees"
+            onClick={() => (aboard ? leave() : board(crew.find((item) => item.name === subject(focus))?.name ?? crew[0].name))}><Eye size={16} aria-hidden="true" />On board</button> : null}
+          {aboard && crew.length > 1 ? <label className="space-follow"><select value={subject(focus)} onChange={(event) => board(event.target.value)} aria-label="Craft">
+            {crew.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+          </select></label> : null}
+          {aboard ? <label className="space-follow" title="Where to look"><Crosshair size={15} aria-hidden="true" />
+            <select value={gaze} onChange={(event) => look(event.target.value)} aria-label="Look at">
+              {views.map(([value, name]) => <option key={value} value={value}>{value.startsWith("@") ? name : `At ${name}`}</option>)}
+            </select>
+          </label> : null}
+          {!aboard && targets.length ? <label className="space-follow" title="Keep the camera on one object">
             <Crosshair size={15} aria-hidden="true" />
             <select value={focus} onChange={(event) => follow(event.target.value)} aria-label="Follow">
               <option value="">Whole view</option>
               {targets.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
             </select>
           </label> : null}
-          <div className="tool-set" role="group" aria-label="Camera angle">
+          {aboard ? null : <div className="tool-set" role="group" aria-label="Camera angle">
             {ANGLES.map(([name, value]) => <button type="button" key={name} aria-pressed={angle === value || (name === "3D" && angle !== null && angle !== 90 && angle !== 0)}
               onClick={() => { setFixed(name !== "3D"); setAngle(value); aim((goal) => ({ elevation: name === "3D" && !top && home.elevation > 0 && home.elevation < 90 ? home.elevation : value, azimuth: name === "Top" && !top ? -90 : Math.abs(goal.azimuth) > 360 ? home.azimuth : name === "3D" ? home.azimuth : goal.azimuth })); }}>{name}</button>)}
-          </div>
+          </div>}
           <div className="tool-set" role="group" aria-label="Zoom">
             <button type="button" onClick={() => aim((goal) => ({ zoom: goal.zoom / 1.5 }))} aria-label="Zoom out" title="Zoom out"><Minus size={16} /></button>
             <button type="button" onClick={() => aim((goal) => ({ zoom: goal.zoom * 1.5 }))} aria-label="Zoom in" title="Zoom in"><Plus size={16} /></button>
@@ -658,7 +836,7 @@ export function SpaceScene(props: SpaceSceneProps) {
       <figcaption>
         <div className="scene-legend">{legend.map((track) => <span key={track.name}><i style={{ borderTopColor: track.color, borderTopStyle: track.dash ? "dashed" : "solid" }} />{track.name}</span>)}</div>
         {note ? <p>{note}</p> : null}
-        <p className="view-hint"><span>Drag to turn, scroll to zoom, Shift + drag to move.</span><span>Drag to turn, pinch to zoom.</span></p>
+        <p className="view-hint">{aboard ? <><span>Drag to look around, scroll to magnify.</span><span>Drag to look around, pinch to magnify.</span></> : <><span>Drag to turn, scroll to zoom, Shift + drag to move.</span><span>Drag to turn, pinch to zoom.</span></>}</p>
       </figcaption>
     </figure>
   );

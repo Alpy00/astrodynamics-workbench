@@ -25,6 +25,8 @@
 
 .space-overlay .firing { color: #ffb35c; }
 
+/* On board, bright ground can fill the picture. A shade keeps the numbers readable. */
+.space-view[data-aboard]::before { position: absolute; inset: 0; background: radial-gradient(52% 78% at 0 0, #0a0d15d9 30%, #0a0d1500), linear-gradient(#0a0d15a6, #0a0d1500 90px); content: ""; pointer-events: none; }
 .space-tools { display: flex; position: absolute; right: 16px; bottom: 14px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 180px); gap: 8px; }
 .tool-set, .space-follow, .playback-speed { display: flex; align-items: center; height: 38px; overflow: hidden; border-radius: 10px; background: #1a2134e6; color: #d5dbeb; }
 .tool-set button, .playback-speed button { display: grid; min-width: 38px; height: 100%; padding: 0 9px; place-items: center; border: 0; background: none; color: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
@@ -32,11 +34,15 @@
 .tool-set button[aria-pressed="true"] { background: #303b5e; color: #ffffff; }
 .playback-speed button:disabled { opacity: .35; cursor: default; }
 .space-follow { gap: 8px; padding-left: 11px; }
+.space-follow > select:first-child { padding-left: 0; }
+.space-board { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 13px 0 11px; border: 0; border-radius: 10px; background: #1a2134e6; color: #d5dbeb; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.space-board:hover { background: #2a3350; color: #ffffff; }
+.space-board[aria-pressed="true"] { background: #cfec92; color: #10141f; }
 .space-follow select, .playback-speed select { width: auto; min-height: 0; height: 100%; padding: 0 8px 0 2px; border: 0; border-radius: 0; background: none; color: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
 .space-follow select { max-width: 190px; text-overflow: ellipsis; }
 .playback-speed select { padding: 0; appearance: none; min-width: 48px; text-align: center; text-align-last: center; font-variant-numeric: tabular-nums; }
 .space-follow option, .playback-speed option { background: #1a2134; color: #f1f3fa; }
-.stage :is(.tool-set button, .playback-speed button, select, .scene-button):focus-visible { outline-color: #ffffff; outline-offset: -3px; }
+.stage :is(.tool-set button, .playback-speed button, select, .scene-button, .space-board):focus-visible { outline-color: #ffffff; outline-offset: -3px; }
 .scene-button { display: grid; flex-shrink: 0; width: 38px; height: 38px; padding: 0; place-items: center; border: 0; border-radius: 10px; background: #1a2134e6; color: #d5dbeb; cursor: pointer; }
 .scene-button:hover { background: #2a3350; color: #ffffff; }
 .scene-button[aria-pressed="true"] { background: #303b5e; color: #ffffff; }
@@ -136,6 +142,12 @@
 .stage[data-expanded] canvas { touch-action: none; }
 .stage[data-expanded] .ground-map { width: min(100vw, calc((100dvh - 200px) * 2)); margin: auto; }
 
+/* Beside the guide a stage can get narrow. Its title and buttons then take their own rows above the picture. */
+html[data-guide] .stage:not([data-expanded]) { container-type: inline-size; }
+@container (max-width: 700px) {
+  html[data-guide] .stage:not([data-expanded]) > header { position: static; }
+  html[data-guide] .stage:not([data-expanded]) .space-overlay { top: 14px; }
+}
 @media (pointer: coarse) {
   .view-hint span:first-child { display: none; }
   .view-hint span + span { display: inline; }
@@ -164,7 +176,9 @@
   .stage-verdict { padding-inline: 14px; }
   .playback { flex-wrap: wrap; gap: 8px; padding-inline: 14px; }
   .playback-track { order: 5; flex-basis: 100%; }
-  .playback-label { flex: 1; min-width: 0; }
+  .playback-label { order: 4; flex-basis: 100%; min-width: 0; text-align: left; }
+  .playback-speed { margin-left: auto; }
+  .stage:not([data-expanded]) .space-view[data-aboard]::before { display: none; }
   /* In full screen the words and buttons float again, and only the names of the lines stay below. */
   .stage[data-expanded] .space-view canvas { height: 100%; }
   .stage[data-expanded] .space-overlay { position: absolute; top: 0; right: 0; left: 0; padding: 4px 14px; }

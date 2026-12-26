@@ -151,5 +151,6 @@ The event grid is independent of display samples with steps <=min(20 s, period/3
 are refined before bracketed elevation root finding; roots use 0.005 s absolute numerical tolerance.
 The tolerance does not remove Earth-orientation approximations or promise physical timing accuracy.
 
-Maps use the bundled NASA Blue Marble picture. They give context for the returned coordinates and are not a
+Maps use the bundled NASA Blue Marble picture. Strongly magnified globes and the on-board view use the finer Blue
+Marble Next Generation picture of July 2004 (5400×2700). They give context for the returned coordinates and are not a
 terrain or navigation product.

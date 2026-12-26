@@ -55,7 +55,8 @@ Once per window: every principal phase from 32 days before to 32 days after, the
 
 The page blends API samples for smooth motion: positions by direction and length, angles along the
 shorter arc. Windows span 2 days in real time and up to 150 days at 1 day/s, with at most 0.4 days
-between samples. Surface maps: NASA Blue Marble (cloud-free Earth, 2048×1024) and the NASA LRO LROC
+between samples. Surface maps: NASA Blue Marble (cloud-free Earth, 2048×1024, and Blue Marble Next Generation of
+July 2004 at 5400×2700 for strongly magnified views) and the NASA LRO LROC
 colour mosaic from the CGI Moon Kit (4096×2048, with a 2048×1024 copy for small globes), both public domain.
 The contrast of the Moon map is raised, so its brightness is not a measurement.
 

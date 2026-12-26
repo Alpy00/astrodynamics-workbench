@@ -10,9 +10,9 @@ import { SpaceScene } from "@/components/space-scene";
 interface Option { departure_date: string; flyby_date: string; arrival_date: string; leg_1_days: number; leg_2_days: number; c3_km2_s2: number; flyby_altitude_km: number; flyby_turn_deg: number; flyby_delta_v_km_s: number; flyby_v_inf_in_km_s: number; arrival_v_inf_km_s: number; injection_delta_v_km_s: number; capture_delta_v_km_s: number; total_delta_v_km_s: number }
 interface Direct { departure_date: string; arrival_date: string; tof_days: number; total_delta_v_km_s: number }
 interface Result extends LabResultBase {
-  best: Option; by_departure: Option[]; direct: Direct | null; direct_by_departure: Direct[]; evaluated_count: number; rejected_count: number;
+  best: Option; by_departure: Option[]; direct: Direct | null; direct_same_day: Direct | null; direct_by_departure: Direct[]; evaluated_count: number; rejected_count: number;
   epochs_utc: string[]; elapsed_days: number[]; flyby_index: number; spacecraft_km: number[][]; speed_km_s: number[]; sun_distance_km: number[];
-  planets_km: Record<"earth" | "venus" | "mars", number[][]>; heliocentric_speed_before_km_s: number; heliocentric_speed_after_km_s: number;
+  planets_km: Record<"earth" | "venus" | "mars", number[][]>; heliocentric_speed_before_km_s: number; heliocentric_speed_after_km_s: number; heliocentric_speed_gain_km_s: number;
   flyby_path_km: number[][]; venus_radius_km: number;
 }
 const AU = 149597870.7;
@@ -37,15 +37,19 @@ function Results({ data }: { data: Result }) {
     return { x: data.direct_by_departure.map((option) => (Date.parse(option.departure_date) - start) / 86400000),
       series: [{ name: "Via Venus", values: data.direct_by_departure.map((option) => venus.get(option.departure_date) ?? null) }, { name: "Direct to Mars", values: data.direct_by_departure.map((option) => option.total_delta_v_km_s) }] };
   }, [data]);
-  const sameDay = data.direct_by_departure.reduce<Direct | null>((near, option) => !near || Math.abs(Date.parse(option.departure_date) - Date.parse(best.departure_date)) < Math.abs(Date.parse(near.departure_date) - Date.parse(best.departure_date)) ? option : near, null);
-  const saves = sameDay ? sameDay.total_delta_v_km_s - best.total_delta_v_km_s : 0;
-  const cheaper = data.direct && data.direct.total_delta_v_km_s < best.total_delta_v_km_s;
+  const { direct, direct_same_day: sameDay, heliocentric_speed_gain_km_s: gain } = data;
+  const extra = direct ? best.total_delta_v_km_s - direct.total_delta_v_km_s : -1;
+  const months = direct ? Math.round((Date.parse(direct.departure_date) - Date.parse(best.departure_date)) / 86400000 / 30.4) : 0;
+  const push = <>Passing Venus {gain >= 0 ? "adds" : "removes"} {format(Math.abs(gain), 1)} km/s {gain >= 0 ? "to" : "from"} the ship’s speed around the Sun, almost without the engine.</>;
   const now = play.index;
   return <>
-    <Takeaway tone={saves > 0 ? "good" : "warn"} title={saves > 0 ? `Leaving on ${day(best.departure_date)}, Venus saves ${format(saves, 1)} km/s` : "Flying direct costs less here"}>
-      {cheaper && data.direct ? <>The route through Venus needs {format(best.total_delta_v_km_s, 2)} km/s in total. The cheapest direct flight in this window leaves on {day(data.direct.departure_date)} and needs {format(data.direct.total_delta_v_km_s, 2)} km/s. {saves > 0 ? "Venus buys an extra launch opportunity, not the lowest cost." : ""}</>
-        : <>The route needs {format(best.total_delta_v_km_s, 2)} km/s in total, less than any direct flight in this window.</>}
-    </Takeaway>
+    {direct && extra > 0
+      ? <Takeaway title={`Venus opens an extra launch date, but costs ${format(extra, 1)} km/s more`}>
+        By way of Venus the engines must supply {format(best.total_delta_v_km_s, 2)} km/s, leaving on {day(best.departure_date)}. The best direct flight needs only {format(direct.total_delta_v_km_s, 2)} km/s, but it leaves {months ? <>{Math.abs(months)} {Math.abs(months) === 1 ? "month" : "months"} {months > 0 ? "later" : "earlier"}, </> : null}on {day(direct.departure_date)}. {push}
+      </Takeaway>
+      : <Takeaway tone="good" title={direct ? `Venus beats every direct flight in this window by ${format(-extra, 1)} km/s` : "Only the route through Venus works in this window"}>
+        The engines must supply {format(best.total_delta_v_km_s, 2)} km/s, leaving on {day(best.departure_date)}. {push}
+      </Takeaway>}
     <section className="stage">
       <header><h2>{view === "journey" ? "Earth to Venus to Mars" : "Inside the Venus flyby"}</h2><Choice label="Scene" value={view} onChange={setView} options={[["journey", "Journey"], ["flyby", "Flyby close-up"]]} /></header>
       {view === "journey" ? <>
@@ -69,9 +73,11 @@ function Results({ data }: { data: Result }) {
       { label: "Total Δv", value: format(best.total_delta_v_km_s, 2), unit: "km/s", note: `${format(best.injection_delta_v_km_s, 2)} at Earth, ${format(best.flyby_delta_v_km_s, 2)} at Venus, ${format(best.capture_delta_v_km_s, 2)} at Mars` },
       { label: "Flight time", value: best.leg_1_days + best.leg_2_days, unit: "days", note: `Mars on ${day(best.arrival_date)}` },
       { label: "Venus flyby", value: format(best.flyby_altitude_km, 0), unit: "km altitude", note: `${day(best.flyby_date)}, turns ${format(best.flyby_turn_deg, 1)}°` },
+      { label: "Gift from Venus", value: `${gain >= 0 ? "+" : "−"}${format(Math.abs(gain), 1)}`, unit: "km/s", note: `Around the Sun: ${format(data.heliocentric_speed_before_km_s, 1)} before, ${format(data.heliocentric_speed_after_km_s, 1)} after` },
       { label: "Launch C₃", value: format(best.c3_km2_s2, 1), unit: "km²/s²" },
+      ...(sameDay ? [{ label: "Direct, same day", value: format(sameDay.total_delta_v_km_s, 1), unit: "km/s", note: `${sameDay.tof_days} days.${sameDay.total_delta_v_km_s > 1.3 * best.total_delta_v_km_s ? " Mars is badly placed that day." : ""}` }] : []),
     ]} />
-    <ChartPanel title="Which route is cheaper on each launch date?" note={`Values above 20 km/s are cut off. Gaps mean no flyby stayed above the altitude limit. ${data.evaluated_count.toLocaleString("en-US")} flyby combinations checked, ${data.rejected_count.toLocaleString("en-US")} rejected.`}>
+    <ChartPanel title="Which route is cheaper on each launch date?" note={`The two routes suit different dates, so compare their lowest points. Values above 20 km/s are cut off. Gaps mean no flyby stayed above the altitude limit. ${data.evaluated_count.toLocaleString("en-US")} flyby combinations checked, ${data.rejected_count.toLocaleString("en-US")} rejected.`}>
       <LineChart title="Total delta-v by departure date" x={chart.x} series={chart.series} xLabel="Departure date" unit="km/s" zero yMax={20} digits={2} cursor={offset(best.departure_date)}
         formatX={(value) => new Date(origin + value * 86400000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" })} />
     </ChartPanel>

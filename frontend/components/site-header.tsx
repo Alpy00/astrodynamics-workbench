@@ -3,9 +3,10 @@
 import { ChevronDown, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { BrandMark } from "@/components/brand-mark";
+import { Guide } from "@/components/guide";
 import { LabArt } from "@/components/lab-art";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BRAND } from "@/lib/brand";
@@ -18,6 +19,10 @@ export function SiteHeader() {
   // Leaving the page closes the panel.
   const shown = open?.path === path ? open.group : null;
   const bar = useRef<HTMLElement>(null);
+  // The guide stays open from page to page and always explains the page on the screen.
+  const [guided, setGuided] = useState(false);
+  const help = useRef<HTMLButtonElement>(null);
+  const endGuide = useCallback(() => { setGuided(false); help.current?.focus({ preventScroll: true }); }, []);
 
   useEffect(() => {
     if (!shown) return;
@@ -30,7 +35,7 @@ export function SiteHeader() {
 
   const toggle = (group: GroupId | "all") => setOpen(shown === group ? null : { path, group });
   const groups = shown === "all" ? GROUPS : GROUPS.filter((group) => group.id === shown);
-  return (
+  return <>
     <header className="bar" ref={bar}>
       <div className="bar-inner">
         <Link href="/" className="brand" aria-label={`${BRAND} home`}><BrandMark />{BRAND}</Link>
@@ -43,6 +48,8 @@ export function SiteHeader() {
         <div className="bar-links">
           <Link href="/tools" aria-current={path === "/tools" ? "page" : undefined}>All modules</Link>
           <Link href="/about" aria-current={path === "/about" ? "page" : undefined}>About</Link>
+          <button type="button" className="icon-button bar-help" ref={help} aria-expanded={guided} aria-controls="guide" aria-label="How to use this page" title="How to use this page"
+            onClick={() => { setOpen(null); setGuided(!guided); }}><span aria-hidden="true">?</span></button>
           <ThemeToggle />
           <button type="button" className="icon-button bar-menu" aria-expanded={shown === "all"} aria-controls="module-panel" aria-label={shown === "all" ? "Close menu" : "Open menu"} onClick={() => toggle("all")}>{shown === "all" ? <X size={18} /> : <Menu size={18} />}</button>
         </div>
@@ -60,5 +67,6 @@ export function SiteHeader() {
         <p className="bar-panel-links"><Link href="/tools">All modules</Link><Link href="/projects">Technical notes</Link><Link href="/about">About</Link></p>
       </div>
     </header>
-  );
+    {guided ? <Guide key={path} path={path} onClose={endGuide} /> : null}
+  </>;
 }

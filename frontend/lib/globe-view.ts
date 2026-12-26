@@ -58,6 +58,8 @@ void main() {
 
 const AIR: Partial<Record<BodyTextureKind, Vec>> = { earth: [0.42, 0.68, 1], venus: [0.95, 0.85, 0.6], mars: [0.85, 0.55, 0.4], uranus: [0.6, 0.85, 0.9], neptune: [0.4, 0.55, 0.95] };
 const LARGE: Partial<Record<BodyTextureKind, string>> = { moon: "/textures/moon-lroc-4k.jpg", earth: "/textures/earth-blue-marble.jpg" };
+/** A sharper map, fetched only when the camera comes close to the ground. */
+const FINE: Partial<Record<BodyTextureKind, string>> = { earth: "/textures/earth-blue-marble-5k.jpg" };
 
 interface Engine { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; at: (name: string) => WebGLUniformLocation | null; maps: Map<string, WebGLTexture> }
 let engine: Engine | null | undefined;
@@ -86,7 +88,7 @@ function start(): Engine | null {
   gl.useProgram(program);
   gl.bindVertexArray(gl.createVertexArray());
   gl.enable(gl.SCISSOR_TEST);
-  canvas.addEventListener("webglcontextlost", () => { engine = undefined; }, { once: true });
+  canvas.addEventListener("webglcontextlost", () => { engine = undefined; asked.clear(); }, { once: true });
   return { canvas, gl, at: (name) => gl.getUniformLocation(program, name), maps: new Map() };
 }
 
@@ -103,8 +105,9 @@ function upload({ gl, maps }: Engine, key: string, source: TexImageSource) {
   maps.set(key, texture);
 }
 
+const asked = new Set<string>();
 /** The map for a body. A plain stand-in is used until the photograph has loaded. */
-function bind(current: Engine, kind: BodyTextureKind) {
+function bind(current: Engine, kind: BodyTextureKind, close: boolean) {
   const { gl, maps } = current;
   if (!maps.has(kind)) {
     upload(current, kind, new ImageData(new Uint8ClampedArray(bodyPixels(kind)), SPHERE_WIDTH, SPHERE_HEIGHT));
@@ -115,7 +118,14 @@ function bind(current: Engine, kind: BodyTextureKind) {
       image.src = large;
     }
   }
-  gl.bindTexture(gl.TEXTURE_2D, maps.get(kind) ?? null);
+  const fine = close ? FINE[kind] : undefined;
+  if (fine && !asked.has(kind)) {
+    asked.add(kind);
+    const image = new Image();
+    image.onload = () => { if (engine === current) { upload(current, `${kind}-fine`, image); announce(); } };
+    image.src = fine;
+  }
+  gl.bindTexture(gl.TEXTURE_2D, (close && maps.get(`${kind}-fine`)) || (maps.get(kind) ?? null));
 }
 
 const inner = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -158,7 +168,9 @@ function drawWithGraphics(ctx: CanvasRenderingContext2D, picture: GlobePicture, 
   gl.scissor(x0, Math.max(0, y0), dx, dy);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
-  bind(current, kind);
+  // Pixels per map cell of the normal map, straight below the camera.
+  const range = Math.hypot(...picture.eye);
+  bind(current, kind, picture.focal / Math.max(range - 1, 1e-4) * ratio > 1100);
   for (const name of ["eye", "right", "up", "toward", "light"] as const) gl.uniform3fv(at(name), intoBody(rotation, picture[name]));
   gl.uniform3fv(at("air"), AIR[kind] ?? [0, 0, 0]);
   gl.uniform2f(at("centre"), picture.centre[0], h / ratio - picture.centre[1]);
