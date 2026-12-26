@@ -20,7 +20,9 @@ computed result in an interactive scene, and keeps the full maths one click away
 Every module lists its equations, units,
 reference frame and limits. The models are for learning and preliminary study, not flight operations.
 
-## New in 2.0.0
+## New in 2.0.1
+
+Version 2.0.0 has a tag but no downloads: the automatic check of its packages opened the wrong mission and stopped.
 
 **Design a whole mission, change one thing, and see which requirement breaks and why.**
 
@@ -370,4 +372,4 @@ Install Node.js 22, Python 3.12 and uv. From the repository root on macOS or in 
 python desktop/build.py --target macOS-arm64     # or Windows-x64
 ```
 
-The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, the requirements of the ready satellite mission, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v2.0.0`) to publish both verified archives.
+The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, the requirements of the ready satellite mission, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v2.0.1`) to publish both verified archives.

@@ -2,7 +2,7 @@
 
 26 Aralık 2026. ChatGPT ile hazırlanan yol haritasının, kodun bugünkü hâline ve kaba deneme hesaplarına göre
 yeniden sıralanmış biçimi. 1.2 ve 1.3'ün işleri bitti ve birlikte **1.3.0** olarak yayımlandı. **1.4'ten 2.0'a kadar
-olan her şey** de bitti ve birlikte **2.0.0** olarak yayımlandı.
+olan her şey** de bitti ve birlikte **2.0.1** olarak yayımlandı.
 
 **Hedef:** Kullanıcı bir uzay görevi tasarlasın, tek bir şeyi değiştirsin ve hangi gereksinimin neden bozulduğunu
 tek ekranda görsün.

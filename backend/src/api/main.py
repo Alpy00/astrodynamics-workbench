@@ -19,7 +19,7 @@ settings = get_settings()
 
 app = FastAPI(
     title="Trajectarium API",
-    version="2.0.0",
+    version="2.0.1",
     description=(
         "Documented scientific API. Internal units: km, km/s, s, rad, km^3/s^2; "
         "dates explicitly state their time-scale treatment in response diagnostics."

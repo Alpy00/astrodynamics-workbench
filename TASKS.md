@@ -8,7 +8,7 @@
 
 - Rename the GitHub repository to match the new name, Trajectarium.
 
-## Completed — 2026-12-26 (2.0.0)
+## Completed — 2026-12-26 (2.0.1)
 
 - Mission Builder: Watch a city and Talk to the Moon with goals, results, margins and reasons, copies with one change, outdated
   results marked, a complete search of a small range, a file on the reader's computer and a printable report.

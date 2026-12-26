@@ -74,7 +74,8 @@ def check_requirements(window):
 def check_mission(window):
     """Open the exported builder, verify the Mars 2033 response and scrub to arrival."""
     follow(window, 'header a[href^="/tools"]')
-    follow(window, 'main a[href^="/mission-builder"]')
+    # The page also links to the Mars challenge, which opens another mission.
+    follow(window, 'main a[href^="/mission-builder"]:not([href*="?"])')
     check_requirements(window)
     follow(window, 'button[data-mission="mars"]')
     deadline = time.monotonic() + 35

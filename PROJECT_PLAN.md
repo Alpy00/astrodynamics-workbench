@@ -29,7 +29,7 @@ Version 1.3.0 joins the work planned as 1.2 and 1.3 in `docs/YOL_HARITASI.md`:
 - Seventeen real missions, rebuilt Earth modules, an on-board view and a guide on every page.
 - Real heights on the globe and around every station, and any place as a station.
 
-Nothing was published between 1.3.0 and 2.0.0, by the owner's decision of 2026-12-26.
+Nothing was published between 1.3.0 and 2.0.1, by the owner's decision of 2026-12-26.
 
 ## Version 1.1 — real orbits, missions and landing — 2026-12-25
 

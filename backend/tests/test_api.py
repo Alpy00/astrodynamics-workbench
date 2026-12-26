@@ -13,7 +13,7 @@ def test_health_endpoint() -> None:
     assert response.json() == {
         "status": "ok",
         "service": "trajectarium-api",
-        "version": "2.0.0",
+        "version": "2.0.1",
     }
 
 
