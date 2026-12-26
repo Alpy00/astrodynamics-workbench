@@ -18,7 +18,9 @@ export interface LabResultBase { notices: string[]; frame: string }
 
 export function Lab<T extends LabResultBase>({ path, defaults, groups, presets = [], payload = (values) => values, action, waiting, children }: {
   path: string; defaults: LabValues; groups: LabGroup[]; presets?: LabPreset[]; payload?: (values: LabValues) => unknown;
-  action: string; waiting: string; children: (result: T, values: LabValues) => ReactNode;
+  action: string; waiting: string;
+  /** `change` sets some inputs from inside the results and runs again, for example after a click on a map. */
+  children: (result: T, values: LabValues, change: (next: LabValues) => void) => ReactNode;
 }) {
   const [values, setValues] = useState(defaults);
   const [done, setDone] = useState<{ result: T; values: LabValues; run: number } | null>(null);
@@ -78,12 +80,17 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
         {error ? <div className="error-banner lab-error" role="alert"><AlertCircle size={18} /><span>{error}</span></div> : null}
         {!done && loading ? <div className="panel lab-loading" role="status"><div className="orbit-loader"><i /><i /></div><h2>{waiting}</h2></div> : null}
         {done ? <div key={done.run} className={`lab-output${loading || error ? " stale" : ""}`}>
-          {children(done.result, done.values)}
+          <Output result={done.result} values={done.values} change={(next) => { const all = { ...done.values, ...next }; setValues(all); void run(all); }}>{children}</Output>
           <details className="panel lab-model"><summary>Model limits and reference frame<ChevronDown size={16} /></summary><p>{done.result.frame}</p><ul>{done.result.notices.map((notice) => <li key={notice}>{notice}</li>)}</ul></details>
         </div> : null}
       </div>
     </div>
   );
+}
+
+/** A component of its own, so that `change` is handed over as a property and only called after a click. */
+function Output<T>({ result, values, change, children }: { result: T; values: LabValues; change: (next: LabValues) => void; children: (result: T, values: LabValues, change: (next: LabValues) => void) => ReactNode }) {
+  return children(result, values, change);
 }
 
 function Control({ field, value, set }: { field: LabField; value: number | string | boolean; set: (next: number | string | boolean) => void }) {

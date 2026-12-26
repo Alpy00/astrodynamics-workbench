@@ -7,13 +7,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api.satellite_data import current_elements
 from astrodynamics.earth_labs import EarthOrbit, analyze_earth_orbit
+from astrodynamics.ground_network import analyze_ground_network, find_next_site
 from astrodynamics.ground_tracks import GroundStation, analyze_ground_track
 from astrodynamics.satellite_passes import CircularOrbit, find_passes
 
 router = APIRouter(prefix="/api/v1", tags=["Earth-orbit laboratories"])
 
 
-class EarthOrbitRequest(BaseModel):
+class OrbitRequest(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
     perigee_altitude_km: float = Field(default=400, ge=150, le=100000)
     apogee_altitude_km: float = Field(default=600, ge=150, le=100000)
@@ -22,11 +23,14 @@ class EarthOrbitRequest(BaseModel):
     argument_of_periapsis_deg: float = Field(default=20, ge=-360, le=360)
     true_anomaly_deg: float = Field(default=0, ge=-360, le=360)
     duration_hours: float = Field(default=24, ge=0.1, le=168)
-    samples: int = Field(default=721, ge=121, le=1441)
     epoch_utc: str = "2026-09-05T00:00:00Z"
 
     def orbit(self):
         return EarthOrbit(**self.model_dump(include=set(EarthOrbit.__dataclass_fields__)))
+
+
+class EarthOrbitRequest(OrbitRequest):
+    samples: int = Field(default=721, ge=121, le=1441)
 
 
 class PropagationRequest(EarthOrbitRequest):
@@ -48,6 +52,33 @@ class GroundTrackRequest(EarthOrbitRequest):
     station_latitude_deg: float = Field(default=41, ge=-90, le=90)
     station_longitude_deg: float = Field(default=29, ge=-180, le=180)
     station_altitude_km: float = Field(default=0, ge=-0.5, le=10)
+    minimum_elevation_deg: float = Field(default=10, ge=0, le=89)
+
+
+class NetworkStation(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+    name: str = Field(min_length=1, max_length=40)
+    latitude_deg: float = Field(ge=-90, le=90)
+    longitude_deg: float = Field(ge=-180, le=180)
+    altitude_km: float = Field(default=0, ge=-0.5, le=10)
+    minimum_elevation_deg: float = Field(default=10, ge=0, le=89)
+
+    def station(self):
+        values = self.model_dump(exclude={"name"})
+        return self.name, GroundStation(**values)
+
+
+class GroundNetworkRequest(OrbitRequest):
+    duration_hours: float = Field(default=24, ge=0.1, le=72)
+    stations: list[NetworkStation] = Field(min_length=1, max_length=6)
+
+
+class NextSiteRequest(OrbitRequest):
+    """``stations`` are already there; ``candidates`` are named places to compare."""
+
+    duration_hours: float = Field(default=24, ge=0.1, le=72)
+    stations: list[NetworkStation] = Field(default=[], max_length=6)
+    candidates: list[NetworkStation] = Field(default=[], max_length=80)
     minimum_elevation_deg: float = Field(default=10, ge=0, le=89)
 
 
@@ -114,4 +145,19 @@ def ground_tracks(request: GroundTrackRequest):
             request.station_altitude_km,
             request.minimum_elevation_deg,
         ),
+    )
+
+
+@router.post("/ground-network/analyze")
+def ground_network(request: GroundNetworkRequest):
+    return analyze_ground_network(request.orbit(), [item.station() for item in request.stations])
+
+
+@router.post("/ground-network/sites")
+def next_site(request: NextSiteRequest):
+    return find_next_site(
+        request.orbit(),
+        [item.station() for item in request.stations],
+        [item.station() for item in request.candidates],
+        request.minimum_elevation_deg,
     )

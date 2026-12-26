@@ -6,6 +6,8 @@ const TERMS: [RegExp, string][] = [
   [/inclination|orbit tilt/, "How much the orbit is tilted. 0° follows the equator and 90° passes over both poles."],
   [/perigee|periapsis altitude|^lowest point$/, "The lowest point of an orbit around the Earth."],
   [/apogee|apoapsis|^highest point$/, "The highest point of an orbit around the Earth."],
+  [/^longest silence$/, "The longest wait without contact to any station."],
+  [/^two stations at once$/, "Time in which two or more stations see the satellite together. It adds no new contact."],
   [/eccentricity/, "How stretched the orbit is. 0 is a circle; close to 1 is a long, thin oval."],
   [/semi-major axis/, "The average size of the orbit: half of its longest width."],
   [/isp\b|specific impulse/, "Engine efficiency. A higher number needs less fuel for the same push."],

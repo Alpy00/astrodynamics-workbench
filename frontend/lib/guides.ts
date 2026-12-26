@@ -60,6 +60,16 @@ const MODULES: Record<string, GuideStep[]> = {
     { title: "Pick another pass", text: "Click a row to see that pass above. An evening or morning pass with a long visible time is the best one to go out for.", target: ".pass-panel" },
     { title: "Where it is right now", text: "The dot moves in real time. Drag the bar to look a few hours ahead.", target: ".stage~Where it is right now" },
   ],
+  "/tools/ground-stations": [
+    examples("Compare “Two sides of the world” with “Two stations next door”."),
+    inputs("Choose your stations", "Pick cities or type any place, up to six. “Lowest angle” is how high the satellite must stand above the horizon before an antenna can use it.", "Your stations"),
+    inputs("Choose the satellite", "A higher orbit is seen for longer. The tilt decides how far north and south the satellite goes.", "The satellite"),
+    run("Find the silences"),
+    answer("It says what the extra stations change. The number that matters is the longest silence."),
+    { title: "Watch the contacts", text: "Press play. When the satellite enters a circle, that station turns green and a line joins them.", target: ".stage" },
+    { title: "Read the strips", text: "Green is contact and orange is the longest silence. Click a strip to jump to that moment. Untick a station to see what happens without it.", target: ".strips" },
+    { title: "Find the best place", text: "“Best place” tries every place on Earth and lets you add a station with one click. “From space” shows the Earth turning below the orbit, and there you can climb on board.", target: ".stage .choice" },
+  ],
   "/tools/eclipse-power": [
     examples("“Too little battery” shows what goes wrong."),
     inputs("Describe the satellite", "How much power it uses, how much its battery stores, and how large its panels are.", "Satellite"),

@@ -2,7 +2,7 @@
 
 *Space flight you can try yourself. Formerly Astrodynamics Workbench.*
 
-Trajectarium has 25 modules in five groups. Each one starts with a question in plain words, shows a
+Trajectarium has 26 modules in five groups. Each one starts with a question in plain words, shows a
 computed result in an interactive scene, and keeps the full maths one click away.
 
 | Orbit basics | Around the Earth | To the Moon | To the planets | Real missions |
@@ -13,13 +13,15 @@ computed result in an interactive scene, and keeps the full maths one click away
 | Propagation | Satellite tracking | Earth–Moon orbits | Low-thrust transfer | three to the giant planets, |
 | Perturbations | Collision avoidance | Lunar landing | Mars arrival | a comet, an asteroid and a car |
 | | Lifetime and disposal | Launch from the Moon | Delivery accuracy | |
-| | | Moon mission budget | | |
+| | Ground stations | Moon mission budget | | |
 
 Every module lists its equations, units,
 reference frame and limits. The models are for learning and preliminary study, not flight operations.
 
 ## Since 1.1.0 (not released yet)
 
+- **Ground stations** is a new module. It joins the contact times of up to six stations, shows the longest silence
+  and finds the place on Earth where one more station helps most. See [docs/EARTH_LABS.md](docs/EARTH_LABS.md).
 - **Launch from the Moon** plans a flight from any point on the Moon to a chosen orbit. It is checked against
   the Apollo ascent plan. See [docs/LUNAR_ASCENT.md](docs/LUNAR_ASCENT.md).
 - **Real missions** grow from seven to seventeen, with flights by ISRO, KARI, ispace, Intuitive Machines, the UAE
@@ -252,6 +254,8 @@ produce small differences while preserving the validated launch-window region.
 - `POST /api/v1/propagation/analyze`
 - `POST /api/v1/perturbations/analyze`
 - `POST /api/v1/ground-tracks/analyze`
+- `POST /api/v1/ground-network/analyze` joins the passes of up to six stations and finds the longest silence.
+- `POST /api/v1/ground-network/sites` maps the longest silence with one more station at each place on Earth.
 - `POST /api/v1/missions/earth-venus-mars/search`
 - `POST /api/v1/missions/earth-mars/low-thrust`
 - `POST /api/v1/missions/mars-arrival/plan`

@@ -88,18 +88,26 @@ def _utc_label(orbit, t):
     return (parse_epoch(orbit.epoch_utc).tt + TimeDelta(t, format="sec", scale="tt")).utc.isot + "Z"
 
 
-def find_access_windows(orbit, station):
+def access_grid(orbit):
+    """Times (s) and Earth-fixed positions (km) on the <=20s grid of the event search."""
+    duration = orbit.duration_hours * 3600
+    step = min(20.0, orbit.period_s / 360)
+    times = np.linspace(0, duration, int(np.ceil(duration / step)) + 1)
+    return times, terrestrial_positions(orbit, times)
+
+
+def find_access_windows(orbit, station, grid=None):
     """Bracket elevation crossings on <=20s grid; refine maxima and roots.
 
     Event search is independent of UI plot samples. Refined local maxima are
     inserted before root finding so short grazing passes are not discarded
     merely because their samples sit below the mask. Times are refined to 0.01s;
     this is numerical precision, not operational Earth-orientation accuracy.
+    ``grid`` takes the result of ``access_grid`` so that several stations can share it.
     """
     duration = orbit.duration_hours * 3600
-    step = min(20.0, orbit.period_s / 360)
-    grid = np.linspace(0, duration, int(np.ceil(duration / step)) + 1)
-    elevations = station_observables(terrestrial_positions(orbit, grid), station)[0]
+    grid, positions = access_grid(orbit) if grid is None else grid
+    elevations = station_observables(positions, station)[0]
 
     def elevation_at(t):
         return float(station_observables(terrestrial_positions(orbit, [t]), station)[0][0])

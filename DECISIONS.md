@@ -1,5 +1,22 @@
 # Architecture decision log
 
+## 2026-12-26 — Ground stations: joint contact windows and the longest silence
+
+- **Main number:** Lead with the longest silence, not with total contact time. Total time grows with every station,
+  even with one next door. The longest silence shows whether a station stands in a useful place.
+- **Edges of the study:** Count the time before the first and after the last contact as silence. Mark such a gap as
+  open, because it may be longer in reality. Of equally long gaps the earliest is reported.
+- **Shared time windows:** Put joining, overlap and gaps in `windows.py`, without any orbit knowledge, so later
+  modules can use the same tested functions.
+- **All combinations in one answer:** Return the result for every choice of the stations, at most 64. A station can
+  then be switched off at once, and the frontend does no science.
+- **One pass search:** Reuse `find_access_windows`. One station gives the same passes as the older endpoint.
+- **Map for one more station:** Sample every 30 s on 5° cells. This is quick and known to about one step. The exact
+  search runs again once a place is chosen.
+- **View from space:** Use the Earth-fixed axes of the start time, held still, so the Earth visibly turns below the orbit.
+- **Left out:** Signal strength, weather, hills and sharing one antenna between satellites. Signal strength belongs to
+  the planned link-budget module.
+
 ## 2026-12-26 — Fair Venus comparison, on-board view, guide and truer pictures of the Earth
 
 - **Venus gravity assist:** Search direct flights of 120 to 900 days instead of stopping at 420. The old limit forced

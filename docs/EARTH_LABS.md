@@ -5,6 +5,7 @@ The six modules under **Around the Earth** answer one question each:
 | Module | Page | Question | Science |
 |---|---|---|---|
 | Satellite passes | `/tools/ground-tracks` | When does a satellite pass over you, and can you see it? | `satellite_passes.py`, `sgp4.py` |
+| Ground stations | `/tools/ground-stations` | How long is your satellite out of reach? | `ground_network.py`, `windows.py` |
 | Eclipse & power | `/tools/eclipse-power` | Which solar panel and battery does the satellite need? | `eclipse_power.py` |
 | Docking | `/tools/rendezvous` | How does a ship reach a station, step by step? | `docking.py` |
 | Satellite tracking | `/tools/orbit-determination` | How well do we know where a satellite is? | `orbit_determination.py` |
@@ -26,6 +27,29 @@ The last three are described in [MISSION_OPERATIONS_LABS.md](MISSION_OPERATIONS_
   is above the chosen height. Brightness, clouds, hills and refraction are left out.
 - **Checks:** the published SGP4 test case of satellite 00005 (1 mm), and azimuth, elevation and range of the
   Space Station from Greenwich against JPL Horizons (0.01°, 2 km).
+
+## Ground stations — `POST /api/v1/ground-network/analyze`
+
+Input: the common orbit fields below without `samples`, `duration_hours` up to 72, and 1 to 6 `stations` with `name`,
+`latitude_deg`, `longitude_deg`, `altitude_km` (default 0) and `minimum_elevation_deg` (default 10).
+
+- Passes come from the single-station search of `ground_tracks.py`: a grid of at most 20 s, then refined peaks and roots.
+- `networks` holds the joint result for every combination of the stations, listed by their positions in the input:
+  joined windows, total access (s), availability (0–1), overlap (s) and the longest gap.
+- `longest_gap.open` is true when the gap touches the start or the end of the study.
+- What a station adds is the total with all stations minus the total without it.
+- `circle` is the ground line on which the satellite stands exactly at the lowest angle. It uses a round Earth and the
+  mean height, and is null when the height changes by more than 200 km.
+- `track.position_km` uses the Earth-fixed axes of the start time, held still. `earth_angle_deg` turns the Earth since then.
+
+`POST /api/v1/ground-network/sites` adds one imaginary station to 5° cells over the whole Earth and to named
+`candidates` (at most 80). It samples every 30 s, so a silence is known to about one step. `stations` may be empty here.
+
+Checks: a worked hour with two stations, empty, full, touching, nested and repeated windows, one station against the
+older endpoint, more stations never making the silence longer, and the map against the exact search.
+
+Not included: signal strength, weather, hills, bending of the signal in the air, and one antenna serving two satellites.
+The orbit is two-body, so times drift from those of a real satellite within days.
 
 ## Docking — `POST /api/v1/rendezvous/docking`
 

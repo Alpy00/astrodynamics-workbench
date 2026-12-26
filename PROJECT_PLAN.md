@@ -101,6 +101,9 @@ documents the two-body scope and cross-checks. The budget model currently exclud
    Sun/Moon tidal gravity, osculating element histories and average nodal precession comparison.
 6. **Satellite passes.** SGP4 with public orbit data, passes over a chosen place and whether they can be
    seen by eye. The earlier ground-track and access calculation stays in the API.
+   **Ground stations.** Joint contact of up to six stations, the longest silence, what each station adds and a
+   world map of the best place for one more. First module of the communication release planned in
+   `docs/YOL_HARITASI.md`; the next one is the link budget.
 7. **Venus gravity assist.** Two Lambert legs, powered flyby, comparison with the best direct flight of up to 900 days.
 8. **Low-thrust transfer.** Sims-Flanagan optimization with thrust, mass and launch-speed limits.
 9. **Mars arrival.** B-plane targets, hyperbolic approach and orbit-by-orbit aerobraking.

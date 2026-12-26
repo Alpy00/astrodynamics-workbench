@@ -185,3 +185,80 @@ html[data-guide] .stage:not([data-expanded]) { container-type: inline-size; }
   .stage[data-expanded] .space-tools { position: absolute; right: 0; bottom: 6px; left: 0; justify-content: flex-end; padding: 0 14px 0 110px; }
   .stage[data-expanded] figcaption p { display: none; }
 }
+
+/* Ground stations: contact strips below the picture, the world map for one more station, and the station list. */
+.stage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.stage-message { min-height: 300px; margin: 0; padding: 60px 22px; color: var(--night-muted); text-align: center; }
+.strips { display: grid; gap: 6px; padding: 4px 22px 20px; }
+.strip-row { display: grid; grid-template-columns: 148px minmax(0, 1fr) 66px; align-items: center; gap: 6px 14px; }
+.strip-row label { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 30px; color: #dfe4f2; font-size: .95rem; cursor: pointer; }
+.strip-row label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip-row input { flex-shrink: 0; width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: var(--on-night); }
+.strip-row > small { color: var(--night-muted); font-size: .88rem; font-variant-numeric: tabular-nums; text-align: right; }
+.strip-row[data-off] :is(.strip, small, label span) { opacity: .4; }
+.strip { position: relative; height: 20px; }
+.strip svg { display: block; width: 100%; height: 100%; border-radius: 4px; background: #171d2d; cursor: pointer; }
+.strip i { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: #ffffff; pointer-events: none; }
+.strip-contact { fill: #cfec92; stroke: #cfec92; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.strip-gap { fill: #ffb35c; fill-opacity: .34; }
+.strip-day { stroke: #46506e; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.strip-scale { color: var(--night-muted); font-size: .82rem; }
+.strip-scale > div { position: relative; height: 18px; }
+.strip-scale > div span { position: absolute; }
+.strip-total { margin-top: 6px; }
+.strip-total > strong { font-size: .95rem; font-weight: 620; }
+.strip-total .strip { height: 28px; }
+.strip-total > button { display: flex; grid-column: 2 / -1; align-items: center; justify-self: start; gap: 9px; min-height: 36px; padding: 0 13px; border: 0; border-radius: 9px; background: #1a2134; color: #f1f3fa; font-size: .92rem; text-align: left; cursor: pointer; }
+.strip-total > button:hover { background: #2a3350; }
+.strip-total > button i { flex-shrink: 0; width: 12px; height: 12px; border-radius: 3px; background: #ffb35c; }
+.contact-now { display: flex; align-items: center; gap: 9px; margin: 0; padding: 0 22px 12px; color: #dfe4f2; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.contact-now i { width: 11px; height: 11px; border-radius: 50%; background: #ffb35c; }
+.contact-now[data-contact] i { background: #cfec92; }
+.map-circle { fill: none; stroke: #ffb35c; stroke-width: 1.8; stroke-opacity: .85; }
+.map-antenna[data-contact] .map-circle { stroke: #cfec92; stroke-width: 3; }
+.map-antenna[data-contact] .map-station { fill: #cfec92; }
+.map-antenna[data-off] { opacity: .32; }
+.map-dim { fill: #080b13; fill-opacity: .66; }
+.map-pick { cursor: crosshair; }
+.map-chosen circle { fill: none; stroke: #ffffff; stroke-width: 2.4; }
+.map-chosen circle + circle { fill: #ffffff; stroke: none; }
+.best-tools { display: grid; gap: 12px; padding: 16px 22px 22px; }
+.best-tools p { margin: 0; color: #dfe4f2; font-size: 1rem; }
+.best-key { display: flex; align-items: center; gap: 3px; color: var(--night-muted); font-size: .9rem; }
+.best-key i { flex: 0 1 30px; height: 12px; background: #cfec92; }
+.best-key span { white-space: nowrap; }
+.best-key span:first-child { margin-right: 7px; }
+.best-key span:last-child { margin-left: 7px; }
+.best-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.best-choices button { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: #1a2134; color: #f1f3fa; font-size: .95rem; cursor: pointer; }
+.best-choices button:hover { background: #2a3350; }
+.best-choices .chosen { background: var(--on-night); color: #10141f; font-weight: 620; }
+.best-choices .chosen:hover { background: #ffffff; }
+.best-choices small { color: var(--night-muted); font-size: .88rem; }
+.station-worth { padding: 22px; }
+.station-worth ul { margin: 0; padding: 0; list-style: none; }
+.station-worth li { display: grid; grid-template-columns: minmax(110px, .7fr) 1.1fr 2fr; gap: 6px 18px; padding: 12px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.station-worth li strong { font-weight: 620; }
+.station-worth li span { color: var(--muted); }
+.station-picker { display: grid; clear: both; gap: 8px; margin-bottom: 14px; }
+.station-row { display: grid; grid-template-columns: minmax(0, 1fr) 42px; gap: 8px; }
+.station-row > button { display: grid; place-items: center; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.station-row > button:hover:not(:disabled) { color: var(--ink); }
+.station-row > button:disabled { opacity: .35; cursor: default; }
+.station-place { display: grid; grid-column: 1 / -1; grid-template-columns: 1fr 1fr; gap: 10px; }
+.station-place label { color: var(--muted); font-size: .84rem; }
+.station-place input { width: 100%; margin-top: 4px; }
+.station-add { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; border: 1px dashed var(--line-strong); border-radius: 8px; background: transparent; color: var(--ink); font-size: .92rem; cursor: pointer; }
+.station-add:hover { border-style: solid; }
+@media (max-width: 760px) {
+  .stage-actions { flex-wrap: nowrap; gap: 8px; }
+  .stage-actions .choice button { padding-inline: 11px; }
+  .strips { padding-inline: 14px; }
+  .strip-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .strip-row .strip { grid-column: 1 / -1; grid-row: 2; }
+  .strip-scale > span { display: none; }
+  .strip-scale > div { grid-column: 1 / -1; }
+  .strip-total > button { grid-column: 1 / -1; padding-block: 8px; }
+  .contact-now, .best-tools { padding-inline: 14px; }
+  .station-worth li { grid-template-columns: 1fr; gap: 2px; }
+}
