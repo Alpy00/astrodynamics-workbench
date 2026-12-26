@@ -19,7 +19,9 @@ computed result in an interactive scene, and keeps the full maths one click away
 Every module lists its equations, units,
 reference frame and limits. The models are for learning and preliminary study, not flight operations.
 
-## Since 1.1.0 (not released yet)
+## New in 1.3.0
+
+This release also holds the work planned as 1.2, which was never published on its own.
 
 - **Ground stations** is a new module. It joins the contact times of up to six stations, shows the longest silence
   and finds the place on Earth where one more station helps most. See [docs/EARTH_LABS.md](docs/EARTH_LABS.md).
@@ -27,7 +29,9 @@ reference frame and limits. The models are for learning and preliminary study, n
   data, and finds the dish, power or speed that uses the passes best. Its formulas reproduce a published Voyager 2
   link. Real hills from a height map, rain, the direction of the satellite's antenna and the width of the radio channel
   can be switched on, and a list shows what each one costs. The land around the dish is shown in 3D from real heights,
-  from above or standing beside the dish. Stations are cities from a list or any place you click on a globe. See [docs/EARTH_LABS.md](docs/EARTH_LABS.md).
+  from above or standing beside the dish. See [docs/EARTH_LABS.md](docs/EARTH_LABS.md).
+- **Any place can be a station.** Pick a city, click a globe or paste coordinates from a map app.
+- **Mountains** rise from the Earth in close views, from a world height map. You can set them to their true scale.
 - **Compared with your last try** shows what changed between two runs in Ground stations and Link budget.
 - **Launch from the Moon** plans a flight from any point on the Moon to a chosen orbit. It is checked against
   the Apollo ascent plan. See [docs/LUNAR_ASCENT.md](docs/LUNAR_ASCENT.md).
@@ -318,4 +322,4 @@ Install Node.js 22, Python 3.12 and uv. From the repository root on macOS or in 
 python desktop/build.py --target macOS-arm64     # or Windows-x64
 ```
 
-The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v1.1.0`) to publish both verified archives.
+The ZIP is written to `dist/`. On its target OS, run `python desktop/test_archive.py <archive.zip>` to extract it and verify the default orbital calculation, Mars 2033 budgets, timeline arrival and N-body separation in the native window. The GitHub **Desktop applications** workflow runs both operating systems. Dispatch it on main with `publish=true` or push a tag matching the backend version (for example `v1.3.0`) to publish both verified archives.

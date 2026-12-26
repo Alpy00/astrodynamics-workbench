@@ -1,7 +1,7 @@
 # Trajectarium | v2.0'a giden yol
 
 26 Aralık 2026. ChatGPT ile hazırlanan yol haritasının, kodun bugünkü hâline ve kaba deneme hesaplarına göre
-yeniden sıralanmış biçimi. Hiçbir modül henüz yazılmadı.
+yeniden sıralanmış biçimi. 1.2 ve 1.3'ün işleri bitti ve birlikte **1.3.0** olarak yayımlandı. Sırada 1.4 var.
 
 **Hedef:** Kullanıcı bir uzay görevi tasarlasın, tek bir şeyi değiştirsin ve hangi gereksinimin neden bozulduğunu
 tek ekranda görsün.
@@ -10,8 +10,8 @@ tek ekranda görsün.
 
 | Sürüm | Konu | Yeni modüller |
 |---|---|---|
-| **1.2** | 1.1.0'dan beri biten işler | Yok, yayımlanmayı bekliyor |
-| **1.3** | Haberleşme | Ground stations, Link budget |
+| **1.2** ✓ | 1.1.0'dan beri biten işler | Yok, 1.3.0 ile yayımlandı |
+| **1.3** ✓ | Haberleşme | Ground stations, Link budget |
 | **1.4** | Uydu grupları ve Ay | Lunar relay, Constellations |
 | **1.5** | Uçuş deneyleri | Atmospheric entry, Asteroid deflection, Launch to orbit |
 | **1.6** | Uydunun kendisi | Earth observation, Pointing, Spacecraft budget |

@@ -6,6 +6,17 @@ A transparent orbital-mechanics laboratory for undergraduate students and prelim
 studies, open to curious beginners. Version 1.0 contains twenty laboratories and Mission Builder. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
 
+## Version 1.3 — communication and real terrain — 2026-12-26
+
+Version 1.3.0 joins the work planned as 1.2 and 1.3 in `docs/YOL_HARITASI.md`:
+
+- Ground stations, Link budget and Launch from the Moon ([docs/EARTH_LABS.md](docs/EARTH_LABS.md),
+  [docs/LUNAR_ASCENT.md](docs/LUNAR_ASCENT.md)).
+- Seventeen real missions, rebuilt Earth modules, an on-board view and a guide on every page.
+- Real heights on the globe and around every station, and any place as a station.
+
+Recommended next step: the lunar relay, first module of 1.4.
+
 ## Version 1.1 — real orbits, missions and landing — 2026-12-25
 
 Version 1.1.0 renames the project to Trajectarium and adds:

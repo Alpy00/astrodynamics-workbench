@@ -4,7 +4,7 @@
 
 - Rename the GitHub repository to match the new name, Trajectarium.
 
-## Completed — 2026-12-26 (after 1.1.0, not released yet)
+## Completed — 2026-12-26 (1.3.0)
 
 - Ground stations: joint contact of up to six stations, the longest silence, what each station adds, and a world map
   of the best place for one more. Time-window functions in `windows.py` are ready for later modules.
@@ -23,7 +23,7 @@
 - Home page shows the Apollo 17 photograph of the Earth. Close views load a sharper Earth map.
 - Phone layout: the top bar fits, and the playback time has its own row.
 
-## Completed — 2026-12-25 (after 1.1.0, not released yet)
+## Completed — 2026-12-25 (1.3.0)
 
 - Playback speed in Mission Builder's timeline and every other animation.
 - One camera control for all 3D views, a full-screen button and larger panels.
