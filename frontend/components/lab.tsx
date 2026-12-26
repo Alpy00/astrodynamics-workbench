@@ -15,15 +15,28 @@ export interface LabGroup { title: string; fields: LabField[]; advanced?: boolea
   picker?: (values: LabValues, change: (next: LabValues) => void) => ReactNode }
 export interface LabPreset { name: string; values: LabValues }
 export interface LabResultBase { notices: string[]; frame: string }
+/** The run before this one, and what the reader changed since. */
+export interface Before<T> { result: T; changes: string[] }
+type Draw<T> = (result: T, values: LabValues, change: (next: LabValues) => void, before: Before<T> | null) => ReactNode;
+
+function changesBetween(groups: LabGroup[], was: LabValues, now: LabValues): string[] {
+  const fields = groups.flatMap((group) => group.fields);
+  return Object.keys(now).filter((key) => was[key] !== now[key]).map((key) => {
+    const field = fields.find((item) => item.key === key);
+    if (!field) return `${key[0].toUpperCase()}${key.slice(1)} changed`;
+    const show = (value: number | string | boolean) => typeof value === "boolean" ? (value ? "on" : "off") : field.options?.find(([option]) => option === value)?.[1] ?? (typeof value === "number" ? plain(value, 6) : value);
+    return `${field.label}: ${show(was[key])} → ${show(now[key])}${field.unit ? ` ${field.unit}` : ""}`;
+  });
+}
 
 export function Lab<T extends LabResultBase>({ path, defaults, groups, presets = [], payload = (values) => values, action, waiting, children }: {
   path: string; defaults: LabValues; groups: LabGroup[]; presets?: LabPreset[]; payload?: (values: LabValues) => unknown;
   action: string; waiting: string;
   /** `change` sets some inputs from inside the results and runs again, for example after a click on a map. */
-  children: (result: T, values: LabValues, change: (next: LabValues) => void) => ReactNode;
+  children: Draw<T>;
 }) {
   const [values, setValues] = useState(defaults);
-  const [done, setDone] = useState<{ result: T; values: LabValues; run: number } | null>(null);
+  const [done, setDone] = useState<{ result: T; values: LabValues; run: number; last?: { result: T; values: LabValues } } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [wide, setWide] = useState(false);
@@ -46,7 +59,7 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
     setError(null);
     try {
       const result = await calculate<T>(path, payload(next));
-      if (id === revision.current) setDone({ result, values: next, run: id });
+      if (id === revision.current) setDone((last) => ({ result, values: next, run: id, last: last ? { result: last.result, values: last.values } : undefined }));
     } catch (reason) {
       if (id === revision.current) setError(reason instanceof Error ? reason.message : "Calculation failed.");
     } finally {
@@ -59,6 +72,7 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
   }
   const control = (field: LabField) => <Control key={field.key} field={field} value={values[field.key]} set={(next) => setValues({ ...values, [field.key]: next })} />;
   const visible = groups.map((group) => ({ ...group, fields: group.fields.filter((field) => field.when?.(values) ?? true) })).filter((group) => group.fields.length);
+  const changes = done?.last ? changesBetween(groups, done.last.values, done.values) : [];
   const dirty = done && JSON.stringify(done.values) !== JSON.stringify(values);
   return (
     <div className={wide ? "lab wide" : "lab"}>
@@ -80,7 +94,7 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
         {error ? <div className="error-banner lab-error" role="alert"><AlertCircle size={18} /><span>{error}</span></div> : null}
         {!done && loading ? <div className="panel lab-loading" role="status"><div className="orbit-loader"><i /><i /></div><h2>{waiting}</h2></div> : null}
         {done ? <div key={done.run} className={`lab-output${loading || error ? " stale" : ""}`}>
-          <Output result={done.result} values={done.values} change={(next) => { const all = { ...done.values, ...next }; setValues(all); void run(all); }}>{children}</Output>
+          <Output result={done.result} values={done.values} before={done.last && changes.length ? { result: done.last.result, changes } : null} change={(next) => { const all = { ...done.values, ...next }; setValues(all); void run(all); }}>{children}</Output>
           <details className="panel lab-model"><summary>Model limits and reference frame<ChevronDown size={16} /></summary><p>{done.result.frame}</p><ul>{done.result.notices.map((notice) => <li key={notice}>{notice}</li>)}</ul></details>
         </div> : null}
       </div>
@@ -89,8 +103,8 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
 }
 
 /** A component of its own, so that `change` is handed over as a property and only called after a click. */
-function Output<T>({ result, values, change, children }: { result: T; values: LabValues; change: (next: LabValues) => void; children: (result: T, values: LabValues, change: (next: LabValues) => void) => ReactNode }) {
-  return children(result, values, change);
+function Output<T>({ result, values, change, before, children }: { result: T; values: LabValues; change: (next: LabValues) => void; before: Before<T> | null; children: Draw<T> }) {
+  return children(result, values, change, before);
 }
 
 function Control({ field, value, set }: { field: LabField; value: number | string | boolean; set: (next: number | string | boolean) => void }) {
@@ -115,6 +129,17 @@ function Control({ field, value, set }: { field: LabField; value: number | strin
 
 export function Takeaway({ tone = "plain", title, children }: { tone?: "good" | "warn" | "plain"; title: ReactNode; children: ReactNode }) {
   return <section className={tone === "plain" ? "takeaway" : `takeaway ${tone}`}><h2>{title}</h2><p>{children}</p></section>;
+}
+
+/** This run beside the one before it. Each row gives both numbers, how to write them, and whether more is better. */
+export function Compare({ changes, rows }: { changes: string[]; rows: { label: string; was: number; now: number; show: (value: number) => string; more: "better" | "worse" }[] }) {
+  return <section className="compare" aria-label="Compared with your last try">
+    <p><strong>Compared with your last try</strong>{changes.length > 3 ? `${changes.length} inputs changed` : changes.join(" · ")}</p>
+    <dl>{rows.map(({ label, was, now, show, more }) => {
+      const same = show(was) === show(now);
+      return <div key={label} data-result={same ? undefined : now > was === (more === "better") ? "better" : "worse"}><dt>{label}</dt><dd>{same ? <>{show(now)}<small>no change</small></> : <><s>{show(was)}</s> → {show(now)}</>}</dd></div>;
+    })}</dl>
+  </section>;
 }
 
 export interface Stat { label: string; value: ReactNode; unit?: string; note?: ReactNode }

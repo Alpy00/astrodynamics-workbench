@@ -164,10 +164,14 @@ the Moon's dark plains (`scripts/data/moon-maria.json`) into the small globes th
 | `labs/rendezvous.tsx` | `rendezvous/docking` | `docking.py` |
 | `labs/lunar-ascent.tsx` | `lunar-ascent/plan` | `lunar_ascent.py` |
 | `labs/ground-network.tsx` | `ground-network/analyze`, `ground-network/sites` | `ground_network.py`, `ground_tracks.py`, `windows.py` |
+| `labs/link-budget.tsx` | `link-budget/analyze` | `link_budget.py`, `ground_network.py`, `windows.py` |
 
 `windows.py` joins, overlaps and measures time windows. It knows nothing about orbits, so any module can use it.
 The ground-network answer holds every combination of the chosen stations, so switching a station off needs no new request.
 Clicking the map of the best place changes the inputs and runs the exact calculation through `Lab`'s `change` function.
+`components/stations.tsx` holds what both station modules share: the picker, names, time format and coloured strips.
+`Lab` keeps the previous result and hands it over with a list of changed inputs. `Compare` draws both side by side.
+It lives only in memory and is gone when the page closes.
 
 `api/satellite_data.py` is the only code that uses the internet at run time. It asks CelesTrak for the orbit data of
 one listed satellite, keeps the answer for two hours and hands plain mean elements to the scientific package.

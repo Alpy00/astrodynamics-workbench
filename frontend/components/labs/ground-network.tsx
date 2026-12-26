@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState, type PointerEvent } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { ExpandButton } from "@/components/expand-button";
-import { Choice, Lab, plain, Readout, Stats, Takeaway, type LabResultBase, type LabValues } from "@/components/lab";
+import { Choice, Compare, Lab, plain, Readout, Stats, Takeaway, type Before, type LabResultBase, type LabValues } from "@/components/lab";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { SpaceScene } from "@/components/space-scene";
+import { clock, list, MOST, orbitOf, PLACES, short, span, split, spot, StationPicker, stationsOf, Strip, StripDays, type Span } from "@/components/stations";
 import { SurfaceMap } from "@/components/surface-map";
 import { calculate } from "@/lib/api";
-import { CITIES, REMOTE_PLACES } from "@/lib/cities";
 import { SATELLITE } from "@/lib/craft-models";
 
 interface Station { name: string; latitude_deg: number; longitude_deg: number; position_km: number[]; circle: { longitude_deg: number[]; latitude_deg: number[] } | null; passes: { start_s: number; end_s: number; peak_elevation_deg: number }[] }
@@ -24,71 +24,13 @@ interface Sites extends LabResultBase {
 }
 type View = "map" | "space" | "best";
 
-const MOST = 6, CONTACT = "#cfec92", SILENCE = "#ffb35c";
-const PLACES = [...CITIES, ...REMOTE_PLACES];
-const degrees = (value: number, [plus, minus]: [string, string]) => `${plain(Math.abs(value), 1)}° ${value >= 0 ? plus : minus}`;
-const spot = (latitude: number, longitude: number) => `${degrees(latitude, ["N", "S"])}, ${degrees(longitude, ["E", "W"])}`;
-
-/** The chosen stations travel as one text value: city names or "latitude,longitude", divided by "|". */
-const split = (value: LabValues[string]) => String(value).split("|").filter(Boolean);
-function locate(entry: string) {
-  const known = PLACES.find((item) => item.name === entry);
-  if (known) return known;
-  const [latitude, longitude] = entry.split(",").map(Number);
-  return { name: spot(latitude, longitude), latitude, longitude };
-}
-const span = (seconds: number) => {
-  const [value, unit] = seconds < 5400 ? [plain(seconds / 60), "minute"] : [plain(seconds / 3600, 1), "hour"];
-  return `${value} ${unit}${value === "1" ? "" : "s"}`;
-};
-const clock = (seconds: number) => {
-  const minutes = Math.floor(seconds / 60);
-  return `Day ${Math.floor(minutes / 1440) + 1}, ${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-};
-const list = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-const short = (name: string) => name.split(",")[0].includes("°") ? name : name.split(",")[0];
-
-function StationPicker({ values, change }: { values: LabValues; change: (next: LabValues) => void }) {
-  const entries = split(values.stations);
-  const save = (next: string[]) => change({ stations: next.join("|") });
-  const spare = ["Los Angeles", "Sydney", "Santiago", "Tokyo", "Honolulu", "Cape Town", "Istanbul"].find((name) => !entries.includes(name)) ?? "London";
-  return <div className="station-picker">
-    {entries.map((entry, index) => {
-      const custom = entry.includes(",") && !PLACES.some((item) => item.name === entry);
-      const [latitude, longitude] = custom ? entry.split(",") : [];
-      const set = (next: string) => save(entries.map((item, at) => at === index ? next : item));
-      return <div key={index} className="station-row">
-        <select aria-label={`Station ${index + 1}`} value={custom ? "custom" : entry} onChange={(event) => { const now = locate(entry); set(event.target.value === "custom" ? `${now.latitude},${now.longitude}` : event.target.value); }}>
-          <optgroup label="Cities">{CITIES.map((item) => <option key={item.name}>{item.name}</option>)}</optgroup>
-          <optgroup label="Near the poles">{REMOTE_PLACES.map((item) => <option key={item.name}>{item.name}</option>)}</optgroup>
-          <option value="custom">Another place…</option>
-        </select>
-        <button type="button" onClick={() => save(entries.filter((_, at) => at !== index))} disabled={entries.length === 1} aria-label={`Remove station ${index + 1}`} title="Remove"><X size={16} /></button>
-        {custom ? <div className="station-place">
-          <label>Latitude, ° north<input type="number" required step="any" min={-90} max={90} value={latitude} onChange={(event) => set(`${event.target.value},${longitude}`)} /></label>
-          <label>Longitude, ° east<input type="number" required step="any" min={-180} max={180} value={longitude} onChange={(event) => set(`${latitude},${event.target.value}`)} /></label>
-        </div> : null}
-      </div>;
-    })}
-    {entries.length < MOST ? <button type="button" className="station-add" onClick={() => save([...entries, spare])}><Plus size={16} />Add a station</button> : null}
-  </div>;
-}
-
+const CONTACT = "#cfec92", SILENCE = "#ffb35c";
 /** Contact as coloured strips: one row per station, and all of them together at the bottom. */
 function Strips({ data, on, toggle, network, time, seek }: { data: Result; on: boolean[]; toggle: (index: number) => void; network: Network; time: number; seek: (seconds: number) => void }) {
   const total = data.duration_s, gap = network.longest_gap;
-  const days = Array.from({ length: Math.ceil(total / 86400) }, (_, index) => index);
-  const jump = (event: PointerEvent<SVGSVGElement>) => { const box = event.currentTarget.getBoundingClientRect(); seek(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * total); };
-  const strip = (windows: [number, number][], label: string, quiet?: Network["longest_gap"]) => <div className="strip">
-    <svg viewBox={`0 0 ${total} 1`} preserveAspectRatio="none" role="img" aria-label={label} onPointerDown={jump}>
-      {days.slice(1).map((day) => <path key={day} d={`M${day * 86400} 0V1`} className="strip-day" />)}
-      {quiet ? <rect x={quiet.start_s} width={quiet.end_s - quiet.start_s} height={1} className="strip-gap" /> : null}
-      {windows.map(([start, end]) => <rect key={start} x={start} width={end - start} height={1} className="strip-contact" />)}
-    </svg>
-    <i style={{ left: `${time / total * 100}%` }} />
-  </div>;
+  const strip = (windows: Span[], label: string, quiet?: Network["longest_gap"]) => <Strip total={total} windows={windows} label={label} quiet={quiet} time={time} seek={seek} />;
   return <div className="strips">
-    <div className="strip-row strip-scale" aria-hidden="true"><span /><div>{days.map((day) => <span key={day} style={{ left: `${day * 86400 / total * 100}%` }}>Day {day + 1}</span>)}</div><span /></div>
+    <StripDays total={total} />
     {data.stations.map((station, index) => {
       const own = data.networks.find((item) => item.stations.length === 1 && item.stations[0] === index)!;
       return <div key={index} className="strip-row" data-off={!on[index] || undefined}>
@@ -180,7 +122,7 @@ function Headline({ data, network, active, tilt }: { data: Result; network: Netw
   </Takeaway>;
 }
 
-function Results({ data, values, change, view, setView }: { data: Result; values: LabValues; change: (next: LabValues) => void; view: View; setView: (view: View) => void }) {
+function Results({ data, values, change, before, view, setView }: { before: Before<Result> | null; data: Result; values: LabValues; change: (next: LabValues) => void; view: View; setView: (view: View) => void }) {
   const [on, setOn] = useState(() => data.stations.map(() => true));
   const active = on.flatMap((yes, index) => yes ? [index] : []);
   const find = (chosen: number[]) => data.networks.find((item) => item.stations.join() === chosen.join())!;
@@ -196,7 +138,7 @@ function Results({ data, values, change, view, setView }: { data: Result; values
   const turned = ([x, y, z]: number[]) => [cos * x - sin * y, sin * x + cos * y, z];
   const hears = (index: number) => on[index] && data.stations[index].passes.some((pass) => pass.start_s <= time && time <= pass.end_s);
   const talking = active.filter(hears);
-  const before = network.merged_windows.filter(([, end]) => end <= time).pop()?.[1] ?? 0;
+  const lastContact = network.merged_windows.filter(([, end]) => end <= time).pop()?.[1] ?? 0;
   const at = track.position_km[from].map((value, axis) => value + share * (track.position_km[next][axis] - value));
   const ring = useMemo(() => track.position_km.slice(0, lap + 1), [track, lap]);
   const chosen = split(values.stations);
@@ -204,6 +146,10 @@ function Results({ data, values, change, view, setView }: { data: Result; values
   const worth = active.map((index) => ({ index, without: find(active.filter((item) => item !== index)) }));
   return <>
     <Headline data={data} network={network} active={active} tilt={Number(values.inclination_deg)} />
+    {before ? <Compare changes={before.changes} rows={[
+      { label: "Longest silence", was: before.result.networks[before.result.networks.length - 1].longest_gap_s, now: network.longest_gap_s, show: span, more: "worse" },
+      { label: "Contact a day", was: before.result.networks[before.result.networks.length - 1].total_access_s / before.result.duration_s * 1440, now: network.total_access_s / data.duration_s * 1440, show: (value) => `${plain(value)} min`, more: "better" },
+    ]} /> : null}
     <section className="stage">
       <header><h2>{stage}</h2><div className="stage-actions"><Choice label="View" value={view} onChange={setView} options={[["map", "Map"], ["space", "From space"], ["best", "Best place"]]} />{view === "space" ? null : <ExpandButton />}</div></header>
       {view === "best" ? <BestPlace orbit={orbitOf(values)} lowest={Number(values.lowest)} stations={active.map((index) => ({ name: data.stations[index].name, latitude_deg: data.stations[index].latitude_deg, longitude_deg: data.stations[index].longitude_deg, minimum_elevation_deg: Number(values.lowest) }))} full={active.length >= MOST} left={data.stations.length - active.length}
@@ -227,11 +173,11 @@ function Results({ data, values, change, view, setView }: { data: Result; values
           tracks={[{ name: "Orbit", points: ring, color: "#aebbd8", width: 2 }, ...talking.map((index) => ({ name: "In contact", points: [turned(data.stations[index].position_km), at], color: CONTACT, width: 2.4, legend: false }))]}
           markers={data.stations.flatMap((station, index) => on[index] ? [{ name: short(station.name), at: turned(station.position_km), color: hears(index) ? CONTACT : SILENCE, shape: "diamond" as const }] : [])}
           movers={[{ name: "Satellite", points: track.position_km, color: talking.length ? CONTACT : "#ffffff", model: SATELLITE, pixels: 72, chase: true }]}
-          overlay={<Readout items={[["Time", clock(time)], [talking.length ? "In contact with" : "Silent for", talking.length ? list(talking.map((index) => short(data.stations[index].name))) : span(time - before)]]} />}
+          overlay={<Readout items={[["Time", clock(time)], [talking.length ? "In contact with" : "Silent for", talking.length ? list(talking.map((index) => short(data.stations[index].name))) : span(time - lastContact)]]} />}
           note="Orbit and Earth are to scale; the satellite is drawn far larger than life. Watch the stations ride around with the Earth." />}
       {view === "best" ? null : <>
         <PlaybackBar play={play} name="satellite" label={clock(time)} />
-        {view === "map" ? <p className="contact-now" data-contact={talking.length > 0 || undefined}><i />{talking.length ? `In contact with ${list(talking.map((index) => short(data.stations[index].name)))}` : active.length ? `Silent for ${span(time - before)}` : "Every station is switched off"}</p> : null}
+        {view === "map" ? <p className="contact-now" data-contact={talking.length > 0 || undefined}><i />{talking.length ? `In contact with ${list(talking.map((index) => short(data.stations[index].name)))}` : active.length ? `Silent for ${span(time - lastContact)}` : "Every station is switched off"}</p> : null}
         <Strips data={data} on={on} toggle={(index) => setOn(on.map((yes, item) => item === index ? !yes : yes))} network={network} time={time} seek={seek} />
       </>}
       {view === "map" ? <div className="stage-caption"><p>{data.stations[0].circle ? "While the satellite is inside a circle, that station can talk to it. " : "This orbit is stretched, so the reach of a station changes with the height and no circle is drawn. "}White is the next lap. Map: NASA Blue Marble.</p></div> : null}
@@ -251,10 +197,7 @@ function Results({ data, values, change, view, setView }: { data: Result; values
   </>;
 }
 
-const orbitOf = (v: LabValues) => ({ perigee_altitude_km: Math.min(Number(v.low), Number(v.high)), apogee_altitude_km: Math.max(Number(v.low), Number(v.high)), inclination_deg: v.inclination_deg, raan_deg: v.raan_deg, argument_of_periapsis_deg: v.argument_deg, duration_hours: Number(v.days) * 24, epoch_utc: `${String(v.epoch).slice(0, 16)}:00Z` });
-function payload(v: LabValues) {
-  return { ...orbitOf(v), stations: split(v.stations).map(locate).map((item) => ({ name: item.name, latitude_deg: item.latitude, longitude_deg: item.longitude, minimum_elevation_deg: v.lowest })) };
-}
+const payload = (v: LabValues) => ({ ...orbitOf(v), stations: stationsOf(v) });
 
 export function GroundNetworkLab() {
   const [view, setView] = useState<View>("map");
@@ -265,5 +208,5 @@ export function GroundNetworkLab() {
       { title: "Your stations", picker: (values, change) => <StationPicker values={values} change={change} />, fields: [{ key: "lowest", label: "Lowest angle", unit: "deg", min: 0, max: 89, wide: true }] },
       { title: "The satellite", fields: [{ key: "low", label: "Lowest height", unit: "km", min: 150, max: 100000 }, { key: "high", label: "Highest height", unit: "km", min: 150, max: 100000 }, { key: "inclination_deg", label: "Orbit tilt", unit: "deg", min: 0, max: 180, wide: true }] },
       { title: "More settings", advanced: true, fields: [{ key: "days", label: "Days to follow", unit: "days", min: 0.1, max: 3 }, { key: "epoch", label: "Start", unit: "UTC", kind: "datetime" }, { key: "raan_deg", label: "RAAN", unit: "deg", min: -360, max: 360 }, { key: "argument_deg", label: "Argument of perigee", unit: "deg", min: -360, max: 360 }] },
-    ]}>{(data, values, change) => <Results data={data} values={values} change={change} view={view} setView={setView} />}</Lab>;
+    ]}>{(data, values, change, before) => <Results data={data} values={values} change={change} before={before} view={view} setView={setView} />}</Lab>;
 }

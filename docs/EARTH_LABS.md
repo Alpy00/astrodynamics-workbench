@@ -1,11 +1,12 @@
 # Earth laboratory contracts
 
-The six modules under **Around the Earth** answer one question each:
+The eight modules under **Around the Earth** answer one question each:
 
 | Module | Page | Question | Science |
 |---|---|---|---|
 | Satellite passes | `/tools/ground-tracks` | When does a satellite pass over you, and can you see it? | `satellite_passes.py`, `sgp4.py` |
 | Ground stations | `/tools/ground-stations` | How long is your satellite out of reach? | `ground_network.py`, `windows.py` |
+| Link budget | `/tools/link-budget` | Does the data really get through? | `link_budget.py`, `windows.py` |
 | Eclipse & power | `/tools/eclipse-power` | Which solar panel and battery does the satellite need? | `eclipse_power.py` |
 | Docking | `/tools/rendezvous` | How does a ship reach a station, step by step? | `docking.py` |
 | Satellite tracking | `/tools/orbit-determination` | How well do we know where a satellite is? | `orbit_determination.py` |
@@ -48,8 +49,42 @@ Input: the common orbit fields below without `samples`, `duration_hours` up to 7
 Checks: a worked hour with two stations, empty, full, touching, nested and repeated windows, one station against the
 older endpoint, more stations never making the silence longer, and the map against the exact search.
 
-Not included: signal strength, weather, hills, bending of the signal in the air, and one antenna serving two satellites.
+Not included: signal strength (see Link budget), weather, hills, bending of the signal in the air, and one antenna serving two satellites.
 The orbit is two-body, so times drift from those of a real satellite within days.
+
+## Link budget — `POST /api/v1/link-budget/analyze`
+
+Input: the fields of Ground stations and one radio, the same at every station. The lowest angle must be at least 5°.
+
+| Field | Default | Meaning |
+|---|---:|---|
+| `frequency_ghz` | 2.25 | Radio frequency |
+| `transmitter_power_w` | 0.5 | Radio power, not electrical power |
+| `satellite_antenna_gain_dbi` | 6 | Gain towards the station, the same in every direction |
+| `dish_diameter_m`, `dish_efficiency` | 1.2, 0.55 | Dish on the ground. It must be at least one wavelength wide |
+| `system_noise_k` | 150 | Noise temperature of receiver, sky and ground together |
+| `zenith_loss_db` | 0.1 | Loss in clear air straight up. It grows with 1 / sin(elevation) |
+| `other_losses_db` | 3 | Cables, pointing, polarization and the rest |
+| `data_rate_bps` | 5,000,000 | Useful data rate |
+| `required_ebn0_db` | 4.5 | Energy per bit the receiver needs |
+| `required_margin_db` | 3 | Margin that must remain before data counts |
+
+- Margin = EIRP − spreading loss − air loss − other losses + dish gain − 10 log₁₀(k T) − 10 log₁₀(rate) − needed Eb/N₀.
+- Passes are those of Ground stations. The moments at which the margin crosses the wanted value are solved, not sampled.
+- Data counts only while the margin is large enough. Seconds shared by two stations count once.
+- `rates` holds the speed that works all the time, the best single speed, the highest speed, and the data of a radio that
+  follows the signal without steps. `needs` holds the dish or power for a full pass. Both are null without a pass.
+- `far_places` puts the same radio straight overhead at other distances.
+
+Checks: free-space loss of 92.45 dB at 1 km and 1 GHz; twice the distance costs 6.02 dB; twice the power brings
+3.01 dB; 1 Mbit/s for 100 s carries 100 Mbit; the advice is run again and holds; a second station at the same place adds
+nothing. The formulas also reproduce the Voyager 2 link of 1 January 1996 (8415 MHz, 7.273 billion km, 70 m dish) in
+table 5-3 of [JPL's Voyager Telecommunications](https://descanso.jpl.nasa.gov/DPSummary/Descanso4--Voyager_new.pdf):
+spreading loss within 0.02 dB, received power and signal-to-noise density within 0.1 dB. That check takes the antenna
+gains, noise temperature and small losses from the table. It does not test how they are estimated.
+
+Not included: rain, clouds, hills, the direction in which the satellite's antenna points, bandwidth, interference, radio
+licences and one antenna serving two satellites. The default radio is an example, not a real satellite.
 
 ## Docking — `POST /api/v1/rendezvous/docking`
 

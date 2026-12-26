@@ -1,5 +1,22 @@
 # Architecture decision log
 
+## 2026-12-26 — Link budget: data counts only while the signal is strong enough
+
+- **Main number:** Lead with the share of the time in view that brings data. Contact time alone hides that most of a
+  pass is far away, where the signal is weakest.
+- **Margin first:** Count data only while the wanted margin is left, not merely while a bit can be read. Solve for those
+  moments with the same root search as the passes, so no result depends on a time step.
+- **Useful data rate:** The rate and the needed Eb/N₀ both refer to useful bits. Coding is part of the needed Eb/N₀ and has
+  no input of its own.
+- **Air:** Use zenith loss / sin(elevation) and refuse angles below 5°, where that rule fails. Rain is left out and
+  belongs to the margin.
+- **One radio for all stations:** Keep the inputs few. Separate dishes can come with the constellation work.
+- **Frequency:** With a fixed gain in space and a fixed dish on the ground, frequency cancels out. The page says so
+  instead of suggesting that a higher frequency is better.
+- **Published check:** Compare with the Voyager 2 table of JPL instead of only with our own arithmetic.
+- **Comparison with the last run:** `Lab` keeps one earlier result in memory. Nothing is stored on disk or sent.
+- **Shared station parts:** Move the picker and strips into `components/stations.tsx`, now that two modules use them.
+
 ## 2026-12-26 — Ground stations: joint contact windows and the longest silence
 
 - **Main number:** Lead with the longest silence, not with total contact time. Total time grows with every station,

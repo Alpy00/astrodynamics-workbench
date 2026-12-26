@@ -9,6 +9,7 @@ from api.satellite_data import current_elements
 from astrodynamics.earth_labs import EarthOrbit, analyze_earth_orbit
 from astrodynamics.ground_network import analyze_ground_network, find_next_site
 from astrodynamics.ground_tracks import GroundStation, analyze_ground_track
+from astrodynamics.link_budget import RadioLink, analyze_link
 from astrodynamics.satellite_passes import CircularOrbit, find_passes
 
 router = APIRouter(prefix="/api/v1", tags=["Earth-orbit laboratories"])
@@ -80,6 +81,27 @@ class NextSiteRequest(OrbitRequest):
     stations: list[NetworkStation] = Field(default=[], max_length=6)
     candidates: list[NetworkStation] = Field(default=[], max_length=80)
     minimum_elevation_deg: float = Field(default=10, ge=0, le=89)
+
+
+class LinkBudgetRequest(OrbitRequest):
+    """One satellite radio, and the same dish and receiver at every station."""
+
+    duration_hours: float = Field(default=24, ge=0.1, le=72)
+    stations: list[NetworkStation] = Field(min_length=1, max_length=6)
+    frequency_ghz: float = Field(default=2.25, ge=0.1, le=100)
+    transmitter_power_w: float = Field(default=0.5, ge=1e-6, le=1e6)
+    satellite_antenna_gain_dbi: float = Field(default=6, ge=-30, le=80)
+    dish_diameter_m: float = Field(default=1.2, ge=0.05, le=500)
+    dish_efficiency: float = Field(default=0.55, ge=0.05, le=1)
+    system_noise_k: float = Field(default=150, ge=2, le=1e5)
+    zenith_loss_db: float = Field(default=0.1, ge=0, le=50)
+    other_losses_db: float = Field(default=3, ge=0, le=60)
+    data_rate_bps: float = Field(default=5e6, ge=0.01, le=1e12)
+    required_ebn0_db: float = Field(default=4.5, ge=-1.59, le=40)
+    required_margin_db: float = Field(default=3, ge=0, le=40)
+
+    def link(self):
+        return RadioLink(**self.model_dump(include=set(RadioLink.__dataclass_fields__)))
 
 
 class PassRequest(BaseModel):
@@ -160,4 +182,11 @@ def next_site(request: NextSiteRequest):
         [item.station() for item in request.stations],
         [item.station() for item in request.candidates],
         request.minimum_elevation_deg,
+    )
+
+
+@router.post("/link-budget/analyze")
+def link_budget(request: LinkBudgetRequest):
+    return analyze_link(
+        request.orbit(), [item.station() for item in request.stations], request.link()
     )

@@ -8,9 +8,12 @@
 
 - Ground stations: joint contact of up to six stations, the longest silence, what each station adds, and a world map
   of the best place for one more. Time-window functions in `windows.py` are ready for later modules.
+- Link budget: signal margin along every pass, data that arrives, the best single speed, and the dish or power that
+  makes every second in view count. Checked against a published Voyager 2 link.
+- Comparison with the previous run, in Ground stations and Link budget.
 - Venus gravity assist: fair comparison with direct flights of up to 900 days, and the speed gained at Venus.
 - On-board view in every scene that is to scale and has a moving craft.
-- Step-by-step guide behind the "?" button for all 25 modules and the other pages.
+- Step-by-step guide behind the "?" button for every module and the other pages.
 - Small drawings use real coastlines and the traced dark plains of the Moon.
 - Home page shows the Apollo 17 photograph of the Earth. Close views load a sharper Earth map.
 - Phone layout: the top bar fits, and the playback time has its own row.
@@ -86,7 +89,6 @@
 
 ## Next
 
-- Link budget: data rate and margin for each pass of Ground stations.
 - Join the launch from the Moon with docking, so the ship also meets the waiting ship at the right moment.
 - SGP4 deep-space branch, for navigation and TV satellites in Satellite passes.
 - Model finite-distance departure and encounter states before including correction reserves in the budget.

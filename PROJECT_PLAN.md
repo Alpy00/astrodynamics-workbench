@@ -103,7 +103,9 @@ documents the two-body scope and cross-checks. The budget model currently exclud
    seen by eye. The earlier ground-track and access calculation stays in the API.
    **Ground stations.** Joint contact of up to six stations, the longest silence, what each station adds and a
    world map of the best place for one more. First module of the communication release planned in
-   `docs/YOL_HARITASI.md`; the next one is the link budget.
+   `docs/YOL_HARITASI.md`.
+   **Link budget.** Signal margin along every pass, the data that arrives, and the dish, power or speed that uses the
+   passes best. This completes the modules of that release. The next step in the plan is the lunar relay.
 7. **Venus gravity assist.** Two Lambert legs, powered flyby, comparison with the best direct flight of up to 900 days.
 8. **Low-thrust transfer.** Sims-Flanagan optimization with thrust, mass and launch-speed limits.
 9. **Mars arrival.** B-plane targets, hyperbolic approach and orbit-by-orbit aerobraking.

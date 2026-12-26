@@ -262,3 +262,53 @@ html[data-guide] .stage:not([data-expanded]) { container-type: inline-size; }
   .contact-now, .best-tools { padding-inline: 14px; }
   .station-worth li { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* Link budget: signal bars, the pass switch, advice cards and the list of gains and losses. */
+.strip-weak { fill: #ffb35c; stroke: #ffb35c; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.strip-name { overflow: hidden; color: #dfe4f2; font-size: .95rem; text-overflow: ellipsis; white-space: nowrap; }
+.signal-now { display: flex; align-items: flex-end; gap: 12px; }
+.space-overlay .signal-now strong { font-size: 1.3rem; }
+.signal-bars { display: flex; align-items: flex-end; gap: 3px; height: 30px; }
+.signal-bars i { width: 7px; border-radius: 2px; background: #39425f; }
+.signal-bars i[data-on] { background: #cfec92; }
+.signal-bars[data-weak] i[data-on] { background: #ffb35c; }
+.pass-step { display: flex; align-items: center; gap: 4px; height: 40px; border-radius: 10px; background: #161c2cd9; color: #dfe4f2; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.pass-step span { min-width: 62px; text-align: center; }
+.pass-step button { display: grid; width: 40px; height: 40px; padding: 0; place-items: center; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
+.pass-step button:hover:not(:disabled) { background: #2a3350; color: #ffffff; }
+.pass-step button:disabled { opacity: .35; cursor: default; }
+:is(.key-good, .key-weak)::before { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 3px; background: #cfec92; content: ""; vertical-align: -1px; }
+.key-weak::before { background: #ffb35c; }
+.advice button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; margin-top: 12px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--ink); font-size: .95rem; font-weight: 600; cursor: pointer; }
+.advice button:hover { border-color: var(--blue); color: var(--blue); }
+.best-speed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 16px 0 0; font-size: 1.02rem; }
+.best-speed button { margin-top: 0; }
+.ledger, .far { padding: 22px; }
+.ledger h2, .far h2 { margin: 0 0 14px; }
+.ledger .transfer-compare { font-size: .97rem; }
+.ledger .transfer-compare thead th { max-width: 190px; font-size: .88rem; white-space: normal; }
+.ledger .transfer-compare th[scope="row"] { color: var(--ink); }
+.ledger th small { display: block; color: var(--muted); font-size: .86rem; }
+.ledger tr[data-total] > * { background: color-mix(in srgb, var(--ink) 5%, transparent); font-weight: 650; }
+.far ul { margin: 0; padding: 0; list-style: none; }
+.far li { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr 1fr; gap: 4px 18px; padding: 12px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.far li strong { font-weight: 620; }
+.far li span { color: var(--muted); }
+.far li b { font-weight: 650; text-align: right; }
+.compare { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px; }
+.compare p { flex: 1 1 240px; margin: 0; color: var(--muted); font-size: .95rem; }
+.compare p strong { display: block; color: var(--ink); font-weight: 620; }
+.compare dl { display: flex; flex-wrap: wrap; gap: 10px 30px; margin: 0; }
+.compare dt { color: var(--muted); font-size: .9rem; }
+.compare dd { margin: 0; font-size: 1.12rem; font-weight: 620; font-variant-numeric: tabular-nums; }
+.compare dd small { margin-left: 8px; color: var(--muted); font-size: .88rem; font-weight: 400; }
+.compare s { color: var(--muted); font-weight: 400; text-decoration: none; }
+.compare [data-result="better"] dd { color: var(--green); }
+.compare [data-result="worse"] dd { color: var(--warn); }
+@media (max-width: 760px) {
+  .strip-name { grid-row: 1; }
+  .far li { grid-template-columns: 1fr auto; }
+  .far li b { grid-column: 2; grid-row: 1; }
+  .ledger, .far { padding: 18px 16px; }
+  .ledger .table-scroll { margin-inline: -6px; }
+}

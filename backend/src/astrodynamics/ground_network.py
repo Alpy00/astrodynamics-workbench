@@ -41,7 +41,7 @@ CIRCLE_HEIGHT_RANGE_KM = 200.0
 Station = tuple[str, GroundStation]
 
 
-def _check(orbit: EarthOrbit, stations: list[Station], minimum: int = 1) -> None:
+def check_network(orbit: EarthOrbit, stations: list[Station], minimum: int = 1) -> None:
     orbit.validate()
     if orbit.duration_hours > MAX_HOURS:
         raise ValidationError(f"Ground network studies are limited to {MAX_HOURS} hours.")
@@ -127,7 +127,7 @@ def analyze_ground_network(orbit: EarthOrbit, stations: list[Station]) -> dict:
     ``networks`` holds all combinations, so a station can be switched off without a new calculation.
     What a station adds is the difference between the network with it and the network without it.
     """
-    _check(orbit, stations)
+    check_network(orbit, stations)
     duration = orbit.duration_hours * 3600
     grid = access_grid(orbit)
     passes = [find_access_windows(orbit, station, grid) for _, station in stations]
@@ -200,7 +200,7 @@ def find_next_site(
     ``analyze_ground_network`` decides once a place has been chosen. Candidates are named places
     judged in the same way, best first.
     """
-    _check(orbit, stations, minimum=0)
+    check_network(orbit, stations, minimum=0)
     if len(candidates) > MAX_CANDIDATES:
         raise ValidationError(f"Compare at most {MAX_CANDIDATES} places.")
     duration = orbit.duration_hours * 3600

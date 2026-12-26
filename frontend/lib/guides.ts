@@ -70,6 +70,18 @@ const MODULES: Record<string, GuideStep[]> = {
     { title: "Read the strips", text: "Green is contact and orange is the longest silence. Click a strip to jump to that moment. Untick a station to see what happens without it.", target: ".strips" },
     { title: "Find the best place", text: "“Best place” tries every place on Earth and lets you add a station with one click. “From space” shows the Earth turning below the orbit, and there you can climb on board.", target: ".stage .choice" },
   ],
+  "/tools/link-budget": [
+    examples("Compare “Small dish” with “Dish twice as wide”."),
+    inputs("Set up the ground", "Choose one or more stations and how wide the dish is. All stations get the same dish.", "On the ground"),
+    inputs("Set up the satellite", "More radio power is easier to hear. More data speed is harder to hear, because each bit gets less time.", "On the satellite"),
+    run("Send the data"),
+    answer("It compares the time the satellite is in view with the time its data really gets through."),
+    watch("Watch one pass", "The path is green where the data gets through and orange where the signal is too weak. The bars work like those on a phone, and the arrows switch to another pass."),
+    { title: "See all passes", text: "Every coloured line is one pass. Click one to watch it.", target: ".strips" },
+    { title: "Improve it", text: "These cards say what would be enough. “Try it” fills in the number and runs again. A line below the answer then compares both tries.", target: ".advice" },
+    chart("Find the best speed", "Too slow wastes the strong moments, and too fast only works overhead. The best speed is at the top of the hill.", "Which speed"),
+    { title: "Follow the signal", text: "This list shows each gain and loss on the way. The last line is what is left over.", target: ".ledger" },
+  ],
   "/tools/eclipse-power": [
     examples("“Too little battery” shows what goes wrong."),
     inputs("Describe the satellite", "How much power it uses, how much its battery stores, and how large its panels are.", "Satellite"),

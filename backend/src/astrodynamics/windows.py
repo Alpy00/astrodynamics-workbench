@@ -4,8 +4,12 @@ A window is a pair ``(start, end)`` in seconds from the start of a study. A stud
 its duration. Windows that touch are one window, and a moment covered twice counts once.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from itertools import pairwise
 from math import isfinite
+
+import numpy as np
+from scipy.optimize import brentq, minimize_scalar
 
 from astrodynamics.exceptions import ValidationError
 
@@ -69,3 +73,47 @@ def find_gaps(windows: Iterable[Window], duration_s: float) -> list[Window]:
 def longest_gap(windows: Iterable[Window], duration_s: float) -> Window | None:
     """The longest gap, and the earliest one when several are equally long. None without a gap."""
     return max(find_gaps(windows, duration_s), key=lambda gap: gap[1] - gap[0], default=None)
+
+
+def windows_above(
+    function: Callable[[np.ndarray], np.ndarray], times: np.ndarray, level: float
+) -> list[Window]:
+    """Times (s) at which a smooth function is at or above a level.
+
+    ``function`` takes an array of times. ``times`` are ascending samples that must be close enough
+    to show every peak. Peaks are refined before the crossings are solved, so a short stay above
+    the level between two samples is found. A short dip below it between two samples is not.
+    """
+
+    def value(t: float) -> float:
+        return float(np.asarray(function(np.array([t])))[0])
+
+    times = np.asarray(times, dtype=float)
+    samples = np.asarray(function(times), dtype=float)
+    points = list(zip(times.tolist(), samples.tolist(), strict=True))
+    inner = samples[1:-1]
+    for index in np.where((inner >= samples[:-2]) & (inner >= samples[2:]))[0] + 1:
+        # A peak matters only when no sample beside it is above the level already.
+        if samples[index] >= level:
+            continue
+        peak = minimize_scalar(
+            lambda t: -value(t),
+            bounds=(times[index - 1], times[index + 1]),
+            method="bounded",
+            options={"xatol": 0.01},
+        )
+        points.append((float(peak.x), -float(peak.fun)))
+    points.sort()
+    found, start = [], points[0][0] if points[0][1] >= level else None
+    for (t0, v0), (t1, v1) in pairwise(points):
+        if (v0 >= level) == (v1 >= level):
+            continue
+        crossing = float(brentq(lambda t: value(t) - level, t0, t1, xtol=0.005))
+        if v1 >= level:
+            start = crossing
+        elif start is not None:
+            found.append((start, crossing))
+            start = None
+    if start is not None:
+        found.append((start, points[-1][0]))
+    return [(a, b) for a, b in found if b > a]
