@@ -25,7 +25,9 @@ reference frame and limits. The models are for learning and preliminary study, n
   and finds the place on Earth where one more station helps most. See [docs/EARTH_LABS.md](docs/EARTH_LABS.md).
 - **Link budget** is a new module. It follows the radio signal through every pass, shows when it is too weak for the
   data, and finds the dish, power or speed that uses the passes best. Its formulas reproduce a published Voyager 2
-  link. See [docs/EARTH_LABS.md](docs/EARTH_LABS.md).
+  link. Real hills from a height map, rain, the direction of the satellite's antenna and the width of the radio channel
+  can be switched on, and a list shows what each one costs. The land around the dish is shown in 3D from real heights,
+  from above or standing beside the dish. Stations are cities from a list or any place you click on a globe. See [docs/EARTH_LABS.md](docs/EARTH_LABS.md).
 - **Compared with your last try** shows what changed between two runs in Ground stations and Link budget.
 - **Launch from the Moon** plans a flight from any point on the Moon to a chosen orbit. It is checked against
   the Apollo ascent plan. See [docs/LUNAR_ASCENT.md](docs/LUNAR_ASCENT.md).
@@ -123,7 +125,7 @@ Download the ZIP for your system from [GitHub Releases](https://github.com/Alpy0
 | macOS 14 or later on Apple Silicon (M-series) | Move **Trajectarium.app** to Applications and double-click it. |
 | Windows 10 or 11 x64 | Open **Trajectarium.exe** inside the extracted folder. Keep the runtime and web folders beside it. |
 
-Both packages include Python, the scientific libraries, Mission Builder and every other module. Calculations run on your computer and can be used offline. One feature needs the internet: Satellite passes reads the current orbit of a real satellite from CelesTrak. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
+Both packages include Python, the scientific libraries, Mission Builder and every other module. Calculations run on your computer and can be used offline. Two features need the internet: Satellite passes reads the current orbit of a real satellite from CelesTrak, and Link budget reads a height map when you switch on the hills for coordinates of your own. The hills and the land of all listed towns are included. Closing the window stops the local service. Windows uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). These builds have no developer certificate or Apple notarization, so the operating system may ask you to approve the first launch.
 
 ## Try Mars 2033
 

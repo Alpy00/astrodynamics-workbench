@@ -10,6 +10,11 @@
   of the best place for one more. Time-window functions in `windows.py` are ready for later modules.
 - Link budget: signal margin along every pass, data that arrives, the best single speed, and the dish or power that
   makes every second in view count. Checked against a published Voyager 2 link.
+- Link budget, real conditions: hills from a height map, rain, antenna direction and channel width as switches, with the
+  cost of each. Rain is checked against the ITU examples, hills against three real summits.
+- Real heights: raised mountains on every close view of the Earth, and the land around each station in 3D, seen from above
+  or from the dish. The highest point around Zermatt is checked against Monte Rosa.
+- Any place as a station: click a globe or paste coordinates, in Ground stations and Link budget.
 - Comparison with the previous run, in Ground stations and Link budget.
 - Venus gravity assist: fair comparison with direct flights of up to 900 days, and the speed gained at Venus.
 - On-board view in every scene that is to scale and has a moving craft.

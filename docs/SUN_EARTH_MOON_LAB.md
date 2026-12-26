@@ -58,7 +58,8 @@ shorter arc. Windows span 2 days in real time and up to 150 days at 1 day/s, wit
 between samples. Surface maps: NASA Blue Marble (cloud-free Earth, 2048×1024, and Blue Marble Next Generation of
 July 2004 at 5400×2700 for strongly magnified views) and the NASA LRO LROC
 colour mosaic from the CGI Moon Kit (4096×2048, with a 2048×1024 copy for small globes), both public domain.
-The contrast of the Moon map is raised, so its brightness is not a measurement.
+The contrast of the Moon map is raised, so its brightness is not a measurement. On a large Earth, slopes are shaded from a
+height map (see [EARTH_LABS.md](EARTH_LABS.md)); the mountains themselves are not raised here.
 
 ## Checks
 

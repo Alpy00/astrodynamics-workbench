@@ -18,6 +18,8 @@ export interface GlobePicture {
   light: Vec;
   /** 0 keeps the night side black. */
   ambient: number;
+  /** How many times higher than life the mountains of the Earth stand. 0 or nothing only shades them. */
+  relief?: number;
 }
 
 const VERTEX = `#version 300 es
@@ -26,10 +28,16 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec3 eye, right, up, toward, light, air;
 uniform vec2 centre;
-uniform float focal, pixel, ambient, dusty;
-uniform sampler2D map;
+// tallest: height of the highest mountain in globe radii as drawn, 0 on a smooth globe. slopes: how steep they look.
+uniform float focal, pixel, ambient, dusty, tallest, slopes;
+uniform sampler2D map, heights;
 out vec4 color;
 const float PI = 3.14159265358979;
+const float CELL = 2. * PI / 4096.;
+float heightAt(vec3 n, float blur) {
+  float g = textureLod(heights, vec2(atan(n.y, n.x) / (2. * PI) + .5, .5 - asin(clamp(n.z, -1., 1.)) / PI), blur).r;
+  return g * g;
+}
 void main() {
   vec2 s = (gl_FragCoord.xy * pixel - centre) / focal;
   vec3 ray = normalize(right * s.x + up * s.y - toward);
@@ -37,17 +45,65 @@ void main() {
   vec3 nearest = eye + along * ray;
   float inside = 1. - dot(nearest, nearest);
   float cover = clamp(inside / max(fwidth(inside), 1e-7) + .5, 0., 1.);
+  float reach = along - sqrt(max(inside, 0.));
   vec3 n = normalize(nearest - sqrt(max(inside, 0.)) * ray);
   float lon = atan(n.y, n.x) / (2. * PI) + .5;
   float turned = fract(lon + .5) - .5;
   vec2 at = vec2(fwidth(lon) <= fwidth(turned) + 1e-5 ? lon : turned, .5 - asin(clamp(n.z, -1., 1.)) / PI);
-  vec3 ground = texture(map, at).rgb;
+  vec2 dx = dFdx(at), dy = dFdy(at);
+  // Size of one screen pixel on the ground, in globe radii.
+  float spot = max(pixel / focal * max(reach, 1e-4), 1e-7);
+  float blur = max(log2(spot / CELL), 0.);
+  float outer = 1. + tallest;
+  float shell = outer * outer - dot(nearest, nearest);
+  if (tallest > 0. && shell > 0. && along > 0.) {
+    // Walk along the line of sight from the height of the highest peak down to sea level.
+    float from = max(along - sqrt(shell), 0.), to = inside > 0. ? reach : along + sqrt(shell);
+    vec3 a = eye + from * ray, b = eye + to * ray;
+    float steps = clamp(ceil(length(cross(normalize(a), b)) / max(CELL * .8, spot)), 3., 56.);
+    float coarse = max(blur, log2(max((to - from) / steps / CELL, 1.)) - .5);
+    float before = from, gap = 1e9, best = 1e9, bestAt = to;
+    bool hit = false;
+    for (float i = 1.; i <= steps; i += 1.) {
+      float now = mix(from, to, i / steps);
+      vec3 p = eye + now * ray;
+      float size = length(p), above = size - 1. - tallest * heightAt(p / size, coarse);
+      if (above <= 0.) {
+        float low = before, high = now;
+        for (int k = 0; k < 5; k++) {
+          float middle = (low + high) * .5;
+          vec3 q = eye + middle * ray;
+          float r = length(q);
+          if (r - 1. - tallest * heightAt(q / r, coarse) > 0.) low = middle; else high = middle;
+        }
+        reach = high; hit = true; break;
+      }
+      if (above < best) { best = above; bestAt = now; }
+      before = now;
+    }
+    if (hit) cover = 1.;
+    else if (inside <= 0.) { reach = bestAt; cover = clamp(1. - best / spot, 0., 1.); }
+    n = normalize(eye + reach * ray);
+    float where = atan(n.y, n.x) / (2. * PI) + .5;
+    at = vec2(where, .5 - asin(clamp(n.z, -1., 1.)) / PI);
+  }
+  vec3 ground = textureGrad(map, at, dx, dy).rgb;
   // The Blue Marble oceans are almost black on a screen; lift the dark end only.
   if (air.b > .99) ground = pow(ground, vec3(.78)) * 1.04 + vec3(0., .012, .03);
-  float sun = dot(n, light), facing = max(dot(n, -ray), 0.);
+  float sun = dot(n, light), facing = max(dot(n, -ray), 0.), slope = 1.;
+  if (slopes > 0.) {
+    vec3 east = normalize(cross(vec3(0., 0., 1.), n) + vec3(1e-6, 0., 0.)), north = cross(n, east);
+    float gap = max(CELL, spot * 1.2);
+    float rise = heightAt(normalize(n + east * gap), blur) - heightAt(normalize(n - east * gap), blur);
+    float climb = heightAt(normalize(n + north * gap), blur) - heightAt(normalize(n - north * gap), blur);
+    vec3 tilted = normalize(n - (east * rise + north * climb) * slopes / (2. * gap));
+    // Compare with level ground, so plains and seas keep their brightness.
+    slope = clamp((max(dot(tilted, light), 0.) + .12) / (max(sun, 0.) + .12), .25, 1.75);
+    slope = mix(1., slope, smoothstep(-.02, .12, sun));
+  }
   float shade;
   if (dusty > .5) shade = min(1.2, sun > 0. ? 1.85 * sun / (sun + max(facing, .05)) : 0.) * (1. - ambient) + ambient;
-  else shade = ambient + (1.12 - ambient) * smoothstep(-.06, .12, sun) * (.24 + .84 * max(sun, 0.));
+  else shade = (ambient + (1.12 - ambient) * smoothstep(-.06, .12, sun) * (.24 + .84 * max(sun, 0.))) * slope;
   float day = smoothstep(-.3, .35, sun);
   vec3 lit = ground * shade + air * pow(1. - facing, 3.5) * .55 * (day + ambient * .5);
   float miss = max(sqrt(max(1. - inside, 0.)) - 1., 0.);
@@ -60,6 +116,12 @@ const AIR: Partial<Record<BodyTextureKind, Vec>> = { earth: [0.42, 0.68, 1], ven
 const LARGE: Partial<Record<BodyTextureKind, string>> = { moon: "/textures/moon-lroc-4k.jpg", earth: "/textures/earth-blue-marble.jpg" };
 /** A sharper map, fetched only when the camera comes close to the ground. */
 const FINE: Partial<Record<BodyTextureKind, string>> = { earth: "/textures/earth-blue-marble-5k.jpg" };
+
+/** Heights of the Earth, made by scripts/make_relief.py. The brightest grey stands for the highest mountain. */
+const HEIGHTS = "/textures/earth-heights.png";
+const HIGHEST = 8.849 / 6371;
+/** Slopes are drawn this much steeper, because cells of 10 km smooth them out. */
+const STEEPER = 14;
 
 interface Engine { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; at: (name: string) => WebGLUniformLocation | null; maps: Map<string, WebGLTexture> }
 let engine: Engine | null | undefined;
@@ -92,10 +154,15 @@ function start(): Engine | null {
   return { canvas, gl, at: (name) => gl.getUniformLocation(program, name), maps: new Map() };
 }
 
-function upload({ gl, maps }: Engine, key: string, source: TexImageSource) {
+function upload({ gl, maps }: Engine, key: string, source: TexImageSource, grey = false) {
   const texture = maps.get(key) ?? gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  if (grey) {
+    // These greys are numbers, so the browser must not adjust them like a photograph.
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, source);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+  } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -126,6 +193,24 @@ function bind(current: Engine, kind: BodyTextureKind, close: boolean) {
     image.src = fine;
   }
   gl.bindTexture(gl.TEXTURE_2D, (close && maps.get(`${kind}-fine`)) || (maps.get(kind) ?? null));
+}
+
+/** Put the height map on the second texture unit. False until it has loaded. */
+function raise(current: Engine): boolean {
+  const { gl, maps, at } = current;
+  if (!asked.has("heights")) {
+    asked.add("heights");
+    const image = new Image();
+    image.onload = () => { if (engine === current) { upload(current, "heights", image, true); announce(); } };
+    image.src = HEIGHTS;
+  }
+  const texture = maps.get("heights");
+  if (!texture) return false;
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.uniform1i(at("heights"), 1);
+  gl.activeTexture(gl.TEXTURE0);
+  return true;
 }
 
 const inner = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -177,6 +262,10 @@ function drawWithGraphics(ctx: CanvasRenderingContext2D, picture: GlobePicture, 
   gl.uniform1f(at("focal"), picture.focal);
   gl.uniform1f(at("pixel"), 1 / ratio);
   gl.uniform1f(at("ambient"), picture.ambient);
+  // On a small globe no mountain is larger than a pixel.
+  const raised = kind === "earth" && picture.focal / Math.max(range, 1) > 70 && raise(current);
+  gl.uniform1f(at("tallest"), raised ? HIGHEST * (picture.relief ?? 0) : 0);
+  gl.uniform1f(at("slopes"), raised ? HIGHEST * STEEPER : 0);
   gl.uniform1f(at("dusty"), kind === "moon" || kind === "mercury" ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   const source = [x0, canvas.height - Math.max(0, y0) - dy, dx, dy] as const;

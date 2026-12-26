@@ -59,6 +59,12 @@ En büyük risk, birleştirmeyi v2.0'a bırakmak. Bu yüzden ortak parçalar ilk
 - **Kaba deneme:** 500 km'deki uydu 10° yükseklikteyken sinyal, tam tepedekinden 10,6 dB zayıf. Ay'dan gelen sinyal
   buna göre 47 dB daha zayıf.
 
+- **Eklenen gerçek koşullar:** Yükseklik haritasından tepeler, yağmur, uydu anteninin yönü ve kanal genişliği. Hepsi
+  ayrı açılır, her birinin veriden ne kadar götürdüğü ayrı görünür.
+- **Eklenen yükseklikler:** Dünya küresinde dağlar gerçek yükseklik haritasından kabarır. İstasyonun çevresi 28 km
+  genişliğinde 3B arazi olarak görünür; yukarıdan ya da çanağın yanından bakılır.
+- **İstasyon yeri:** Hazır şehir listesi, küreye tıklama ya da koordinat yazma.
+
 **Sürümün örneği:** İstanbul'a ikinci istasyon ekle, sonra anteni küçült ve kazancın ne kadarının kaldığını gör.
 
 ## 4. Sürüm 1.4 · Uydu grupları ve Ay

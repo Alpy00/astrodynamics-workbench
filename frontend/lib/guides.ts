@@ -62,7 +62,7 @@ const MODULES: Record<string, GuideStep[]> = {
   ],
   "/tools/ground-stations": [
     examples("Compare “Two sides of the world” with “Two stations next door”."),
-    inputs("Choose your stations", "Pick cities or type any place, up to six. “Lowest angle” is how high the satellite must stand above the horizon before an antenna can use it.", "Your stations"),
+    inputs("Choose your stations", "Up to six. “Add a city” offers a ready list. “Add my own place” takes any spot on Earth: click the globe or paste coordinates. “Lowest angle” is how high the satellite must stand above the horizon before an antenna can use it.", "Your stations"),
     inputs("Choose the satellite", "A higher orbit is seen for longer. The tilt decides how far north and south the satellite goes.", "The satellite"),
     run("Find the silences"),
     answer("It says what the extra stations change. The number that matters is the longest silence."),
@@ -72,11 +72,13 @@ const MODULES: Record<string, GuideStep[]> = {
   ],
   "/tools/link-budget": [
     examples("Compare “Small dish” with “Dish twice as wide”."),
-    inputs("Set up the ground", "Choose one or more stations and how wide the dish is. All stations get the same dish.", "On the ground"),
+    inputs("Set up the ground", "Pick a city from the list, or press “Add my own place” to click any spot on the globe or paste coordinates. Then choose how wide the dish is. All stations get the same dish.", "On the ground"),
     inputs("Set up the satellite", "More radio power is easier to hear. More data speed is harder to hear, because each bit gets less time.", "On the satellite"),
+    inputs("Add the real world", "Switch on the hills around a station, rain, an antenna that only looks down, or a narrow radio channel. The example “All of it” shows them together, and a list says what each one costs.", "The real world"),
     run("Send the data"),
     answer("It compares the time the satellite is in view with the time its data really gets through."),
     watch("Watch one pass", "The path is green where the data gets through and orange where the signal is too weak. The bars work like those on a phone, and the arrows switch to another pass."),
+    { title: "Stand on the ground", text: "“The land” shows the real heights around the station, 28 km across. “At the dish” puts you beside it, and the satellite rises and sets behind the hills. For your own place, switch on the hills first.", target: ".stage .choice" },
     { title: "See all passes", text: "Every coloured line is one pass. Click one to watch it.", target: ".strips" },
     { title: "Improve it", text: "These cards say what would be enough. “Try it” fills in the number and runs again. A line below the answer then compares both tries.", target: ".advice" },
     chart("Find the best speed", "Too slow wastes the strong moments, and too fast only works overhead. The best speed is at the top of the hill.", "Which speed"),

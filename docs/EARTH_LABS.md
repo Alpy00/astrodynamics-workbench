@@ -6,7 +6,7 @@ The eight modules under **Around the Earth** answer one question each:
 |---|---|---|---|
 | Satellite passes | `/tools/ground-tracks` | When does a satellite pass over you, and can you see it? | `satellite_passes.py`, `sgp4.py` |
 | Ground stations | `/tools/ground-stations` | How long is your satellite out of reach? | `ground_network.py`, `windows.py` |
-| Link budget | `/tools/link-budget` | Does the data really get through? | `link_budget.py`, `windows.py` |
+| Link budget | `/tools/link-budget` | Does the data really get through? | `link_budget.py`, `rain.py`, `horizon.py`, `windows.py` |
 | Eclipse & power | `/tools/eclipse-power` | Which solar panel and battery does the satellite need? | `eclipse_power.py` |
 | Docking | `/tools/rendezvous` | How does a ship reach a station, step by step? | `docking.py` |
 | Satellite tracking | `/tools/orbit-determination` | How well do we know where a satellite is? | `orbit_determination.py` |
@@ -49,7 +49,7 @@ Input: the common orbit fields below without `samples`, `duration_hours` up to 7
 Checks: a worked hour with two stations, empty, full, touching, nested and repeated windows, one station against the
 older endpoint, more stations never making the silence longer, and the map against the exact search.
 
-Not included: signal strength (see Link budget), weather, hills, bending of the signal in the air, and one antenna serving two satellites.
+Not included: signal strength (see Link budget), weather and hills (both in Link budget), bending of the signal in the air, and one antenna serving two satellites.
 The orbit is two-body, so times drift from those of a real satellite within days.
 
 ## Link budget — `POST /api/v1/link-budget/analyze`
@@ -60,11 +60,11 @@ Input: the fields of Ground stations and one radio, the same at every station. T
 |---|---:|---|
 | `frequency_ghz` | 2.25 | Radio frequency |
 | `transmitter_power_w` | 0.5 | Radio power, not electrical power |
-| `satellite_antenna_gain_dbi` | 6 | Gain towards the station, the same in every direction |
+| `satellite_antenna_gain_dbi` | 6 | Gain in the middle of the beam |
 | `dish_diameter_m`, `dish_efficiency` | 1.2, 0.55 | Dish on the ground. It must be at least one wavelength wide |
 | `system_noise_k` | 150 | Noise temperature of receiver, sky and ground together |
 | `zenith_loss_db` | 0.1 | Loss in clear air straight up. It grows with 1 / sin(elevation) |
-| `other_losses_db` | 3 | Cables, pointing, polarization and the rest |
+| `other_losses_db` | 3 | Cables, polarization and the rest |
 | `data_rate_bps` | 5,000,000 | Useful data rate |
 | `required_ebn0_db` | 4.5 | Energy per bit the receiver needs |
 | `required_margin_db` | 3 | Margin that must remain before data counts |
@@ -83,8 +83,63 @@ table 5-3 of [JPL's Voyager Telecommunications](https://descanso.jpl.nasa.gov/DP
 spreading loss within 0.02 dB, received power and signal-to-noise density within 0.1 dB. That check takes the antenna
 gains, noise temperature and small losses from the table. It does not test how they are estimated.
 
-Not included: rain, clouds, hills, the direction in which the satellite's antenna points, bandwidth, interference, radio
-licences and one antenna serving two satellites. The default radio is an example, not a real satellite.
+### Real conditions
+
+All of these are off by default and leave the results above unchanged.
+
+| Field | Default | Meaning |
+|---|---:|---|
+| `hills` | false | Read the skyline of every station from a height map |
+| `stations[].rain_mm_h` | 0 | Rain at this station, 0 to 200 mm/h |
+| `antenna_aim` | `station` | `station` follows the station, `down` always looks straight down |
+| `aiming_error_deg` | 0 | Extra angle beside the target, counted at its worst |
+| `bandwidth_mhz` | null | Width of the radio channel. Null has no limit |
+| `coding` | null | One of the 28 DVB-S2 codings, such as `8PSK 2/3`. It replaces the next field and `required_ebn0_db` |
+| `bits_per_symbol` | 1 | Useful bits per symbol for a coding set by hand |
+
+- **Hills:** heights every 60 m out to 12 km and every 200 m out to 90 km, along 720 directions. The antenna stands 10 m
+  above the ground, and the Earth counts with 4/3 of its radius. `skyline.angles_deg` holds one angle per degree from north
+  over east. `clear_windows` are the parts of a pass above the skyline, and `hidden_s` is the lost time.
+- **Rain:** specific attenuation of ITU-R P.838-3 and the path of P.618-13, circular polarization, rain height from the
+  latitude. Noise grows by 275 K × (1 − 10^(−loss/10)). The method ends at 55 GHz.
+- **Antenna:** 3 (ψ/ψb)² dB down to a plateau of −20 dB, then falling to 0 dBi, after ITU-R S.672-4. ψb follows from the
+  gain at 55% efficiency.
+- **Channel:** symbol rate = width / 1.25. `radio.sent_bps` is the speed really used, and `radio.asked_bps` the wanted one.
+  `codings` holds the data of every coding that fills the channel, and of a radio that switches between them.
+- **Cost of each part:** `effects` starts from a perfect day and adds hills, antenna, rain and channel in this order. Another
+  order would share the loss differently.
+
+Checks: four published values of P.838 within 0.01% and twelve published examples of P.618 within 0.2%; every coding below
+the limit of Shannon; hidden time plus visible time equals the old contact time; the edge of a hidden part lies on the
+skyline; Mont Blanc, the Matterhorn and the Hafelekar stand in the right direction and within 1.5° of the angle that
+follows from their published heights; every PNG filter; no internet request for a listed town.
+
+### Land around a station — `POST /api/v1/terrain/land`
+
+Input: `latitude_deg` and `longitude_deg`. The answer holds `half_width_km` (14) and `heights_m`, 161 rows from north to
+south with 161 values each from west to east, in metres above sea level. `null` is sea. Points are 175 m apart.
+
+- Listed towns come with the program. Any other place needs a few map squares from the internet, up to 84° north and south.
+- The picture is true to scale. Its colours follow the height and are not a photograph.
+- "At the dish" stands 10 m above the ground, like the antenna, and lowers the nearest 500 m, which the calculation leaves out.
+  The dashed line is the calculated skyline. It can lie a little higher than the picture, because it uses a finer map and
+  reaches 90 km.
+- The map does not mark water. Points below sea level count as sea, except in dry basins and polders. Lakes look flat.
+- The map has no heights at McMurdo.
+
+Checks: the square has its corners in the right places; an invented wall stands in the right column; the highest point around
+Zermatt lies at Monte Rosa within 500 m; sea, polders and the Dead Sea are told apart.
+
+The height map is [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), accessed on 26 December 2026. It joins data
+of many agencies: 3DEP, GMTED2010 and SRTM courtesy of the U.S. Geological Survey; ETOPO1 from U.S. NOAA; EU-DEM produced
+using Copernicus data and information funded by the European Union; ArcticDEM from DigitalGlobe imagery under NSF awards
+1043681, 1559691 and 1542736; © Commonwealth of Australia (Geoscience Australia) 2017; © offene Daten Österreichs, Digitales
+Geländemodell Österreich; © Kartverket; © Environment Agency 2015; LINZ, Crown copyright 2011; INEGI, Continental relief 2016;
+and data under the Open Government Licence of Canada. See the
+[full list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+
+Not included: clouds, snow, houses close to the dish, interference, radio licences and one antenna serving two satellites.
+The default radio is an example, not a real satellite.
 
 ## Docking — `POST /api/v1/rendezvous/docking`
 
@@ -212,4 +267,8 @@ The tolerance does not remove Earth-orientation approximations or promise physic
 
 Maps use the bundled NASA Blue Marble picture. Strongly magnified globes and the on-board view use the finer Blue
 Marble Next Generation picture of July 2004 (5400×2700). They give context for the returned coordinates and are not a
-terrain or navigation product.
+navigation product.
+
+Mountains on the globes come from Terrain Tiles, in cells of about 10 km. "Mountains" in the scene sets their scale: true,
+up to 12 times higher (the default) or up to 30 times higher. Slopes are always shaded 14 times steeper than they are. The
+paths, distances and the size of the Earth stay true to scale.

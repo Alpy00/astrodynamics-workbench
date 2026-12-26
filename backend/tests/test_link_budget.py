@@ -1,6 +1,7 @@
 """Radio link budget: the equations, a published Voyager 2 budget, passes and data volume."""
 
 from dataclasses import replace
+from itertools import pairwise
 
 import numpy as np
 import pytest
@@ -15,7 +16,18 @@ from astrodynamics.ground_tracks import (
     station_observables,
     terrestrial_positions,
 )
-from astrodynamics.link_budget import RadioLink, analyze_link, rate_study
+from astrodynamics.horizon import Horizon
+from astrodynamics.link_budget import (
+    CODINGS,
+    RadioLink,
+    Surroundings,
+    analyze_link,
+    half_beam_deg,
+    look_at,
+    off_axis_loss_db,
+    rate_study,
+)
+from astrodynamics.rain import rain_loss_db
 from astrodynamics.windows import windows_above
 
 client = TestClient(app)
@@ -201,6 +213,173 @@ def test_impossible_radios_are_rejected(changes):
         replace(LINK, **changes).validate()
 
 
+def test_flat_land_dry_sky_and_no_channel_change_nothing():
+    plain = analyze_link(ORBIT, [ISTANBUL], LINK)
+    flat = Surroundings(Horizon((-1.0,) * 360, 40), 0.04, 0)
+    same = analyze_link(ORBIT, [ISTANBUL], replace(LINK, bandwidth_mhz=1000), [flat])
+    assert plain["effects"] is None and plain["codings"] is None
+    for key in ("contact_s", "good_s", "total_bits"):
+        assert same[key] == pytest.approx(plain[key], rel=1e-9)
+    assert same["hidden_s"] == plain["hidden_s"] == 0
+    assert [step["name"] for step in same["effects"]["steps"]] == ["hills", "channel"]
+    for step in same["effects"]["steps"]:
+        assert step["bits"] == pytest.approx(same["effects"]["ideal_bits"], rel=2e-3)
+
+
+def test_a_hill_hides_the_satellite_until_it_rises_above_it():
+    # A ridge of 25 deg on the western half of the sky.
+    ridge = Horizon(tuple(25.0 if 180 <= azimuth < 360 else 0.0 for azimuth in range(360)))
+    strong = replace(LINK, transmitter_power_w=50)
+    result = analyze_link(ORBIT, [ISTANBUL], strong, [Surroundings(ridge)])
+    free = analyze_link(ORBIT, [ISTANBUL], strong)
+    assert 0 < result["contact_s"] < free["contact_s"]
+    assert result["contact_s"] + result["hidden_s"] == pytest.approx(free["contact_s"])
+    assert result["good_s"] == pytest.approx(result["contact_s"], abs=0.5)
+    edges = 0
+    for item in result["stations"][0]["passes"]:
+        for start, end in item["clear_windows"]:
+            for time in (start, end):
+                if item["start_s"] < time < item["end_s"]:
+                    look = look_at(terrestrial_positions(ORBIT, [time]), ISTANBUL[1])
+                    assert look.elevation_deg[0] == pytest.approx(
+                        ridge.at(look.azimuth_deg)[0], abs=0.05
+                    )
+                    edges += 1
+        for time, clear, elevation, azimuth in zip(
+            *(item["samples"][k] for k in ("elapsed_s", "clear", "elevation_deg", "azimuth_deg")),
+            strict=True,
+        ):
+            if abs(elevation - ridge.at(azimuth)) > 0.3:
+                assert clear == (elevation > ridge.at(azimuth)), time
+    assert edges > 3
+    # Behind a wall on all sides there is nothing left, and no advice can help.
+    wall = analyze_link(ORBIT, [ISTANBUL], strong, [Surroundings(Horizon((89.0,) * 360))])
+    assert wall["contact_s"] == wall["total_bits"] == 0 and wall["needs"] is None
+    assert wall["effects"]["steps"][0]["bits"] == 0 < wall["effects"]["ideal_bits"]
+
+
+def test_pattern_of_the_satellite_antenna():
+    # A gain of 6 dBi at 55% efficiency belongs to a beam 82 deg wide.
+    assert 2 * half_beam_deg(6) == pytest.approx(81.7, abs=0.1)
+    for gain in (6, 20, 40):
+        half = half_beam_deg(gain)
+        assert off_axis_loss_db(0, gain) == 0
+        assert off_axis_loss_db(half, gain) == pytest.approx(3)
+        assert off_axis_loss_db(4 * half, gain) == pytest.approx(20)
+        loss = off_axis_loss_db(np.linspace(0, 180, 2000), gain)
+        assert np.all(np.diff(loss) >= -1e-9)
+        # The gain never falls below 0 dBi, except on the first plateau of a small antenna.
+        assert loss.max() <= max(20, gain) + 1e-9
+
+
+def test_angle_between_straight_down_and_the_station():
+    times = np.linspace(0, 86400, 500)
+    look = look_at(terrestrial_positions(ORBIT, times), ISTANBUL[1])
+    seen = look.elevation_deg > 5
+    # On a sphere sin(off-nadir) = R cos(elevation) / r. The real Earth differs by a fraction.
+    expected = np.degrees(np.arcsin(6378.137 * np.cos(np.radians(look.elevation_deg)) / 6798.137))
+    assert look.off_nadir_deg[seen] == pytest.approx(expected[seen], abs=0.8)
+    assert seen.sum() > 5
+
+
+def test_an_antenna_that_looks_down_is_weakest_at_the_horizon():
+    down = replace(LINK, antenna_aim="down")
+    result = analyze_link(ORBIT, [ISTANBUL], down)
+    follows = analyze_link(ORBIT, [ISTANBUL], LINK)
+    assert result["total_bits"] < follows["total_bits"]
+    item = max(result["stations"][0]["passes"], key=lambda p: p["peak_elevation_deg"])
+    low, high = item["budget_low"], item["budget_high"]
+    assert low["off_nadir_deg"] > 60 > high["off_nadir_deg"]
+    assert low["aiming_loss_db"] > high["aiming_loss_db"]
+    error = replace(LINK, aiming_error_deg=half_beam_deg(LINK.satellite_antenna_gain_dbi))
+    assert error.margin_db(1000, 40) == pytest.approx(LINK.margin_db(1000, 40) - 3)
+
+
+def test_rain_takes_signal_and_adds_noise():
+    link = replace(LINK, frequency_ghz=26, dish_diameter_m=1.0)
+    rain = float(rain_loss_db(10, 26, 30, 41))
+    wet, dry = link.budget(800, 30, 0, rain), link.budget(800, 30)
+    added = wet["noise_dbw_hz"] - dry["noise_dbw_hz"]
+    assert wet["rain_loss_db"] == rain > 5 and 3 < added < 5
+    assert wet["margin_db"] == pytest.approx(dry["margin_db"] - rain - added)
+    # It rains only in Istanbul, so California brings what it brought before.
+    places = [ISTANBUL, CALIFORNIA]
+    strong = replace(link, transmitter_power_w=5)
+    fine = analyze_link(ORBIT, places, strong)
+    storm = analyze_link(ORBIT, places, strong, [Surroundings(rain_mm_h=25), Surroundings()])
+    assert storm["stations"][0]["good_s"] < fine["stations"][0]["good_s"]
+    assert storm["stations"][1]["good_s"] == fine["stations"][1]["good_s"]
+    # Hardly anything happens in S-band.
+    slow = analyze_link(ORBIT, [ISTANBUL], LINK, [Surroundings(rain_mm_h=25)])
+    assert slow["total_bits"] == pytest.approx(
+        analyze_link(ORBIT, [ISTANBUL], LINK)["total_bits"], rel=0.05
+    )
+
+
+def test_codings_of_the_standard():
+    assert len(CODINGS) == 28
+    # Every coding must stay below the limit of Shannon: bits <= log2(1 + Es/N0).
+    for bits, energy in CODINGS.values():
+        assert bits < np.log2(1 + 10 ** (energy / 10))
+    half = replace(LINK, coding="QPSK 1/2").validate()
+    assert half.packing[1] == pytest.approx(1.00 + 0.0486, abs=1e-3)
+    assert LINK.packing == (1.0, LINK.required_ebn0_db)
+
+
+def test_a_narrow_channel_slows_the_radio_down():
+    narrow = replace(LINK, bandwidth_mhz=2.5, coding="QPSK 1/2")
+    assert narrow.fastest_bps == pytest.approx(2e6 * 0.988858)
+    result = analyze_link(ORBIT, [ISTANBUL], narrow)
+    assert result["radio"]["asked_bps"] == 5e6
+    assert result["radio"]["sent_bps"] == pytest.approx(narrow.fastest_bps)
+    assert result["radio"]["channel_mhz"] == pytest.approx(2.5)
+    assert result["total_bits"] == pytest.approx(result["good_s"] * narrow.fastest_bps)
+    assert result["rates"]["highest_bps"] <= narrow.fastest_bps
+    assert max(result["rates"]["curve"]["rate_bps"]) <= narrow.fastest_bps * (1 + 1e-9)
+    # Each coding, followed exactly, brings what the table says. Switching beats every single one.
+    codings = result["codings"]
+    options = {item["name"]: item for item in codings["options"]}
+    for name in ("QPSK 1/4", codings["best"]):
+        alone = replace(LINK, bandwidth_mhz=2.5, coding=name, data_rate_bps=1e9)
+        assert options[name]["bits"] == pytest.approx(
+            analyze_link(ORBIT, [ISTANBUL], alone)["total_bits"], rel=0.01
+        )
+    assert codings["best_bits"] == max(item["bits"] for item in codings["options"])
+    assert codings["switching_bits"] > codings["best_bits"]
+    # A wide channel for the same data leaves the radio alone.
+    wide = analyze_link(ORBIT, [ISTANBUL], replace(narrow, bandwidth_mhz=50))
+    assert wide["radio"]["sent_bps"] == 5e6
+    assert wide["radio"]["channel_mhz"] < 50
+
+
+def test_every_step_of_the_real_world_takes_something():
+    link = replace(LINK, antenna_aim="down", bandwidth_mhz=3, coding="QPSK 1/2")
+    ridge = Surroundings(Horizon((20.0,) * 360), 0.5, 80)
+    result = analyze_link(ORBIT, [ISTANBUL], link, [ridge])
+    effects = result["effects"]
+    assert [step["name"] for step in effects["steps"]] == ["hills", "aim", "rain", "channel"]
+    bits = [effects["ideal_bits"], *(step["bits"] for step in effects["steps"])]
+    assert all(after <= before * 1.001 for before, after in pairwise(bits))
+    assert bits[-1] == result["total_bits"]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"antenna_aim": "up"},
+        {"coding": "QPSK 7/8"},
+        {"bandwidth_mhz": 0},
+        {"aiming_error_deg": -1},
+        {"bits_per_symbol": 0},
+    ],
+)
+def test_impossible_options_are_rejected(changes):
+    with pytest.raises(ValidationError):
+        replace(LINK, **changes).validate()
+    with pytest.raises(ValidationError):
+        Surroundings(rain_mm_h=-1).validate()
+
+
 def test_link_budget_api_contract():
     body = {
         "perigee_altitude_km": 420,
@@ -223,6 +402,43 @@ def test_link_budget_api_contract():
         {"stations": low},
         {"duration_hours": 100},
         {"colour": 1},
+    ):
+        response = client.post("/api/v1/link-budget/analyze", json=body | changes)
+        assert response.status_code == 422, changes
+        assert response.json()["detail"]
+
+
+def test_real_conditions_through_the_api():
+    body = {
+        "perigee_altitude_km": 500,
+        "apogee_altitude_km": 500,
+        "duration_hours": 24,
+        "stations": [
+            {"name": "Innsbruck", "latitude_deg": 47.27, "longitude_deg": 11.39, "rain_mm_h": 8}
+        ],
+        "hills": True,
+        "antenna_aim": "down",
+        "bandwidth_mhz": 5,
+        "coding": "8PSK 2/3",
+        "frequency_ghz": 8.2,
+    }
+    response = client.post("/api/v1/link-budget/analyze", json=body)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    station = result["stations"][0]
+    assert len(station["skyline"]["angles_deg"]) == 360
+    assert station["skyline"]["highest_deg"] > 15 and station["skyline"]["ground_m"] > 500
+    assert station["hidden_s"] > 0 and station["rain_mm_h"] == 8
+    assert len(result["effects"]["steps"]) == 4
+    assert result["codings"]["best"] in CODINGS
+    dry = client.post("/api/v1/link-budget/analyze", json=body | {"hills": False}).json()
+    assert dry["stations"][0]["skyline"] is None and dry["hidden_s"] == 0
+    for changes in (
+        {"antenna_aim": "up"},
+        {"coding": "Morse"},
+        {"bandwidth_mhz": 0},
+        {"frequency_ghz": 80},
+        {"stations": [body["stations"][0] | {"rain_mm_h": 300}]},
     ):
         response = client.post("/api/v1/link-budget/analyze", json=body | changes)
         assert response.status_code == 422, changes

@@ -63,6 +63,8 @@ export interface SpaceSceneProps {
 }
 
 const AU = 149597870.7;
+/** How much higher than life the mountains of the Earth may be drawn. */
+const PEAKS = [[1, "True to scale"], [12, "Up to 12 times higher"], [30, "Up to 30 times higher"]] as const;
 const STARS = Array.from({ length: 2600 }, (_, index) => {
   const noise = (salt: number) => { const x = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453; return x - Math.floor(x); };
   const z = 2 * noise(1) - 1, angle = noise(2) * 2 * Math.PI, ring = Math.sqrt(1 - z * z), size = noise(3);
@@ -230,7 +232,7 @@ function lensFor(scene: SpaceSceneProps, view: View, focus: string, bounds: Boun
 
 interface Globe { at: Vec; radius: number; pixels: number; x: number; y: number; depth: number }
 
-function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceSceneProps, lens: Lens): Hit[] {
+function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceSceneProps, lens: Lens, peaks: number): Hit[] {
   const { width, height, ratio } = frame;
   const { tracks = [], movers = [], markers = [], arrows = [], body, frame: now = 0, unit: unitName = "km" } = scene;
   const { eye, right, up, toward, focal, scale, centre } = lens;
@@ -302,7 +304,9 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
   function ball(item: Globe, texture: BodyTextureKind, rotation?: number[]) {
     // A central star lights its planets from where it stands.
     const lit = body?.glow ? unit(item.at.map((value) => -value)) : light;
-    drawGlobe(ctx, {
+    // Close to the ground the mountains sink to their true height, so the camera always stays far above them.
+    const above = Math.hypot(...plus(eye, item.at, -1)) / item.radius - 1;
+    drawGlobe(ctx, { relief: Math.min(peaks, Math.max(1, above * 72)),
       kind: texture, eye: [0, 1, 2].map((axis) => (eye[axis] - item.at[axis]) / item.radius), right, up, toward, focal, centre,
       width, height, ratio, rotation, light: lit, ambient: body?.light || body?.glow ? lens.seat ? 0.16 : 0.07 : 0.2,
     });
@@ -609,7 +613,8 @@ export function SpaceScene(props: SpaceSceneProps) {
     };
   }, [source, closeUp, body, centerOnBody, azimuth, elevation, overlay]);
 
-  const latest = useRef({ props, bounds, focus, swing, gaze });
+  const [peaks, setPeaks] = useState<number>(12);
+  const latest = useRef({ props, bounds, focus, swing, gaze, peaks });
   const camera = useRef<{ now: View; goal: View; request: number; time: number; hits: Hit[]; draw: () => void } | null>(null);
 
   useEffect(() => {
@@ -637,7 +642,7 @@ export function SpaceScene(props: SpaceSceneProps) {
       const [w, h] = [Math.round(size.width * size.ratio), Math.round(size.height * size.ratio)];
       if (element.width !== w || element.height !== h) { element.width = w; element.height = h; }
       ctx.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
-      state.hits = paint(ctx, size, scene, lensFor(scene, swung(state.now), target, edge, size, latest.current.gaze));
+      state.hits = paint(ctx, size, scene, lensFor(scene, swung(state.now), target, edge, size, latest.current.gaze), latest.current.peaks);
     };
     function step(time: number) {
       const pull = still ? 1 : 1 - Math.exp(-Math.min(60, time - state.time) / 70);
@@ -697,7 +702,7 @@ export function SpaceScene(props: SpaceSceneProps) {
   }, [home]);
 
   useEffect(() => {
-    latest.current = { props, bounds, focus, swing, gaze };
+    latest.current = { props, bounds, focus, swing, gaze, peaks };
     // While the camera is moving its own loop repaints with the newest frame.
     if (camera.current && !camera.current.request) camera.current.draw();
   });
@@ -835,6 +840,9 @@ export function SpaceScene(props: SpaceSceneProps) {
       </div>
       <figcaption>
         <div className="scene-legend">{legend.map((track) => <span key={track.name}><i style={{ borderTopColor: track.color, borderTopStyle: track.dash ? "dashed" : "solid" }} />{track.name}</span>)}</div>
+        {body?.texture === "earth" && !body.minimum ? <label className="scene-peaks">Mountains<select value={peaks} onChange={(event) => setPeaks(Number(event.target.value))}>
+          {PEAKS.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+        </select></label> : null}
         {note ? <p>{note}</p> : null}
         <p className="view-hint">{aboard ? <><span>Drag to look around, scroll to magnify.</span><span>Drag to look around, pinch to magnify.</span></> : <><span>Drag to turn, scroll to zoom, Shift + drag to move.</span><span>Drag to turn, pinch to zoom.</span></>}</p>
       </figcaption>

@@ -1,5 +1,42 @@
 # Architecture decision log
 
+## 2026-12-26 — Real heights on the globe and around a station, and any place as a station
+
+- **One source:** Take all heights from Terrain Tiles, as the hills of Link budget do. What the reader sees and what the
+  calculation uses then agree, and the picture at the dish shows both lines.
+- **Mountains are drawn higher by default:** Everest is 0.14% of the Earth's radius, so a globe that is true to scale looks
+  smooth. The default is up to 12 times higher, less when the camera is close. The scene says so and offers "True to scale".
+  Shading always makes slopes 14 times steeper, also at true scale, because it is what makes mountains visible.
+- **The land around a station is true to scale:** There the height decides whether the satellite is hidden, so nothing is
+  stretched.
+- **Sea:** The map holds the sea floor and does not say what is water. Points below sea level count as sea, except in seven
+  named dry basins and in polders, where shallow points outnumber the deep ones. This is a rule for the picture only.
+- **Size:** 1.3 MB for the globe and 1.1 MB for 57 towns. Both ship with the program, so listed towns stay offline.
+- **McMurdo:** The map has no heights there. The page says so instead of showing an empty square.
+- **Own places:** Two visible buttons replace one entry at the end of a long list. The globe for choosing is shaded but not
+  raised, so a click finds the place under the pointer. Coordinates are read on the computer; no search service is asked.
+- **Download only on request:** Land around an own place loads only when the hills are on, as decided for the skyline.
+
+## 2026-12-26 — Link budget: hills, rain, antenna direction and channel width as switches
+
+- **Off by default:** The simple link stays the first thing a reader sees, and its results do not change. Each switch adds
+  one effect, and a list shows what every one of them costs, in a fixed order.
+- **Hills:** Use Terrain Tiles, an open height map that needs no key. Bundle the skylines of all listed towns (92 kB), so
+  the module works offline. Read tiles at run time only for other places, only when the hills are on, and say so.
+- **Privacy:** The request names map squares, which show the area. It carries no exact coordinates and no user data.
+- **No new dependency:** Read the PNG tiles with 60 lines of our own, tested against every PNG filter.
+- **Limits of the map:** Leave out the nearest 500 m. Tall buildings and forests can look like hills, as in Tokyo and
+  Sydney, and the page says so. Points deeper than 160 m below the sea count as sea level, except at the Dead Sea.
+- **Hidden time is not contact:** Contact time counts only while the satellite stands above the hills.
+- **Rain:** Use ITU-R P.838-3 and the path of P.618-13 for one chosen rain rate. The method describes the heaviest rain of a
+  year, not one shower, so this is an example and not a forecast. Rain also adds noise.
+- **Rain height:** Take it from the latitude (P.839-2). The newer map of P.839-4 would add a large file for a small gain.
+- **Satellite antenna:** Follow the station or look straight down. The shape is that of ITU-R S.672, with a beam width that
+  follows from the gain. The rule was made for large satellites, so it is a rough picture for small antennas.
+- **Channel:** When the wanted speed does not fit, send at the highest speed that fits and say so, instead of an error.
+  Codings are those of DVB-S2 with their ideal Es/N₀. This replaces the earlier choice to have no input for coding.
+- **Ground stations stays simple:** Hills are not part of that module yet.
+
 ## 2026-12-26 — Link budget: data counts only while the signal is strong enough
 
 - **Main number:** Lead with the share of the time in view that brings data. Contact time alone hides that most of a

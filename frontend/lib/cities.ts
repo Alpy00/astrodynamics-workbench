@@ -25,6 +25,12 @@ export const REMOTE_PLACES: City[] = ([
   ["McMurdo, Antarctica", -77.85, 166.67, "Antarctica/McMurdo"], ["Punta Arenas, Chile", -53.16, -70.91, "America/Punta_Arenas"], ["Svalbard, Norway", 78.22, 15.65, "Arctic/Longyearbyen"], ["Troll, Antarctica", -72.01, 2.53, "Antarctica/Troll"],
 ] as [string, number, number, string][]).map(([name, latitude, longitude, zone]) => ({ name, latitude, longitude, zone }));
 
+/** Towns between high mountains, to see what hills do to a ground station. */
+export const MOUNTAIN_PLACES: City[] = ([
+  ["Chamonix, France", 45.92, 6.87, "Europe/Paris"], ["Hakkari, Turkey", 37.57, 43.74, "Europe/Istanbul"], ["Innsbruck, Austria", 47.27, 11.39, "Europe/Vienna"],
+  ["Namche Bazaar, Nepal", 27.8, 86.71, "Asia/Kathmandu"], ["Queenstown, New Zealand", -45.03, 168.66, "Pacific/Auckland"], ["Zermatt, Switzerland", 46.02, 7.75, "Europe/Zurich"],
+] as [string, number, number, string][]).map(([name, latitude, longitude, zone]) => ({ name, latitude, longitude, zone }));
+
 /** First guess from the computer's own time zone. Nothing is looked up or sent. */
 export function likelyCity(zone: string): City {
   const known = zone === "Asia/Istanbul" || zone === "Turkey" ? "Europe/Istanbul" : zone;

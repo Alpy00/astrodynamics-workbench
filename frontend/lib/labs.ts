@@ -54,7 +54,7 @@ export const GROUPS: ModuleGroup[] = [
       question: "Does the data really get through?",
       what: "Shows how strong a satellite's radio signal is during each pass, and how much data reaches the ground.",
       how: "A signal thins out with distance, so a satellite near the horizon is much harder to hear than one overhead. A wider dish, more power or slower data make up for it.",
-      tryIt: "Make the dish twice as wide and see how much more data arrives. Then try to send too fast." },
+      tryIt: "Make the dish twice as wide and see how much more data arrives. Then switch on the hills and stand beside the dish." },
     { title: "Eclipse & power", href: "/tools/eclipse-power",
       question: "Will the battery last through the night side?",
       what: "Follows a satellite through light and shadow, and tells you how large its panels and battery must be.",

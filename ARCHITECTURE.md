@@ -164,7 +164,8 @@ the Moon's dark plains (`scripts/data/moon-maria.json`) into the small globes th
 | `labs/rendezvous.tsx` | `rendezvous/docking` | `docking.py` |
 | `labs/lunar-ascent.tsx` | `lunar-ascent/plan` | `lunar_ascent.py` |
 | `labs/ground-network.tsx` | `ground-network/analyze`, `ground-network/sites` | `ground_network.py`, `ground_tracks.py`, `windows.py` |
-| `labs/link-budget.tsx` | `link-budget/analyze` | `link_budget.py`, `ground_network.py`, `windows.py` |
+| `labs/link-budget.tsx`, `land-scene.tsx` | `terrain/land` | `horizon.py` (places of the square), `api/terrain_data.py` (heights) |
+| `labs/link-budget.tsx` | `link-budget/analyze` | `link_budget.py`, `rain.py`, `horizon.py`, `ground_network.py`, `windows.py` |
 
 `windows.py` joins, overlaps and measures time windows. It knows nothing about orbits, so any module can use it.
 The ground-network answer holds every combination of the chosen stations, so switching a station off needs no new request.
@@ -173,10 +174,30 @@ Clicking the map of the best place changes the inputs and runs the exact calcula
 `Lab` keeps the previous result and hands it over with a list of changed inputs. `Compare` draws both side by side.
 It lives only in memory and is gone when the page closes.
 
-`api/satellite_data.py` is the only code that uses the internet at run time. It asks CelesTrak for the orbit data of
+Two files in `api` use the internet at run time, and only they do. `satellite_data.py` asks CelesTrak for the orbit data of
 one listed satellite, keeps the answer for two hours and hands plain mean elements to the scientific package.
 Only the catalogue number leaves the computer. When the request fails, the page says so and offers a satellite
 of the user's own, which needs no data. The browser never calls CelesTrak itself.
+
+`terrain_data.py` turns a place into a `Horizon`, a skyline with one angle per degree. Listed towns come from
+`astrodynamics/data/horizons.json`, written by `scripts/make_horizons.py`. Any other place is read from Terrain Tiles on
+Amazon S3, about 25 small PNG files, and only when the hills are switched on. The tile numbers show the area, not the
+person. Skylines of the last 64 places stay in memory and nothing is written to disk. The geometry is in `horizon.py`,
+which gets plain heights and knows nothing about files or tiles. The small PNG reader avoids an image library.
+
+**Heights in pictures.** The same map appears at two sizes, and `scripts/make_relief.py` writes both files.
+
+- *The whole Earth:* `frontend/public/textures/earth-heights.png`, 4096×2048 grey values with height = 8849 m × (g/255)².
+  The shader in `lib/globe-view.ts` follows each line of sight through this layer, so mountains hide what is behind them.
+  `space-scene.tsx` offers the scale of the mountains. The file loads only when an Earth is drawn large enough.
+- *Around a station:* `astrodynamics/data/lands.npz`, 161×161 points over 28 km for every listed town. Other places are read
+  from the tiles by `terrain_data.land_of`. `lib/land-view.ts` builds the surface and draws it with WebGL, true to scale, and
+  `land-scene.tsx` adds the camera, the path of the satellite and the skyline of the calculation.
+
+Both are pictures. No result depends on them; the hidden time comes from the skyline alone.
+
+`components/place-dialog.tsx` is the globe for choosing a place of one's own. `lib/places.ts` reads coordinates in the ways map
+apps write them. An own place travels in the inputs as `latitude,longitude,name`.
 
 ## Orbit gallery, mission replay and landing simulator — 2026-12-25
 

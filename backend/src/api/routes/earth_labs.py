@@ -1,15 +1,17 @@
 """Validated transport contracts for the Earth-orbit laboratories."""
 
 from datetime import UTC, datetime
+from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.satellite_data import current_elements
+from api.terrain_data import SEA, land_of, listed_ground_m, skyline_of
 from astrodynamics.earth_labs import EarthOrbit, analyze_earth_orbit
 from astrodynamics.ground_network import analyze_ground_network, find_next_site
 from astrodynamics.ground_tracks import GroundStation, analyze_ground_track
-from astrodynamics.link_budget import RadioLink, analyze_link
+from astrodynamics.link_budget import RadioLink, Surroundings, analyze_link
 from astrodynamics.satellite_passes import CircularOrbit, find_passes
 
 router = APIRouter(prefix="/api/v1", tags=["Earth-orbit laboratories"])
@@ -83,11 +85,27 @@ class NextSiteRequest(OrbitRequest):
     minimum_elevation_deg: float = Field(default=10, ge=0, le=89)
 
 
+class LinkStation(NetworkStation):
+    rain_mm_h: float = Field(default=0, ge=0, le=200)
+
+    def station(self):
+        values = self.model_dump(exclude={"name", "rain_mm_h"})
+        return self.name, GroundStation(**values)
+
+    def surroundings(self, hills: bool) -> Surroundings:
+        """``hills`` reads the height map, for places that are not listed from the internet."""
+        place = self.latitude_deg, self.longitude_deg
+        skyline = skyline_of(*place) if hills else None
+        ground = skyline.ground_m if skyline else listed_ground_m(*place)
+        return Surroundings(skyline, ground / 1000, self.rain_mm_h)
+
+
 class LinkBudgetRequest(OrbitRequest):
     """One satellite radio, and the same dish and receiver at every station."""
 
     duration_hours: float = Field(default=24, ge=0.1, le=72)
-    stations: list[NetworkStation] = Field(min_length=1, max_length=6)
+    stations: list[LinkStation] = Field(min_length=1, max_length=6)
+    hills: bool = False
     frequency_ghz: float = Field(default=2.25, ge=0.1, le=100)
     transmitter_power_w: float = Field(default=0.5, ge=1e-6, le=1e6)
     satellite_antenna_gain_dbi: float = Field(default=6, ge=-30, le=80)
@@ -99,9 +117,22 @@ class LinkBudgetRequest(OrbitRequest):
     data_rate_bps: float = Field(default=5e6, ge=0.01, le=1e12)
     required_ebn0_db: float = Field(default=4.5, ge=-1.59, le=40)
     required_margin_db: float = Field(default=3, ge=0, le=40)
+    antenna_aim: Literal["station", "down"] = "station"
+    aiming_error_deg: float = Field(default=0, ge=0, le=90)
+    bandwidth_mhz: float | None = Field(default=None, ge=1e-6, le=1e5)
+    coding: str | None = Field(default=None, max_length=20)
+    bits_per_symbol: float = Field(default=1, ge=0.01, le=12)
 
     def link(self):
         return RadioLink(**self.model_dump(include=set(RadioLink.__dataclass_fields__)))
+
+
+class LandRequest(BaseModel):
+    """A place on Earth. Places that are not listed are read from the internet."""
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+    latitude_deg: float = Field(ge=-90, le=90)
+    longitude_deg: float = Field(ge=-180, le=180)
 
 
 class PassRequest(BaseModel):
@@ -188,5 +219,22 @@ def next_site(request: NextSiteRequest):
 @router.post("/link-budget/analyze")
 def link_budget(request: LinkBudgetRequest):
     return analyze_link(
-        request.orbit(), [item.station() for item in request.stations], request.link()
+        request.orbit(),
+        [item.station() for item in request.stations],
+        request.link(),
+        [item.surroundings(request.hills) for item in request.stations],
     )
+
+
+@router.post("/terrain/land")
+def land(request: LandRequest):
+    """Heights (m above sea level) around a place, row by row from the north-west corner.
+
+    ``null`` marks the sea. The station stands in the middle of the square.
+    """
+    found = land_of(request.latitude_deg, request.longitude_deg)
+    rows = found.heights_m.tolist()
+    return {
+        "half_width_km": found.half_width_km,
+        "heights_m": [[None if height == SEA else height for height in row] for row in rows],
+    }
