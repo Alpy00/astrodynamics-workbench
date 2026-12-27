@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 
-import { CalculationWalkthrough } from "@/components/calculation-walkthrough";
+import { CalculationWalkthrough, type SymbolDefinition, type WalkthroughStep } from "@/components/calculation-walkthrough";
+import { MathText } from "@/components/math";
 import { ModulePage } from "@/components/module-page";
 
 /** The technical half of a page. The plain half lives in lib/labs.ts. */
 export interface LabGuide {
   lead: string; intro: string;
-  steps: { title: string; explanation: string; equation?: string; result: string }[];
-  symbols: { symbol: string; meaning: string }[];
+  steps: WalkthroughStep[];
+  symbols: SymbolDefinition[];
   limits?: string[];
   sources: [string, string][];
 }
@@ -15,9 +16,9 @@ export interface LabGuide {
 export function LabPage({ path, guide, children }: { path: string; guide: LabGuide; children: ReactNode }) {
   return (
     <ModulePage path={path} deeper={<>
-      <p className="deeper-lead">{guide.lead}</p>
+      <p className="deeper-lead"><MathText>{guide.lead}</MathText></p>
       <CalculationWalkthrough intro={guide.intro} steps={guide.steps} symbols={guide.symbols} />
-      {guide.limits ? <section><h3>What the model leaves out</h3><ul>{guide.limits.map((limit) => <li key={limit}>{limit}</li>)}</ul></section> : null}
+      {guide.limits ? <section><h3>What the model leaves out</h3><ul>{guide.limits.map((limit) => <li key={limit}><MathText>{limit}</MathText></li>)}</ul></section> : null}
       <Sources items={guide.sources} />
     </>}>{children}</ModulePage>
   );

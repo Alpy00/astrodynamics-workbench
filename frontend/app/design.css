@@ -204,10 +204,17 @@ svg .drawn-globe .globe-crater { fill: none; stroke: currentColor; stroke-opacit
 .walkthrough li h4::before { margin-right: 9px; color: var(--accent); content: counter(step); }
 .walkthrough li p { margin: 6px 0 0; color: var(--muted); }
 .walkthrough li .walkthrough-result strong { color: var(--ink); }
-.walkthrough-equation, .equation { padding: 16px 20px; border-radius: 8px; background: var(--surface-raised); color: var(--ink); font-family: "STIX Two Text", Cambria, Georgia, serif; font-size: 1.04rem; font-variant-ligatures: none; line-height: 1.75; overflow-x: auto; white-space: pre-line; }
+.equation { display: grid; padding: 18px 20px; gap: 16px; border-radius: 8px; background: var(--surface-raised); color: var(--ink); overflow-x: auto; overflow-y: hidden; }
+.equation .katex-display { margin: 0; text-align: left; }
+/* A long formula continues after = or +, a little further in. */
+.equation .katex-display > .katex { padding: 1px 0; text-align: left; white-space: normal; }
+.equation .katex-display > .katex > .katex-html { padding-left: 1.5em; text-indent: -1.5em; }
+.equation .katex-base { margin: 2px 0; text-indent: 0; }
+.deeper .katex { font-size: 1.08em; }
+.deeper .equation .katex { font-size: 1.14rem; }
 .symbols, .glance { display: grid; margin: 0; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 0 36px; }
 .symbols div, .glance div { display: grid; padding: 9px 0; grid-template-columns: 116px 1fr; gap: 14px; border-top: 1px solid var(--line); }
-.symbols dt { color: var(--accent); font-family: "STIX Two Text", Cambria, Georgia, serif; }
+.symbols dt { color: var(--accent); }
 .glance dt { color: var(--muted); }
 .symbols dd, .glance dd { margin: 0; }
 .method-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 26px 40px; }
@@ -321,6 +328,8 @@ svg .drawn-globe .globe-crater { fill: none; stroke: currentColor; stroke-opacit
   .module-band p { font-size: 1.1rem; }
   .deeper > summary { padding: 16px; gap: 12px; }
   .deeper-body { padding: 24px 16px 28px; gap: 32px; }
+  .equation { padding: 16px 14px; }
+  .deeper .equation .katex { font-size: 1.02rem; }
   .symbols div, .glance div { grid-template-columns: 96px 1fr; }
   .ruler-places { height: 44px; }
   .ruler-places small, .ruler-places > div:nth-child(even) { display: none; }

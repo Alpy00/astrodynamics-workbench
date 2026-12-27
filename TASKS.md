@@ -15,6 +15,8 @@
 
 ## Completed — 2026-12-27 (after 2.0.1, not released)
 
+- All 213 formula boxes under "Go deeper" are drawn as mathematics, with the same symbols in the sentences and the symbol lists.
+  On a phone a long formula continues on the next line.
 - Web version, open at <https://trajectarium.app>: exported pages, a calculation server with limits for
   visitors, a check script and a GitHub check of the container.
 - The own address `trajectarium.app`, from Name.com's offer in the GitHub Student Developer Pack.

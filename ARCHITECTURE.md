@@ -166,6 +166,10 @@ description. The header, home page, module index and page metadata all read it. 
 page the same order: coloured group band, plain words, the tool, then a closed **Go deeper** section with
 the derivation, symbols, limits and sources. `LabPage` fills that section from a `LabGuide`.
 
+`components/math.tsx` draws the formulas with KaTeX while the page is built. An `equation` is a list of LaTeX lines, and every
+sentence, symbol and limit of a guide may hold `$...$` maths. Write them with the `tex` tag of `lib/tex.ts`, so that backslashes
+need no escaping. Import `math.tsx` only from server components, otherwise KaTeX itself goes to the reader.
+
 `app/design.css` holds the colour tokens. A `data-group` attribute sets `--fill`, `--on-fill`, `--accent`
 and `--on-night` for everything inside it, so components never name a group's colour. `lib/glossary.ts`
 holds the meanings behind the "?" buttons. The product name lives in `lib/brand.ts`.

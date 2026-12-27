@@ -1,5 +1,18 @@
 # Architecture decision log
 
+## 2026-12-27 — Formulas are drawn as mathematics
+
+- **Why:** Formulas typed as text, such as `√(μ(2/r − 1/a))`, are hard to read. Fractions, roots and vectors need their usual
+  shape.
+- **How:** KaTeX 0.19.1 (MIT) draws every formula while the page is built. No maths code reaches the reader, only the drawn
+  formula, its fonts and MathML for screen readers. The fonts are part of the application, so it works without a connection.
+- **Mistakes stop the build:** An unknown command or a stray character is an error, never a broken formula on the page.
+- **One style:** Vectors are bold italic, matrices bold upright, words upright. The symbols in the sentences and in the list
+  below look the same as in the formula.
+- **Corrected on the way:** The launch equation is now a sum of vectors, `m dv/dt = T + D + m g`, because the old line with minus
+  signs held only for a vertical flight. The lowest point after launch is written `a(1 − e)`, because `p` is the pressure on that
+  page. The end of an orbit's life compares a height, not a radius, with 120 km. No calculation changed.
+
 ## 2026-12-27 — A web version: ready-made pages, one small calculation server, no accounts
 
 - **Two parts:** The pages are exported and served as files. Only calculations need a server. The pages stay reachable when the
