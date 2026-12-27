@@ -144,6 +144,24 @@ def test_one_visitor_cannot_take_everything():
     assert ask_together(service, [{"n": 9}], ["10.0.0.2"])[0].status_code == 200
 
 
+def test_a_used_up_allowance_still_gets_remembered_answers():
+    app, service = small_server(Limits(burst_s=1000))
+    known, new, visitor = {"a": 1}, {"a": 2}, "10.0.0.1"
+
+    def ask():
+        return ask_together(service, [known, new], [visitor] * 2)
+
+    assert ask_together(service, [known], [visitor])[0].status_code == 200
+    service.allowances.spend(visitor, 1500)
+    again, refused = ask()
+    assert (again.status_code, again.json()) == (200, known)
+    assert refused.status_code == 429
+    # Far behind, even a remembered answer has to wait.
+    service.allowances.spend(visitor, 1000)
+    assert [reply.status_code for reply in ask()] == [429, 429]
+    assert app.state.runs == 1
+
+
 def test_large_requests_are_refused():
     app, service = small_server(Limits(largest_request=50))
     replies = ask_together(service, [{"text": "x" * 100}])

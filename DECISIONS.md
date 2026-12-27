@@ -9,8 +9,11 @@
   request. Time is what the server runs out of.
 - **No accounts and nothing stored:** Addresses and answers are only in memory. No visitor statistics. The page says so.
 - **Off by default:** `PUBLIC_SERVICE` is unset for the desktop application and for a local start. They behave as before.
-- **Host:** Railway's free plan, chosen by the owner. It never sends a bill, and it stops when the monthly use is spent. Its
-  settings are described in words, because its configuration files are being retired. Nothing in the code depends on Railway.
+- **Host:** Railway, chosen by the owner, without a card: first the trial, then the free plan. So no bill can follow, and the
+  server stops when the use is spent. Its settings are described in words, because its configuration files are being retired.
+  Nothing in the code depends on Railway.
+- **Allowance after the first day:** 120 seconds instead of 60, because opening every module once takes about 90 seconds there.
+  Remembered answers cost almost nothing, so a used-up allowance does not hold them back.
 - **Name:** The owner keeps *Trajectarium* and adds the line *A spaceflight workbench* under it. It says what the site is and
   recalls the old name.
 

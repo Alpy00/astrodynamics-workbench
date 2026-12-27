@@ -250,7 +250,8 @@ Yayımlama yalnızca senin onayınla yapılır.
 
 ## 11. Sıradaki adım
 
-1. İnternet sürümü Railway'e konsun. Hazırlığı bitti, adımlar `docs/WEB_VERSION.md` içinde. Kendi adresi en sona kalsın.
-2. Sen ve birkaç öğrenci deneyin. Takıldığınız yerler düzelsin.
+1. İnternet sürümü yayında: <https://trajectarium.app>. Sen ve birkaç öğrenci deneyin. Takıldığınız
+   yerler düzelsin.
+2. Railway'deki deneme 26 Ocak 2027'de biter. Ondan önce ücretsiz plana geçilsin.
 3. İstersen GitHub deposunun adı da Trajectarium olsun.
 4. Sonraki konu 8. bölümden seçilsin.

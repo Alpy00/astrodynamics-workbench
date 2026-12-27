@@ -2,6 +2,9 @@
 
 *A spaceflight workbench. Formerly Astrodynamics Workbench.*
 
+**Try it in the browser: <https://trajectarium.app>** The calculation server is small and sleeps when nobody
+uses it, so the first result can take a moment. The downloads run on your own computer and need no server.
+
 Trajectarium has 35 modules in six groups. Each one starts with a question in plain words, shows a
 computed result in an interactive scene, and keeps the full maths one click away.
 
@@ -349,8 +352,8 @@ The maneuver-analysis contract and verification are in
 
 Calculations need a Python process with NumPy, SciPy, Astropy and lamberthub. The desktop downloads run it on your own computer.
 A web version has two parts: ready-made pages, which any static host can serve, and one small calculation server in a container.
-[docs/WEB_VERSION.md](docs/WEB_VERSION.md) describes both, the limits for visitors and the steps for Railway. It is prepared but
-not published.
+It runs on Railway at <https://trajectarium.app>.
+[docs/WEB_VERSION.md](docs/WEB_VERSION.md) describes both parts, the limits for visitors and the steps for Railway.
 
 For a server with Docker, use `docker compose -f docker-compose.production.yml up --build -d`.
 The production file keeps the API private inside Docker and exposes the frontend on

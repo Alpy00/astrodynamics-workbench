@@ -6,11 +6,11 @@ A transparent orbital-mechanics laboratory for undergraduate students and prelim
 studies, open to curious beginners. Version 1.0 contained twenty laboratories and Mission Builder. Version 2.0 has 35 modules. Their equations, units, frames,
 assumptions and step-by-step educational explanations remain inspectable.
 
-## Web version — prepared on 2026-12-27
+## Web version — open since 2026-12-27
 
 The same modules without a download: exported pages and one small calculation server with limits for visitors
-([docs/WEB_VERSION.md](docs/WEB_VERSION.md)). Prepared and tried on one computer, not published.
-Recommended next step: put it on Railway's free plan, check it there, then add an own address.
+([docs/WEB_VERSION.md](docs/WEB_VERSION.md)), on Railway at <https://trajectarium.app>.
+Recommended next step: let a few students use it, then add ready-made first answers.
 
 ## Version 2.0 — whole missions — 2026-12-26
 
@@ -183,9 +183,8 @@ Recommended next steps: join the launch from the Moon with docking, and add the 
 
 ## Deployment requirement
 
-The complete release runs locally. The web version needs a host for static pages and a host for one Python container. Neither is
-set up yet. The container has not been built on the development computer, which has no Docker. The workflow *Web version* builds
-and runs it on GitHub.
+The complete release runs locally. The web version uses Railway for the static pages and for one Python container. The workflow
+*Web version* builds and runs the same container on GitHub.
 
 ## Later research — outside the current release
 

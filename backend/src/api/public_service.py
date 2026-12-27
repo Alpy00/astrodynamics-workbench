@@ -25,7 +25,8 @@ class Limits:
     waiting: int = 16
     longest_wait_s: float = 45
     # A visitor may use this much calculation at once, and earns this share of the time back.
-    burst_s: float = 60
+    # Opening every module once takes about 90 s on a small shared processor.
+    burst_s: float = 120
     earned_per_s: float = 0.25
     least_charge_s: float = 0.02
     largest_request: int = 100_000
@@ -174,7 +175,8 @@ class PublicService:
         """Reply without calculating, from a remembered answer or because of the allowance."""
         known = self.answers.get(key)
         pause = self.allowances.pause_s(visitor)
-        if known is not None and pause == 0:
+        # It costs almost nothing, so it is refused only to a visitor who is far behind.
+        if known is not None and self.allowances.left_s(visitor) > -self.limits.burst_s:
             self.allowances.spend(visitor, 0)
             await _answer(send, 200, known)
             return True
