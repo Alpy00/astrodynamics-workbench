@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     """Runtime settings loaded from environment variables without global mutation."""
 
     cors_origins: str = "http://localhost:3000"
+    # On for the web version: limits, a queue and remembered answers (``api.public_service``).
+    public_service: bool = False
+    # Header in which the hosting service reports the address of the visitor.
+    visitor_address_header: str = "x-real-ip"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property

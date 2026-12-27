@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
+import { LateNotice } from "@/components/late-notice";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { BRAND, TAGLINE } from "@/lib/brand";
+import { BRAND, HOSTED, TAGLINE } from "@/lib/brand";
 
 import "@fontsource-variable/archivo/wdth.css";
 import "./globals.css";
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <SiteHeader />
         <main id="main-content">{children}</main>
         <SiteFooter />
+        {HOSTED ? <LateNotice /> : null}
       </body>
     </html>
   );

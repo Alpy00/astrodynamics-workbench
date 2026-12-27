@@ -2,11 +2,22 @@
 
 ## Now
 
+- Put the web version on Railway, following [docs/WEB_VERSION.md](docs/WEB_VERSION.md). Needs the owner's account and approval.
 - Let a few students try version 2.0. What stops them comes first.
 
 ## Next
 
-- Rename the GitHub repository to match the new name, Trajectarium.
+- An own address for the web version, once it works.
+- Ready-made first answers in the pages, so that a sleeping server does not delay the first view.
+- Rename the GitHub repository to match the new name, Trajectarium. Then update `DOWNLOADS` in `frontend/lib/brand.ts` and the
+  links in `README.md`.
+
+## Completed — 2026-12-27 (after 2.0.1, not released)
+
+- Web version: exported pages, a calculation server with limits for visitors, a check script and a GitHub check of the container.
+- The line "A spaceflight workbench" under the name, and a new picture for shared links with all six groups.
+- The bar at the top fits every window width again. Between 900 and 1290 pixels its buttons ran out of the window.
+- Sun, Earth and Moon asks for its positions at once. It used to wait four seconds when it was the first page opened.
 
 ## Completed — 2026-12-26 (2.0.1)
 

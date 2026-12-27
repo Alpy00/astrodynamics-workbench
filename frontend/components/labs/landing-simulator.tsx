@@ -82,6 +82,8 @@ function Flight({ setup, scenario, craft, approach, inView = true, onJudged }: {
   const [speed, setSpeed] = useState(1);
   const [trail, setTrail] = useState<[number, number][]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Time (s) an answer takes. It is short on this computer and longer from a server far away.
+  const lead = useRef(0);
   const controls = useRef({ throttle: 0, left: false, right: false, more: false, less: false, auto: false, speed: 1 });
   const sim = useRef<{ track: Step["track"]; clock: number; end: Step | null; busy: boolean; view: View | null; run: number; silence_s: number; helped_s: number; hidden: boolean; told: boolean }>({ track: [{ ...setup.state, throttle: 0 }], clock: 0, end: null, busy: false, view: null, run: 0, silence_s: 0, helped_s: 0, hidden: !inView, told: false });
 
@@ -140,8 +142,12 @@ function Flight({ setup, scenario, craft, approach, inView = true, onJudged }: {
       delete from.throttle;
       const hold = controls.current;
       sim.current.busy = true;
+      const asked = performance.now();
       const order = { state: from, vehicle: craft, throttle: hold.throttle, turn: Number(hold.right) - Number(hold.left), seconds, autopilot: hold.auto };
       (approach ? calculate<Step>("landing-simulator/shackleton/step", { ...order, ...approach, silence_s, helped_s }) : calculate<Step>("landing-simulator/step", order)).then((step) => {
+        // Follow the slowest recent answer at once, and faster ones gradually.
+        const lag = Math.min(1, (performance.now() - asked) / 1000);
+        lead.current = Math.max(lag, lead.current * 0.95 + lag * 0.05);
         if (run !== sim.current.run) return;
         // Keep a short tail so that drawing can look a little way back.
         sim.current.track = [...track.slice(-40), ...step.track.slice(1)];
@@ -167,7 +173,7 @@ function Flight({ setup, scenario, craft, approach, inView = true, onJudged }: {
       if (mode === "flying") {
         if (hold.more !== hold.less) throttleTo(hold.throttle + (hold.more ? 1 : -1) * elapsed * 0.75 + (hold.more && hold.throttle === 0 ? 0.04 : 0));
         current.clock = Math.min(last.elapsed_s, current.clock + elapsed * pace);
-        if (!current.end && !current.busy && last.elapsed_s - current.clock < 0.14 * pace) ask(0.15 * pace);
+        if (!current.end && !current.busy && last.elapsed_s - current.clock < Math.max(0.14, lead.current * 1.3) * pace) ask(Math.min(10, Math.max(0.15, lead.current * 1.3) * pace));
         if (current.end && !current.told && current.clock >= last.elapsed_s - 1e-6) { current.told = true; const judgement = current.end.challenge?.judgement; setEnding({ status: current.end.status, verdict: current.end.verdict, judgement }); setMode("done"); if (judgement) onJudged?.(judgement); }
       }
       const wanted = wantedView(here, setup.ground, width, height);

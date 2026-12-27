@@ -1,6 +1,7 @@
-# Future deployment path
+# Deployment on an own server
 
-Milestone 1 is intentionally local-first. A future low-cost Linux VPS deployment can use this path:
+The chosen way for the web version is a hosting service: see [docs/WEB_VERSION.md](../docs/WEB_VERSION.md). A low-cost Linux VPS
+stays possible with this path:
 
 1. Build immutable production frontend and backend images in GitHub Actions.
 2. Push versioned images to a container registry; avoid mutable `latest` in releases.

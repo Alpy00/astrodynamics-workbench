@@ -1,6 +1,6 @@
 # Trajectarium
 
-*Space flight you can try yourself. Formerly Astrodynamics Workbench.*
+*A spaceflight workbench. Formerly Astrodynamics Workbench.*
 
 Trajectarium has 35 modules in six groups. Each one starts with a question in plain words, shows a
 computed result in an interactive scene, and keeps the full maths one click away.
@@ -347,9 +347,10 @@ The maneuver-analysis contract and verification are in
 
 ## Hosting / production
 
-The frontend is Next.js; calculations require a separate Python process with NumPy, SciPy,
-Astropy and lamberthub. A static-only host or a JavaScript-only Worker cannot run this core.
-The desktop downloads run the backend locally. Hosting the browser version requires a Python-capable server.
+Calculations need a Python process with NumPy, SciPy, Astropy and lamberthub. The desktop downloads run it on your own computer.
+A web version has two parts: ready-made pages, which any static host can serve, and one small calculation server in a container.
+[docs/WEB_VERSION.md](docs/WEB_VERSION.md) describes both, the limits for visitors and the steps for Railway. It is prepared but
+not published.
 
 For a server with Docker, use `docker compose -f docker-compose.production.yml up --build -d`.
 The production file keeps the API private inside Docker and exposes the frontend on
@@ -359,8 +360,8 @@ same-origin /api/v1 endpoints. Authentication, a domain and TLS configuration de
 selected hosting environment and are not provisioned here.
 
 For local development, `frontend/.env.local` can override API_URL and SITE_URL; normally the
-built-in localhost defaults are sufficient. NEXT_PUBLIC_API_URL is an optional legacy override
-for direct browser-to-API calls; leave it unset for the same-origin proxy.
+built-in localhost defaults are sufficient. NEXT_PUBLIC_API_URL makes the browser ask the API directly. The web version uses
+it; leave it unset for the same-origin proxy.
 
 
 ## Build a desktop release

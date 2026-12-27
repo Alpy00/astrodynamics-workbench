@@ -1,5 +1,19 @@
 # Architecture decision log
 
+## 2026-12-27 — A web version: ready-made pages, one small calculation server, no accounts
+
+- **Two parts:** The pages are exported and served as files. Only calculations need a server. The pages stay reachable when the
+  server sleeps, and no second process has to run.
+- **Direct requests:** The browser asks the calculation server itself. The same-origin proxy stays for local use.
+- **Fair use by calculation time, not by number of requests:** A landing sends many tiny requests and a date scan sends one heavy
+  request. Time is what the server runs out of.
+- **No accounts and nothing stored:** Addresses and answers are only in memory. No visitor statistics. The page says so.
+- **Off by default:** `PUBLIC_SERVICE` is unset for the desktop application and for a local start. They behave as before.
+- **Host:** Railway's free plan, chosen by the owner. It never sends a bill, and it stops when the monthly use is spent. Its
+  settings are described in words, because its configuration files are being retired. Nothing in the code depends on Railway.
+- **Name:** The owner keeps *Trajectarium* and adds the line *A spaceflight workbench* under it. It says what the site is and
+  recalls the old name.
+
 ## 2026-12-26 — Mission Builder: requirements, three states, and a mission in the reader's own file
 
 - **Saving:** A mission is saved to a file on the reader's own computer and opened from there. No accounts, no database, nothing

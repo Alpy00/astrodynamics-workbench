@@ -1,3 +1,4 @@
+import { API_URL, HOSTED } from "@/lib/brand";
 import type { Judgement } from "@/lib/challenges";
 
 export type OptimizationMetric = "c3" | "departure_v_inf" | "arrival_v_inf";
@@ -234,17 +235,39 @@ export interface ManeuverAnalysis {
   assumptions: string[];
 }
 
+const WAKE_PAUSES_MS = [1000, 2000, 4000, 8000, 8000, 8000, 8000, 8000];
+/** Sent to the window with the number of answers that have been awaited for more than a few seconds. */
+export const LATE_EVENT = "trajectarium-late";
+let late = 0;
+const announce = (change: number) => {
+  late += change;
+  window.dispatchEvent(new CustomEvent<number>(LATE_EVENT, { detail: late }));
+};
+
 async function requestApi(url: string, options: RequestInit): Promise<Response> {
-  try {
-    const response = await fetch(url, { ...options, signal: AbortSignal.timeout(180000) });
-    if (response.status === 502 || response.status === 503) throw new Error("unavailable");
-    return response;
-  } catch {
-    throw new Error("The calculation service is unavailable or timed out. Restart Trajectarium and try again; for a large mission search, use a coarser grid.");
+  if (!HOSTED) return reach(url, options);
+  let told = false;
+  const timer = setTimeout(() => { told = true; announce(1); }, 4000);
+  try { return await reach(url, options); } finally {
+    clearTimeout(timer);
+    if (told) announce(-1);
   }
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
+async function reach(url: string, options: RequestInit): Promise<Response> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(180000) });
+      // A hosted 503 comes from our own queue and says so. A 502 comes from a server that is still starting.
+      if (response.status !== 502 && (HOSTED || response.status !== 503)) return response;
+    } catch (reason) {
+      if (HOSTED && reason instanceof DOMException && reason.name === "TimeoutError") throw new Error("This calculation took too long for the web version. Use a coarser grid, or the desktop application.");
+    }
+    if (!HOSTED) throw new Error("The calculation service is unavailable or timed out. Restart Trajectarium and try again; for a large mission search, use a coarser grid.");
+    if (attempt === WAKE_PAUSES_MS.length) throw new Error("The calculation server cannot be reached. Try again in a few minutes, or use the desktop application, which calculates on your own computer.");
+    await new Promise((resolve) => setTimeout(resolve, WAKE_PAUSES_MS[attempt]));
+  }
+}
 
 async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {

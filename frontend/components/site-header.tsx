@@ -9,7 +9,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { Guide } from "@/components/guide";
 import { LabArt } from "@/components/lab-art";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { BRAND } from "@/lib/brand";
+import { BRAND, TAGLINE } from "@/lib/brand";
 import { findModule, GROUPS, pathOf, type GroupId } from "@/lib/labs";
 
 export function SiteHeader() {
@@ -38,7 +38,7 @@ export function SiteHeader() {
   return <>
     <header className="bar" ref={bar}>
       <div className="bar-inner">
-        <Link href="/" className="brand" aria-label={`${BRAND} home`}><BrandMark />{BRAND}</Link>
+        <Link href="/" className="brand" aria-label={`${BRAND} home`}><BrandMark /><span>{BRAND}<small>{TAGLINE}</small></span></Link>
         <nav className="bar-groups" aria-label="Module groups">{GROUPS.map((group) => (
           <button type="button" key={group.id} data-group={group.id} data-current={group.id === current || undefined}
             aria-expanded={shown === group.id} aria-controls="module-panel" onClick={() => toggle(group.id)}>

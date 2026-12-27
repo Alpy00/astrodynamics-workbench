@@ -447,7 +447,7 @@ export function SunEarthMoonLab() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef({
     ms: 0, speed: 1, playing: true, live: true, view: "earth" as ViewName, trueScale: false,
-    loaded: null as Loaded | null, fetching: false, failedAt: 0, dirty: true,
+    loaded: null as Loaded | null, fetching: false, failedAt: -Infinity, dirty: true,
     // What is drawn eases towards what was asked for.
     cameras: structuredClone(DEFAULT_CAMERA), goals: structuredClone(DEFAULT_CAMERA),
   });

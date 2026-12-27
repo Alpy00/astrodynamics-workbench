@@ -250,6 +250,7 @@ Yayımlama yalnızca senin onayınla yapılır.
 
 ## 11. Sıradaki adım
 
-1. Sen ve birkaç öğrenci deneyin. Takıldığınız yerler düzelsin.
-2. İstersen GitHub deposunun adı da Trajectarium olsun.
-3. Sonraki konu 8. bölümden seçilsin.
+1. İnternet sürümü Railway'e konsun. Hazırlığı bitti, adımlar `docs/WEB_VERSION.md` içinde. Kendi adresi en sona kalsın.
+2. Sen ve birkaç öğrenci deneyin. Takıldığınız yerler düzelsin.
+3. İstersen GitHub deposunun adı da Trajectarium olsun.
+4. Sonraki konu 8. bölümden seçilsin.

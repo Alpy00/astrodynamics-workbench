@@ -326,12 +326,19 @@ plot sampling, and an API integration case.
 
 Advanced-laboratory coverage is listed in [docs/ADVANCED_LABS.md](docs/ADVANCED_LABS.md#checks).
 
-## Scaling and future deployment
+## Web version
 
-The first API is synchronous and bounded to 10,000 grid cells. A future service may move dense
-searches to a worker and cache results without changing the scientific package. Docker images can
-run behind a reverse proxy on a Linux VPS. Production should add HTTPS, explicit image tags,
-resource limits, structured logs, and automated deploy/rollback; no database is currently needed.
+`npm run build:site` exports the pages, as the desktop build does. With `NEXT_PUBLIC_API_URL` the browser asks the calculation
+server directly, so no Next.js process runs. `HOSTED` in `lib/brand.ts` follows that variable and switches on what only the web
+version needs: asking again while the server wakes up, the waiting note, the download link and the section about data.
+
+`create_app(settings)` in `api/main.py` assembles the API. With `PUBLIC_SERVICE=1` it adds `api/public_service.py` around the
+routes: an allowance of calculation time for each visitor, a queue and remembered answers. CORS stays outermost, so the browser can
+read a refusal. The scientific package and the routes know nothing about it. The state lives in the middleware object of one process
+and is gone after a restart. Setup and limits: [docs/WEB_VERSION.md](docs/WEB_VERSION.md).
+
+The API is synchronous and bounded to 10,000 grid cells. A future service may move dense searches to a worker without changing the
+scientific package. No database is needed.
 
 ## 2026-09-05 final laboratory pass
 
