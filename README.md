@@ -1,6 +1,6 @@
 # Trajectarium
 
-*A spaceflight workbench. Formerly Astrodynamics Workbench.*
+*A spaceflight workbench.*
 
 **Try it in the browser: <https://trajectarium.app>** The calculation server is small and sleeps when nobody
 uses it, so the first result can take a moment. The downloads run on your own computer and need no server.
