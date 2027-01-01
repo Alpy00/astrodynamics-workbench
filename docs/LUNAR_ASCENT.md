@@ -12,8 +12,8 @@
 3. **Coast** for half a lap to the highest point. A short burn there makes the orbit round.
 4. **Turn**, only when needed: a burn where the two planes cross changes the tilt.
 
-The launch direction comes from the site and the target tilt. An orbit can never be tilted less than the
-latitude of the site without a turn. If a ship already waits in orbit, its plane is fixed in space and the Moon
+The launch direction comes from the site and the target tilt. Without a turn the tilt
+lies between the latitude of the site and 180° minus that latitude. If a ship already waits in orbit, its plane is fixed in space and the Moon
 turns below it, so the site lies in that plane twice in 27.3 days. The page can wait for that moment or
 launch at once and show the price.
 

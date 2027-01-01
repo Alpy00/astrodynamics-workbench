@@ -79,7 +79,8 @@ def test_stardust_capsule():
 def test_a_smaller_step_gives_the_same_flight():
     coarse, fine = (fly(11, [5.5, 6, 8], 300, step_s=step) for step in (0.5, 0.05))
     assert np.allclose(coarse["load_g"].max(axis=0), fine["load_g"].max(axis=0), rtol=3e-4)
-    assert np.allclose(coarse["last"] * 0.5, fine["last"] * 0.05, atol=0.6)
+    ends = [flight["time_s"][flight["last"]] for flight in (coarse, fine)]
+    assert np.allclose(*ends, atol=0.6)
 
 
 def test_shallow_entry_is_gentler_but_takes_more_heat():

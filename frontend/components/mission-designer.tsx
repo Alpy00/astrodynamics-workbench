@@ -4,6 +4,7 @@ import { AlertCircle, ArrowDown, CheckCircle2, LoaderCircle, SlidersHorizontal }
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
+import { NumberInput } from "@/components/number-input";
 import Plot from "@/components/plot";
 import { TrajectoryView } from "@/components/trajectory-view";
 import {
@@ -70,9 +71,9 @@ function ResultsSummary({ result }: { result: MissionSearchResult }) {
   const field = result.optimization_metric === "c3" ? "c3_km2_s2" : result.optimization_metric === "departure_v_inf" ? "departure_v_inf_km_s" : "arrival_v_inf_km_s";
   const meta = metricMetadata[field];
   return <div className="summary-strip">
-    <div><span>Attempted</span><strong>{result.attempted_solution_count.toLocaleString()}</strong></div>
-    <div><span>Converged</span><strong>{result.successful_solution_count.toLocaleString()}</strong></div>
-    <div><span>Failed</span><strong>{result.failed_solution_count.toLocaleString()}</strong></div>
+    <div><span>Attempted</span><strong>{result.attempted_solution_count.toLocaleString("en-US")}</strong></div>
+    <div><span>Converged</span><strong>{result.successful_solution_count.toLocaleString("en-US")}</strong></div>
+    <div><span>Failed</span><strong>{result.failed_solution_count.toLocaleString("en-US")}</strong></div>
     <div className="summary-best"><span>Minimum {meta.label}</span><strong>{best ? `${best[field].toFixed(meta.decimals)} ${meta.unit}` : "—"}</strong></div>
     <div><span>Departure</span><strong>{best?.departure_date ?? "—"}</strong></div>
     <div><span>Flight time</span><strong>{best ? `${best.tof_days} days` : "—"}</strong></div>
@@ -86,7 +87,13 @@ interface PorkchopProps {
 }
 
 function PorkchopPlot({ result, selected, onSelect }: PorkchopProps) {
-  const [mode, setMode] = useState<PlotMode>("arrival");
+  // Arrival dates only line up in rows when the departure step is a multiple of the flight time step.
+  const inRows = useMemo(() => {
+    const [first, second] = result.grid.departure_dates.map((day) => Date.parse(day) / 86400000), [shortest, next] = result.grid.tof_days;
+    return second === undefined || (next !== undefined && (second - first) % (next - shortest) === 0);
+  }, [result]);
+  const [wanted, setMode] = useState<PlotMode>("arrival");
+  const mode: PlotMode = inRows ? wanted : "tof";
   const [metric, setMetric] = useState<MetricKey>("c3_km2_s2");
   const [autoScale, setAutoScale] = useState(true);
   const [manualMin, setManualMin] = useState(7);
@@ -110,9 +117,10 @@ function PorkchopPlot({ result, selected, onSelect }: PorkchopProps) {
     let z: (number | null)[][];
     let customdata: ((string | number)[] | null)[][];
 
+    const limit = Number.isNaN(maskThreshold) ? Infinity : maskThreshold;
     const visibleValue = (value: number | null): number | null => {
       if (value === null) return null;
-      return maskEnabled && value > maskThreshold ? null : value;
+      return maskEnabled && value > limit ? null : value;
     };
 
     if (mode === "arrival") {
@@ -157,8 +165,8 @@ function PorkchopPlot({ result, selected, onSelect }: PorkchopProps) {
         colorscale: "Cividis",
         colorbar: { title: { text: `${meta.label}<br>${meta.unit}` }, thickness: 12 },
         zauto: autoScale,
-        zmin: autoScale ? undefined : manualMin,
-        zmax: autoScale ? undefined : manualMax,
+        zmin: autoScale || Number.isNaN(manualMin) ? undefined : manualMin,
+        zmax: autoScale || Number.isNaN(manualMax) ? undefined : manualMax,
         hoverongaps: false,
       } as unknown as Plotly.Data,
     ];
@@ -175,7 +183,7 @@ function PorkchopPlot({ result, selected, onSelect }: PorkchopProps) {
           coloring: "none",
           showlabels: true,
           start: metric === "c3_km2_s2" ? 8 : undefined,
-          end: metric === "c3_km2_s2" ? Math.min(50, maskThreshold) : undefined,
+          end: metric === "c3_km2_s2" ? Math.min(50, limit) : undefined,
           size: metric === "c3_km2_s2" ? 2 : undefined,
         },
         line: { color: "rgba(240,246,248,.72)", width: 1 },
@@ -231,7 +239,7 @@ function PorkchopPlot({ result, selected, onSelect }: PorkchopProps) {
     <div>
       <div className="plot-controls">
         <label>Vertical axis
-          <select value={mode} onChange={(event) => setMode(event.target.value as PlotMode)}>
+          <select value={mode} disabled={!inRows} onChange={(event) => setMode(event.target.value as PlotMode)}>
             <option value="arrival">Arrival date</option>
             <option value="tof">Time of flight</option>
           </select>
@@ -245,11 +253,11 @@ function PorkchopPlot({ result, selected, onSelect }: PorkchopProps) {
         </label>
         <label className="check-control"><input type="checkbox" checked={autoScale} onChange={(event) => setAutoScale(event.target.checked)} /> Auto scale</label>
         {!autoScale ? <>
-          <label>Scale min<input type="number" step="0.5" value={manualMin} onChange={(event) => setManualMin(Number(event.target.value))} /></label>
-          <label>Scale max<input type="number" step="0.5" value={manualMax} onChange={(event) => setManualMax(Number(event.target.value))} /></label>
+          <label>Scale min<NumberInput step={0.5} value={manualMin} set={setManualMin} /></label>
+          <label>Scale max<NumberInput step={0.5} value={manualMax} set={setManualMax} /></label>
         </> : null}
         <label className="check-control"><input type="checkbox" checked={maskEnabled} onChange={(event) => setMaskEnabled(event.target.checked)} /> High-value mask</label>
-        {maskEnabled ? <label>Mask above<input type="number" step="1" value={maskThreshold} onChange={(event) => setMaskThreshold(Number(event.target.value))} /></label> : null}
+        {maskEnabled ? <label>Mask above<NumberInput step={1} value={maskThreshold} set={setMaskThreshold} /></label> : null}
         <label className="check-control"><input type="checkbox" checked={showContours} onChange={(event) => setShowContours(event.target.checked)} /> Contours</label>
         <label className="check-control"><input type="checkbox" checked={showGuides} onChange={(event) => setShowGuides(event.target.checked)} /> Lines of equal flight time</label>
       </div>
@@ -280,7 +288,7 @@ function PorkchopPlot({ result, selected, onSelect }: PorkchopProps) {
           if (candidate) onSelect(candidate);
         }}
       />
-      <p className="chart-note">Recommended C3 reference contours begin at 8 km²/s². Masking is applied only to the visualization; candidates remain available in the table.</p>
+      <p className="chart-note">{inRows ? "" : "With these steps the arrival dates do not line up in rows, so the map shows the flight time. "}Recommended C3 reference contours begin at 8 km²/s². Masking is applied only to the visualization; candidates remain available in the table.</p>
     </div>
   );
 }
@@ -320,7 +328,7 @@ function CandidateTable({ candidates, selected, onSelect, metric }: { metric: Mi
         </table>
       </div>
       <div className="pagination">
-        <span>Showing {sorted.length ? page * pageSize + 1 : 0}–{Math.min((page + 1) * pageSize, sorted.length)} of {sorted.length.toLocaleString()}</span>
+        <span>Showing {sorted.length ? page * pageSize + 1 : 0}–{Math.min((page + 1) * pageSize, sorted.length)} of {sorted.length.toLocaleString("en-US")}</span>
         <div><button type="button" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</button><span>{page + 1} / {pageCount}</span><button type="button" disabled={page >= pageCount - 1} onClick={() => setPage((value) => value + 1)}>Next</button></div>
       </div>
     </div>
@@ -348,10 +356,12 @@ export function MissionDesigner() {
   }, [selected]);
 
   function selectCandidate(candidate: Candidate) {
-    if (candidate.candidate_id === selected?.candidate_id) return;
+    if (candidate.candidate_id === selected?.candidate_id && (trajectory || trajectoryLoading)) return;
+    setError(null);
     setTrajectory(null);
     setTrajectoryLoading(true);
-    setSelected(candidate);
+    // A new object, so that the same candidate is asked for again after an error.
+    setSelected({ ...candidate });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -384,10 +394,10 @@ export function MissionDesigner() {
           <div className="form-grid">
             <label>Departure start<input type="date" min="1972-01-01" max="2099-12-31" value={request.departure_start_date} onChange={(event) => setRequest({ ...request, departure_start_date: event.target.value })} required /></label>
             <label>Departure end<input type="date" min="1972-01-01" max="2099-12-31" value={request.departure_end_date} onChange={(event) => setRequest({ ...request, departure_end_date: event.target.value })} required /></label>
-            <label>Shortest flight <span>days</span><input type="number" min="30" max="1500" value={request.minimum_tof_days} onChange={(event) => setRequest({ ...request, minimum_tof_days: Number(event.target.value) })} required /></label>
-            <label>Longest flight <span>days</span><input type="number" min="30" max="1500" value={request.maximum_tof_days} onChange={(event) => setRequest({ ...request, maximum_tof_days: Number(event.target.value) })} required /></label>
-            <label>Departure step <span>days</span><input type="number" min="1" max="90" value={request.departure_step_days} onChange={(event) => setRequest({ ...request, departure_step_days: Number(event.target.value) })} required /></label>
-            <label>Flight time step <span>days</span><input type="number" min="1" max="90" value={request.tof_step_days} onChange={(event) => setRequest({ ...request, tof_step_days: Number(event.target.value) })} required /></label>
+            <label>Shortest flight <span>days</span><NumberInput min={30} max={1500} step={1} value={request.minimum_tof_days} set={(next) => setRequest({ ...request, minimum_tof_days: next })} /></label>
+            <label>Longest flight <span>days</span><NumberInput min={30} max={1500} step={1} value={request.maximum_tof_days} set={(next) => setRequest({ ...request, maximum_tof_days: next })} /></label>
+            <label>Departure step <span>days</span><NumberInput min={1} max={90} step={1} value={request.departure_step_days} set={(next) => setRequest({ ...request, departure_step_days: next })} /></label>
+            <label>Flight time step <span>days</span><NumberInput min={1} max={90} step={1} value={request.tof_step_days} set={(next) => setRequest({ ...request, tof_step_days: next })} /></label>
             <label className="wide">Look for
               <select value={request.optimization_metric} onChange={(event) => setRequest({ ...request, optimization_metric: event.target.value as MissionSearchRequest["optimization_metric"] })}>
                 <option value="c3">The least launch energy (C3)</option><option value="departure_v_inf">The slowest departure (v∞)</option><option value="arrival_v_inf">The slowest arrival (v∞)</option>
@@ -420,6 +430,7 @@ export function MissionDesigner() {
             </Link>
           )}
           {trajectoryLoading ? <div className="trajectory-loading"><LoaderCircle className="spin" size={20} /> Sampling trajectory…</div> : null}
+          {selected && !trajectoryLoading && !trajectory ? <p>The path of this flight could not be loaded. <button type="button" className="button secondary" onClick={() => selectCandidate(selected)}>Try again</button></p> : null}
           {!trajectoryLoading && trajectory ? <TrajectoryView key={`${trajectory.departure_date}-${trajectory.tof_days}`} data={trajectory} /> : null}
         </section>
         <section className="diagnostics-grid">

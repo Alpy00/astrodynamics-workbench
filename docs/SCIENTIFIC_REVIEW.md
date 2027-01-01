@@ -114,7 +114,7 @@ A read-only comparison with JPL Horizons used Sun-centered geometric ICRF vector
 
 ## Model limits
 
-Astropy built-in Mars uses approximate PLAN94, not a selected JPL SPK kernel. Numerical trajectory closure measures solver consistency and must not be confused with ephemeris accuracy. Transfer C3 is departure v∞ squared; it is not parking-orbit injection Δv. Classical-element classification treats |e−1|≤1e-8 as parabolic and e<1e-10 as circular. COE and maneuver animations are geometric and are labelled accordingly. Hohmann/bi-elliptic models use circular endpoint orbits and instantaneous burns; no drag, J2, third bodies, finite thrust or uncertainty are included.
+Astropy built-in Mars uses approximate PLAN94, not a selected JPL SPK kernel. Numerical trajectory closure measures solver consistency and must not be confused with ephemeris accuracy. Transfer C3 is departure v∞ squared; it is not parking-orbit injection Δv. Classical-element classification treats |e−1|≤1e-8 as parabolic and e<1e-8 as circular. COE and maneuver animations are geometric and are labelled accordingly. Hohmann/bi-elliptic models use circular endpoint orbits and instantaneous burns; no drag, J2, third bodies, finite thrust or uncertainty are included.
 
 ## Primary sources
 

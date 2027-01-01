@@ -58,8 +58,12 @@ def test_averaged_rates_match_direct_integration(perigee, apogee):
     r, v = end.y[:3, -1], end.y[3:, -1]
     energy = v @ v / 2 - EARTH_MU / np.linalg.norm(r)
     a_end = -EARTH_MU / (2 * energy)
-    da, _ = averaged_rates(a, e, BETA, 1.0)
+    da, de = averaged_rates(a, e, BETA, 1.0)
     assert a_end - a == pytest.approx(da * turns * period, rel=0.02)
+    if e > 0.005:
+        momentum = np.linalg.norm(np.cross(r, v))
+        e_end = np.sqrt(1 - momentum**2 / (EARTH_MU * a_end))
+        assert e_end - e == pytest.approx(de * turns * period, rel=0.02)
 
 
 def test_apogee_burn_matches_vis_viva():
@@ -83,7 +87,7 @@ def test_disposal_burn_meets_the_rule():
     disposal = result["disposal"]
     assert disposal["lifetime_years"] <= 5.0
     assert disposal["lifetime_years"] > 4.9  # smallest burn, not an excessive one
-    assert 0 < disposal["delta_v_m_s"] < disposal["direct_deorbit_delta_v_m_s"]
+    assert 0 < disposal["delta_v_m_s"] < result["direct_deorbit"]["delta_v_m_s"]
     history = result["history"]
     assert history["perigee_km"][-1] == pytest.approx(120, abs=0.5)
     assert np.all(np.diff(history["apogee_km"]) <= 1e-6)

@@ -17,9 +17,11 @@ from astrodynamics.pointing import (
     multiply,
     plan_turn,
     rotate,
+    settling_s,
     simulate,
     turn_time_s,
     wheels_for_turn,
+    wheels_full_s,
 )
 
 DESIGN = PointingDesign()
@@ -153,9 +155,30 @@ def test_steady_torque_fills_the_wheels():
     # x keeps its direction in space. All of the push along it ends in one wheel.
     gained = 0.01 / 3**0.5 * 300
     assert flight["wheels"][-1].sum() == pytest.approx(3 * gained, rel=0.15)
-    assert analyze_pointing(pushed)["summary"]["wheels_full_h"] == pytest.approx(
-        4 / (0.01 / 3**0.5) / 3600, abs=0.01
-    )
+
+
+@pytest.mark.parametrize(("fill", "torque"), [(0, 0.01), (50, 0.004)])
+def test_filling_time_agrees_with_the_flight(fill, torque):
+    pushed = replace(DESIGN, wheel_fill_percent=fill, outside_torque_nm=torque)
+    flight = simulate(pushed, [], 900)
+    full = np.abs(flight["wheels"]).max(axis=1) >= 0.999 * pushed.wheel_momentum_nms
+    assert wheels_full_s(pushed) == pytest.approx(flight["time_s"][np.argmax(full)], rel=0.01)
+
+
+def test_momentum_along_the_path_does_not_fill_the_wheels():
+    """It wanders between two wheels once per lap. Only the third one keeps filling."""
+    for fill in (0, 70):
+        pushed = replace(DESIGN, wheel_fill_percent=fill, outside_torque_nm=1e-4)
+        assert wheels_full_s(pushed) == pytest.approx(pushed.wheel_momentum_nms / (1e-4 / 3**0.5))
+
+
+def test_too_much_damping_settles_more_slowly():
+    """The slower root of s² + 2ζωs + ω² decides."""
+    for damping in (0.5, 1.0, 1.5, 2.0):
+        design = replace(DESIGN, damping=damping)
+        natural = 2 * np.pi * design.strength_hz
+        slowest = np.abs(np.roots([1, 2 * damping * natural, natural**2]).real).min()
+        assert settling_s(design) == pytest.approx(3 / slowest)
 
 
 def test_ground_points_lie_on_the_earth_in_the_camera_direction():

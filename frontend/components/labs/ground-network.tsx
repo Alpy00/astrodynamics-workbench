@@ -106,7 +106,7 @@ function Headline({ data, network, active, tilt }: { data: Result; network: Netw
   const names = active.map((index) => short(data.stations[index].name));
   const find = (chosen: number[]) => data.networks.find((item) => item.stations.join() === chosen.join())!;
   if (!active.length) return <Takeaway tone="warn" title="Nobody is listening">Every station is switched off. Tick at least one of them below the picture.</Takeaway>;
-  if (!network.total_access_s) return <Takeaway tone="warn" title="The satellite never comes into view">An orbit tilted by {plain(tilt, 1)}° only passes between {plain(Math.min(tilt, 180 - tilt), 1)}° north and south. Tilt it more, raise it, or move the station closer to the equator.</Takeaway>;
+  if (!network.total_access_s) return <Takeaway tone="warn" title="The satellite never comes into view">An orbit tilted by {plain(tilt, 1)}° only passes between {plain(Math.min(tilt, 180 - tilt), 1)}° north and south. Tilt it more, raise it, move the station, or accept a lower angle above the horizon.</Takeaway>;
   const daily = `${plain(network.total_access_s / 60 / (data.duration_s / 86400))} minutes a day`;
   if (active.length === 1) return <Takeaway title={`${names[0]} alone hears nothing for up to ${span(network.longest_gap_s)}`}>
     In {period} the satellite rises above {names[0]} {data.stations[active[0]].passes.length} times, for {daily} in all. On all other laps the turning Earth has carried the station away from its path. A second station can fill that silence, if it stands in the right place.

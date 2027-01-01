@@ -267,11 +267,18 @@ def plan_docking(design: DockingDesign | None = None) -> dict:
         np.r_[hold, 0, push / 1000, 0], radius, n, np.linspace(0, period, 181)
     )[:, :3]
 
+    # A point behind the station stays put by itself. Below it the ship is too slow for its
+    # height, so the thrusters must carry 3n²·distance for as long as it waits.
+    hold_up = 3 * n**2 * design.near_m * NEAR_HOLD_S
+    waiting = [("Hold still below the station", hold_up, first["near"])]
+    if design.side == "behind":
+        waiting = []
     burns = [
         ("Start the climb", burn_1 * 1000, first["climb"]),
         ("Stop at the hold point", burn_2 * 1000, first["hold"]),
         ("Start the hop", float(np.linalg.norm(leave) * 1000), first["hop"]),
         ("Stop next to the station", float(np.linalg.norm(arrive) * 1000), first["near"]),
+        *waiting,
         ("Steer along the last line", control, first["final"]),
     ]
     total = sum(size for _, size, _ in burns)

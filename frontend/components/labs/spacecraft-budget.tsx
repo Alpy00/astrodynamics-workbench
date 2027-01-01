@@ -14,7 +14,7 @@ interface Size { width: number; height: number; span: number; mirror: number; an
 interface Settled {
   converged: true; total_kg: number; dry_kg: number; parts: Part[]; loads: Load[]; load_w: number; extra_per_kg: number | null;
   changes: { input: string; change: string; added_kg: number | null }[];
-  antenna_study: { antenna_m: number[]; total_kg: (number | null)[]; radio_w: number[] };
+  antenna_study: { antenna_m: number[]; total_kg: (number | null)[]; radio_w: (number | null)[] };
   camera: { detail_m: number };
   radio: { rate_mbit_s: number; transmitter_w: number; gain_dbi: number; half_beam_deg: number; distance_km: number; antenna_kg: number };
   power: { array_m2: number; battery_wh: number; shadow_min: number; lap_min: number };
@@ -67,7 +67,7 @@ function Scene({ now, before }: { now: Settled; before: Settled | null }) {
   }, [size, changed]);
   return <section className="stage">
     <header><h2>{changed ? "Before and now" : "Your satellite"}</h2></header>
-    <SpaceScene key={changed ? "two" : "one"} label="The satellite next to a person" unit="m" azimuth={-24} elevation={9} fit={fit} centerOnBody={false} movers={movers} markers={markers}
+    <SpaceScene key={changed ? "two" : "one"} label="The satellite next to a person" azimuth={-24} elevation={9} fit={fit} centerOnBody={false} movers={movers} markers={markers}
       overlay={<><div><small>Weight</small><strong>{kilo(now.total_kg)}</strong></div><div><small>Body</small><strong>{plain(size.width, 2)} × {plain(size.height, 2)} m</strong></div><div><small>Wing tip to wing tip</small><strong>{plain(size.span, 1)} m</strong></div></>}
       note="Drawn from the calculated sizes, true to scale. The camera and the antenna look down." />
   </section>;

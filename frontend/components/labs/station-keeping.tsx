@@ -5,7 +5,7 @@ import { type FormEvent, useMemo, useState } from "react";
 
 import { ChartPanel, Stats, Takeaway } from "@/components/lab";
 import { format, Histogram, LineChart } from "@/components/line-chart";
-import { SpaceScene } from "@/components/space-scene";
+import { EARTH_AT_MINUS_X, SpaceScene } from "@/components/space-scene";
 import { calculate } from "@/lib/api";
 
 interface Result {
@@ -59,7 +59,7 @@ function Outcome({ data }: { data: Result }) {
     <section className="stage">
       <header><h2>One trial, seen from the Moon</h2></header>
       <SpaceScene label="Station-keeping trial around the Moon in the rotating frame" frame={0} tall azimuth={-30} elevation={18} centerOnBody={false} fit={data.reference_km}
-        body={{ name: "Moon", radius: 1737.4, texture: "moon", minimum: 4 }}
+        body={{ name: "Moon", radius: 1737.4, texture: "moon", minimum: 4, rotation: EARTH_AT_MINUS_X }}
         tracks={[{ name: "Reference orbit", points: data.reference_km, color: "#8f9a8c", width: 1, dash: [4, 4] }, { name: "Flown path", points: data.sample.path_km, color: ORBIT, width: 1.4 }]}
         markers={markers} note="Each orange diamond is a correction burn. The flown path stays on the reference orbit within a few kilometres." />
     </section>

@@ -18,6 +18,7 @@ from astrodynamics.sun_earth_moon import (
     SkyRequest,
     _lat_lon,
     analyze_sun_earth_moon,
+    barycentric_km,
     body_to_frame,
     days,
     earth_orientation,
@@ -127,8 +128,12 @@ def test_moon_lighting_libration_and_range_match_horizons(
     # Libration is the sub-Earth point on the Moon: within 0.02 degrees of Horizons.
     assert (libration["lon_deg"][0] - sub_lon + 180) % 360 - 180 == pytest.approx(0, abs=0.02)
     assert libration["lat_deg"][0] == pytest.approx(sub_lat, abs=0.02)
-    # The built-in lunar theory (moon98) is good to tens of kilometres.
-    assert result["earth_moon_km"][0] == pytest.approx(range_au * AU_KM, abs=60)
+    # Horizons gives the way of the light: from the Moon a moment ago to the Earth now.
+    light_s = range_au * AU_KM / LIGHT_KM_S
+    earlier = parse_epoch(iso) - days(light_s / 86400)
+    path = barycentric_km("moon", earlier) - barycentric_km("earth", parse_epoch(iso))
+    # The worst case of the lunar theory (moon98) is 32 km. At these moments it is within 4 km.
+    assert np.linalg.norm(path) == pytest.approx(range_au * AU_KM, abs=4)
 
 
 @pytest.mark.parametrize(

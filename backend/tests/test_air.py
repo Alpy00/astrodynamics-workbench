@@ -11,6 +11,24 @@ PUBLISHED = {
 }  # fmt: skip
 
 
+# Pressure (Pa), temperature (K) and molar mass (kg/kmol) from other columns of the same source.
+ABOVE_THE_LAYERS = {
+    90: (1.8435e-1, 186.867, 28.906), 95: (7.5775e-2, 188.418, 28.734),
+    100: (3.2012e-2, 195.081, 28.400), 105: (1.4423e-2, 208.835, 27.881),
+    110: (7.1493e-3, 240.000, 27.267), 115: (4.0037e-3, 300.000, 26.681),
+    120: (2.5366e-3, 360.000, 26.205), 130: (1.2503e-3, 469.268, 25.437),
+    140: (7.2029e-4, 559.627, 24.753), 150: (4.5422e-4, 634.392, 24.100),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("height", ABOVE_THE_LAYERS)
+def test_density_above_the_layers_follows_the_gas_law(height):
+    """Above 86 km the code holds the table itself, so the gas law is the independent check."""
+    pressure, temperature, molar_mass = ABOVE_THE_LAYERS[height]
+    density = pressure * molar_mass / (8314.32 * temperature)
+    assert air_density(height) == pytest.approx(density, rel=1.1e-2)
+
+
 @pytest.mark.parametrize("height", PUBLISHED)
 def test_density_matches_the_published_table(height):
     assert air_density(height) == pytest.approx(PUBLISHED[height], rel=6e-4)

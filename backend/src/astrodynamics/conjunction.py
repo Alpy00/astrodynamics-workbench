@@ -30,12 +30,13 @@ from math import factorial
 import numpy as np
 from astropy.time import TimeDelta
 from scipy.optimize import brentq
+from scipy.special import ndtr
 
 from astrodynamics.earth_labs import EARTH_MU, EARTH_RADIUS, parse_epoch
 from astrodynamics.exceptions import ValidationError
 from astrodynamics.kepler import propagate_universal, transition_matrices
 
-RADIAL_NODES, ANGULAR_NODES = 16, 48
+STRIP_NODES = 32
 SCREEN_STEP_S = 10.0
 SCREEN_LIMIT_KM = 25.0
 LEAD_HOURS = np.linspace(0.25, 36.0, 72)
@@ -43,6 +44,7 @@ DELTA_V_GRID_M_S = np.geomspace(1e-4, 2.0, 81)
 BISECTIONS = 30
 LISTED_APPROACH_KM = 5.0
 SCALES = np.geomspace(0.05, 20.0, 121)
+AFTER_BURN_WINDOW_S = 600.0  # a burn of up to 2 m/s moves the encounter by minutes at most
 APPROACH_WINDOW_S = 600.0
 SCENE_MINUTES = 100.0
 
@@ -174,30 +176,56 @@ def covariance_eci(state, sigma_m):
     return basis.T @ np.diag((np.asarray(sigma_m) / 1000) ** 2) @ basis
 
 
-def _nodes():
-    radial, weights = np.polynomial.legendre.leggauss(RADIAL_NODES)
-    angle = np.linspace(0, 2 * np.pi, ANGULAR_NODES, endpoint=False)
-    return (radial + 1) / 2, weights / 2, angle
-
-
 def collision_probability(miss, covariance, radius):
     """Foster Pc: a 2-D Gaussian centred on ``miss`` integrated over a disc of ``radius``.
 
     ``miss`` is (..., 2) and ``covariance`` (2, 2), in one length unit with ``radius``.
-    Gauss-Legendre in radius and uniform nodes in angle (exact for periodic integrands).
+    The disc is cut into strips across the long axis of the covariance. The normal
+    distribution function gives the share inside each strip exactly, and Gauss-Legendre adds
+    the strips up. The sum is split where the integrand changes quickly, so the result stays
+    correct when the errors are much smaller than the disc.
     """
     miss = np.asarray(miss, dtype=float)
-    s, w, angle = _nodes()
-    rho = radius * s
-    points = np.stack(
-        (np.outer(rho, np.cos(angle)), np.outer(rho, np.sin(angle))), axis=-1
-    ).reshape(-1, 2)
-    weights = (np.outer(w * rho, np.full(len(angle), 2 * np.pi / len(angle))) * radius).ravel()
-    inverse = np.linalg.inv(covariance)
-    norm = 1 / (2 * np.pi * np.sqrt(np.linalg.det(covariance)))
-    offset = points[None, :, :] - miss.reshape(-1, 1, 2)
-    exponent = -0.5 * np.einsum("npi,ij,npj->np", offset, inverse, offset)
-    return (norm * np.exp(exponent) @ weights).reshape(miss.shape[:-1])
+    values, axes = np.linalg.eigh(covariance)
+    short, long = np.sqrt(values)
+    local = np.abs(miss.reshape(-1, 2) @ axes)  # the disc is symmetric, so signs do not matter
+    y, x = local[:, 0], local[:, 1]
+    # Strips lie at radius·sin(angle) and have the half length radius·cos(angle).
+    low = np.arcsin(np.clip((np.minimum(x, radius) - 10 * long) / radius, -1, 1))
+    high = np.arcsin(np.clip((x + 10 * long) / radius, -1, 1))
+    edges = [np.arccos(np.clip((y + k * short) / radius, 0, 1)) for k in (-8, 0, 8)]
+    centre = np.arcsin(np.clip(x / radius, -1, 1))
+    cuts = np.stack([low, high, centre, *edges, *(-edge for edge in edges)], axis=1)
+    cuts = np.sort(np.clip(cuts, low[:, None], high[:, None]), axis=1)
+    nodes, weights = np.polynomial.legendre.leggauss(STRIP_NODES)
+    half = np.diff(cuts, axis=1)[:, :, None] / 2
+    angle = cuts[:, :-1, None] + half * (nodes + 1)
+    reach = radius * np.cos(angle)
+    offset = (radius * np.sin(angle) - x[:, None, None]) / long
+    y = y[:, None, None]
+    inside = ndtr((reach - y) / short) - ndtr((-reach - y) / short)
+    strips = np.exp(-(offset**2) / 2) / (np.sqrt(2 * np.pi) * long) * inside * reach
+    total = np.sum(strips * half * weights, axis=(1, 2))
+    return np.minimum(total, 1.0).reshape(miss.shape[:-1])
+
+
+def dilution_curve(miss, covariance, radius):
+    """Pc (and its highest value) when every position error is ``k`` times the stated one.
+
+    The range 0.05 to 20 is widened when the highest value lies outside it.
+    """
+    low, high = SCALES[0], SCALES[-1]
+    distance = float(np.sqrt(miss @ np.linalg.solve(covariance, miss)))  # in sigmas
+    worst = np.sqrt(np.linalg.eigvalsh(covariance)[-1])
+    if np.linalg.norm(miss) < radius:
+        low = min(low, max((radius - np.linalg.norm(miss)) / (8 * worst), 1e-5))
+    else:
+        low, high = min(low, distance / 5), max(high, 3 * distance)
+    ratio = np.log(SCALES[-1] / SCALES[0]) / (len(SCALES) - 1)
+    scales = np.geomspace(low, high, round(float(np.log(high / low) / ratio)) + 1)
+    # Each k has its own covariance. Scaling the lengths by 1/k instead gives the same value.
+    pc = np.array([float(collision_probability(miss / k, covariance, radius / k)) for k in scales])
+    return scales, pc
 
 
 def chan_probability(miss, covariance, radius, terms=40):
@@ -243,8 +271,11 @@ def required_delta_v(miss, gains, covariance, radius, threshold):
     return best
 
 
-def find_tca(primary0, secondary0, start_s, end_s):
-    """Closest approaches (s, km) between ``start_s`` and ``end_s`` from the epoch states."""
+def find_tca(primary0, secondary0, start_s, end_s, limit_km=SCREEN_LIMIT_KM):
+    """Closest approaches (s, km) between ``start_s`` and ``end_s`` from the epoch states.
+
+    Approaches farther apart than ``limit_km`` are left out.
+    """
     times = np.arange(start_s, end_s + SCREEN_STEP_S, SCREEN_STEP_S)
     a = propagate_universal(np.repeat(primary0[None], len(times), 0), times, EARTH_MU)
     b = propagate_universal(np.repeat(secondary0[None], len(times), 0), times, EARTH_MU)
@@ -261,7 +292,7 @@ def find_tca(primary0, secondary0, start_s, end_s):
         p = propagate_universal(primary0, t, EARTH_MU)[0]
         s = propagate_universal(secondary0, t, EARTH_MU)[0]
         distance = float(np.linalg.norm(s[:3] - p[:3]))
-        if distance < SCREEN_LIMIT_KM:
+        if distance < limit_km:
             found.append((t, distance, p, s))
     return found
 
@@ -359,8 +390,7 @@ def _assess(design: ConjunctionDesign):
     radius = design.hard_body_radius_m / 1000
     pc = float(collision_probability(miss, covariance, radius))
     chan = chan_probability(miss, covariance, radius)
-    # Pc for scaled covariances k²C needs one call per k (the covariance differs).
-    scaled = np.array([collision_probability(miss, covariance * k**2, radius) for k in SCALES])
+    scales, scaled = dilution_curve(miss, covariance, radius)
     # Manoeuvre sensitivities: relative miss change per m/s at each lead time.
     leads = np.unique(np.r_[LEAD_HOURS, design.lead_hours])
     burn_times = t_tca - leads * 3600
@@ -395,8 +425,9 @@ def _assess(design: ConjunctionDesign):
         after = find_tca(
             propagate_universal(moved, -(t_tca - lead_s), EARTH_MU)[0],
             secondary0,
-            t_tca - lead_s,
-            t_tca + 3 * 3600,
+            t_tca - min(lead_s, AFTER_BURN_WINDOW_S),
+            t_tca + AFTER_BURN_WINDOW_S,
+            limit_km=np.inf,  # the same encounter, however far the burn has opened it
         )
         new_t, new_distance, new_p, new_s = min(after, key=lambda item: abs(item[0] - t_tca))
         new_miss, new_cov, _, _ = _project(new_p, new_s, design)
@@ -456,10 +487,10 @@ def _assess(design: ConjunctionDesign):
         "pc_threshold": design.pc_threshold,
         "action_needed": pc > design.pc_threshold,
         "dilution": {
-            "scale": _round(SCALES, 4),
+            "scale": [float(f"{value:.5g}") for value in scales],
             "pc": [float(value) for value in scaled],
             "max_pc": float(np.max(scaled)),
-            "scale_at_max": round(float(SCALES[int(np.argmax(scaled))]), 3),
+            "scale_at_max": float(f"{scales[int(np.argmax(scaled))]:.4g}"),
         },
         "maneuver": {
             "lead_hours": _round(leads, 3),
@@ -509,6 +540,8 @@ def assess_conjunction(design: ConjunctionDesign | None = None) -> dict:
     result["notices"] = [
         "Constructed encounter for study: both objects follow two-body circular orbits. Real "
         "screening uses tracking data and a full force model.",
+        "Both orbits have the same size and never drift here, so the pair meets again every half "
+        "lap. Real orbits drift apart.",
         "Pc uses the short-encounter (linear relative motion) assumption and Gaussian position "
         "errors, combined by addition.",
         "The burn is sized with the linear transition matrix and checked with exact two-body "

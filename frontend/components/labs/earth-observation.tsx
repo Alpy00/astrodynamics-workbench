@@ -26,7 +26,7 @@ export interface ObservationResult extends LabResultBase {
   memory: { time_s: number[]; level_gbit: number[]; made_gbit: number; delivered_gbit: number; stored_gbit: number; lost_gbit: number; made_gbit_day: number; room_gbit_day: number; full_share: number };
   stations: { name: string; contact_minutes_per_day: number }[]; place_km: number[];
   looks: Study & { look_deg: number[] }; heights: Study & { height_km: number[]; detail_m: number[] };
-  earth_radius_km: number; epoch_utc: string;
+  earth_radius_km: number; epoch_utc: string; first_day: string;
 }
 
 const REACH = "#7cc4ee", PATH = "#cfec92", SHOT = "#ffd36b";
@@ -35,7 +35,8 @@ const ORDER: State[] = ["delivered", "taken", "lost", "night"];
 const hour = (value: number) => `${String(Math.floor(value)).padStart(2, "0")}:${String(Math.floor(value % 1 * 60)).padStart(2, "0")}`;
 const metres = (value: number) => value < 10 ? `${plain(value, value < 1 ? 2 : 1)} m` : `${plain(value)} m`;
 const place = (values: LabValues) => short(locate(String(values.place)).name);
-const dayName = (epoch: string, index: number) => day(new Date(Date.parse(epoch) + index * 86400000).toISOString());
+/** Date of a solar day at the place, counted from the day of the start. */
+const dayName = (first: string, index: number) => day(new Date(Date.parse(first) + index * 86400000).toISOString());
 
 export function PicturePass({ data, chance, name }: { data: ObservationResult; chance: Chance; name: string }) {
   const geometry = chance.geometry!, { place_km: site, earth_radius_km: radius } = data;
@@ -83,7 +84,7 @@ function Calendar({ data, chosen, choose }: { data: ObservationResult; chosen: n
   const used = [...ORDER, "none" as const].filter((state) => cells.some((cell) => (cell.best?.chance.state ?? "none") === state));
   return <ChartPanel title="Day by day" note={`Days follow the Sun at the place. ${plain(data.summary.chances_in_daylight)} of ${plain(data.summary.chances)} chances are in daylight.`}>
     <div className="day-grid">{cells.map(({ index, best }) => {
-      const state = best?.chance.state ?? "none", label = `${dayName(data.epoch_utc, index)}: ${STATES[state]}`;
+      const state = best?.chance.state ?? "none", label = `${dayName(data.first_day, index)}: ${STATES[state]}`;
       const inner = <><b>{index + 1}</b></>;
       return best?.chance.geometry ? <button key={index} type="button" data-state={state} aria-pressed={best.at === chosen} aria-label={label} title={label} onClick={() => choose(best.at)}>{inner}</button> : <span key={index} data-state={state} title={label} role="img" aria-label={label}>{inner}</span>;
     })}</div>
@@ -158,7 +159,7 @@ function Results({ data, values, change, before }: { data: ObservationResult; va
       { label: "Data lost", was: before.result.memory.lost_gbit / before.result.memory.made_gbit * 100, now: memory.lost_gbit / memory.made_gbit * 100, show: (value) => `${plain(value)}%`, more: "worse" },
     ]} /> : null}
     <section className="stage">
-      <header><h2>{current ? `${dayName(data.epoch_utc, current.chance.day)}, ${hour(current.chance.solar_hour)} by the Sun` : `No daylight pass of ${name}`}</h2>
+      <header><h2>{current ? `${dayName(data.first_day, current.chance.day)}, ${hour(current.chance.solar_hour)} by the Sun` : `No daylight pass of ${name}`}</h2>
         {open.length > 1 ? <div className="picture-steps"><button type="button" onClick={() => setPicked(Math.max(0, at - 1))} disabled={at === 0} aria-label="Picture before"><ChevronLeft size={18} /></button><span>Picture {at + 1} of {open.length}</span><button type="button" onClick={() => setPicked(Math.min(open.length - 1, at + 1))} disabled={at === open.length - 1} aria-label="Next picture"><ChevronRight size={18} /></button></div> : null}
       </header>
       {current ? <PicturePass key={current.chance.time_s} data={data} chance={current.chance} name={name} /> : <p className="stage-message">There is nothing to show. Change the height, the side look or the crossing time.</p>}

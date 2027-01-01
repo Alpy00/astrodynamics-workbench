@@ -48,6 +48,7 @@ STATIONS = {
     "hartebeesthoek": ("Hartebeesthoek, South Africa", -25.887, 27.707, 1.42),
     "santiago": ("Santiago, Chile", -33.151, -70.667, 0.72),
 }
+UNKNOWN_KM = 1000.0  # a 1-sigma error beyond this is no longer a linear error
 MAX_ITERATIONS = 20
 CONVERGED_KM = 1e-7
 PREDICTION_SAMPLES = 961
@@ -350,7 +351,7 @@ def _estimate(design: TrackingDesign):
 
     def fit(x, subset, history):
         """Levenberg-Marquardt (damped Gauss-Newton) on the measurements in ``subset``."""
-        information = None
+        root = None
         damping = 1e-6
         for _ in range(MAX_ITERATIONS):
             states, b = linearize(x, subset)
@@ -363,14 +364,16 @@ def _estimate(design: TrackingDesign):
             # Scale columns so position and velocity partials are comparable before solving.
             scale = np.linalg.norm(a, axis=0)
             scaled = a / scale
-            singular = np.linalg.svd(scaled, compute_uv=False)
+            _, singular, rows = np.linalg.svd(scaled, full_matrices=False)
             if singular[-1] < 1e-12 * singular[0]:
                 raise ValidationError(
                     "The tracking cannot determine all six orbit elements. Add another "
                     "station, add range rate or track longer."
                 )
             normal = scaled.T @ scaled
-            information = (normal, scale)
+            # A square root of the covariance: root @ root.T. It keeps every variance positive,
+            # also when a short arc leaves the normal matrix too ill-conditioned to invert.
+            root = rows.T / singular / scale[:, None]
             gradient = scaled.T @ b
             # Levenberg-Marquardt: raise the damping until a step lowers the residual.
             accepted = False
@@ -388,7 +391,7 @@ def _estimate(design: TrackingDesign):
             x = x + step
             if max(np.linalg.norm(step[:3]), np.linalg.norm(step[3:]) * 1e3) < CONVERGED_KM:
                 break
-        return x, information
+        return x, root
 
     # Grow the arc pass by pass: a short arc keeps the first fit nearly linear.
     ends = sorted({row["end_h"] * 3600 for row in passes})
@@ -401,7 +404,7 @@ def _estimate(design: TrackingDesign):
         if subset.sum() < 6:
             continue
         try:
-            x, information = fit(x, subset, history)
+            x, root = fit(x, subset, history)
         except ValidationError:
             # An early arc can be too short to fix all six elements; only the full arc must.
             if end == arcs[-1]:
@@ -411,12 +414,16 @@ def _estimate(design: TrackingDesign):
     states = propagate_universal(np.repeat(x[None], len(times), 0), times, EARTH_MU)
     distance, rate, _, _ = observe(states, position, velocity)
     final = data[:, 3] - np.where(kinds == 0, distance, rate)
-    normal, scale = information
-    covariance = np.linalg.inv(normal) / np.outer(scale, scale)
-    if history[-1] > 1e4 or not np.all(np.isfinite(covariance)):
+    if history[-1] > 1e4 or not np.all(np.isfinite(root)):
         raise ValidationError(
             "The fit did not converge from this first guess with this tracking. Reduce the "
             "first-guess error, add a station or track longer."
+        )
+    if np.linalg.norm(root[:3]) > UNKNOWN_KM:
+        raise ValidationError(
+            f"{len(data)} measurements in {len(passes)} "
+            f"{'pass' if len(passes) == 1 else 'passes'} do not fix the orbit: many different "
+            "orbits fit them equally well. Track longer or add a station."
         )
     basis = rtn(true0)
     error = x - true0
@@ -430,8 +437,7 @@ def _estimate(design: TrackingDesign):
     actual = []
     for k in range(len(future)):
         b = rtn(predicted_states[k])
-        p = phi[k][:3] @ covariance @ phi[k][:3].T
-        sigma.append(np.sqrt(np.diag(b @ p @ b.T)) * 1000)
+        sigma.append(np.linalg.norm(b @ phi[k][:3] @ root, axis=1) * 1000)
         actual.append(b @ (predicted_states[k, :3] - true_future[k, :3]) * 1000)
     sigma, actual = np.array(sigma), np.array(actual)
     fitted = propagate_universal(np.repeat(x[None], len(times), 0), times, EARTH_MU)
@@ -451,8 +457,8 @@ def _estimate(design: TrackingDesign):
         transition_matrices(start, moments, EARTH_MU),
         propagate_universal(start, moments, EARTH_MU),
     )
-    epoch_sigma = np.sqrt(np.diag(basis @ covariance[:3, :3] @ basis.T)) * 1000
-    epoch_sigma_v = np.sqrt(np.diag(basis @ covariance[3:, 3:] @ basis.T)) * 1e6
+    epoch_sigma = np.linalg.norm(basis @ root[:3], axis=1) * 1000
+    epoch_sigma_v = np.linalg.norm(basis @ root[3:], axis=1) * 1e6
     names = [STATIONS[key][0] for key in design.stations]
     scale = np.where(kinds == 0, 1000.0, 1e6)
     normalized = final * weights

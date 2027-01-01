@@ -452,6 +452,7 @@ def _replay_apollo():
             "change to its speed makes the rounded numbers fit together.",
             "Rows marked as input were used to fit the path. The others were not, so they are "
             "real tests.",
+            "Our path reaches the Moon in a plane about 3° away from the published one.",
             "The lunar orbit is drawn as a circle near 60 nautical miles; the landing itself is "
             "in the landing simulator.",
         ],

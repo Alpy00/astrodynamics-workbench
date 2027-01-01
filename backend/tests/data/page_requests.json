@@ -1,0 +1,2969 @@
+[
+ {
+  "page": "asteroid-deflection",
+  "preset": "Start of the page",
+  "path": "/api/v1/asteroid-deflection/analyze",
+  "body": {
+   "impact_date": "2045-06-15",
+   "warning_years": 8,
+   "method": "push",
+   "speed_change_cm_s": 1.2,
+   "impactor_mass_kg": 580,
+   "impactor_speed_km_s": 6.1,
+   "momentum_factor": 3.6,
+   "diameter_m": 160,
+   "density_kg_m3": 2400,
+   "speed_up": true,
+   "semi_major_axis_au": 1.35,
+   "eccentricity": 0.32,
+   "inclination_deg": 6,
+   "outbound": true
+  }
+ },
+ {
+  "page": "asteroid-deflection",
+  "preset": "The same push, one year ahead",
+  "path": "/api/v1/asteroid-deflection/analyze",
+  "body": {
+   "impact_date": "2045-06-15",
+   "warning_years": 1,
+   "method": "push",
+   "speed_change_cm_s": 1.2,
+   "impactor_mass_kg": 580,
+   "impactor_speed_km_s": 6.1,
+   "momentum_factor": 3.6,
+   "diameter_m": 160,
+   "density_kg_m3": 2400,
+   "speed_up": true,
+   "semi_major_axis_au": 1.35,
+   "eccentricity": 0.32,
+   "inclination_deg": 6,
+   "outbound": true
+  }
+ },
+ {
+  "page": "asteroid-deflection",
+  "preset": "One month ahead",
+  "path": "/api/v1/asteroid-deflection/analyze",
+  "body": {
+   "impact_date": "2045-06-15",
+   "warning_years": 0.083,
+   "method": "push",
+   "speed_change_cm_s": 1.2,
+   "impactor_mass_kg": 580,
+   "impactor_speed_km_s": 6.1,
+   "momentum_factor": 3.6,
+   "diameter_m": 160,
+   "density_kg_m3": 2400,
+   "speed_up": true,
+   "semi_major_axis_au": 1.35,
+   "eccentricity": 0.32,
+   "inclination_deg": 6,
+   "outbound": true
+  }
+ },
+ {
+  "page": "asteroid-deflection",
+  "preset": "One spacecraft like DART",
+  "path": "/api/v1/asteroid-deflection/analyze",
+  "body": {
+   "impact_date": "2045-06-15",
+   "warning_years": 8,
+   "method": "impactor",
+   "speed_change_cm_s": 1.2,
+   "impactor_mass_kg": 580,
+   "impactor_speed_km_s": 6.1,
+   "momentum_factor": 3.6,
+   "diameter_m": 160,
+   "density_kg_m3": 2400,
+   "speed_up": true,
+   "semi_major_axis_au": 1.35,
+   "eccentricity": 0.32,
+   "inclination_deg": 6,
+   "outbound": true
+  }
+ },
+ {
+  "page": "asteroid-deflection",
+  "preset": "A heavier spacecraft",
+  "path": "/api/v1/asteroid-deflection/analyze",
+  "body": {
+   "impact_date": "2045-06-15",
+   "warning_years": 8,
+   "method": "impactor",
+   "speed_change_cm_s": 1.2,
+   "impactor_mass_kg": 4000,
+   "impactor_speed_km_s": 6.1,
+   "momentum_factor": 3.6,
+   "diameter_m": 160,
+   "density_kg_m3": 2400,
+   "speed_up": true,
+   "semi_major_axis_au": 1.35,
+   "eccentricity": 0.32,
+   "inclination_deg": 6,
+   "outbound": true
+  }
+ },
+ {
+  "page": "atmospheric-entry",
+  "preset": "Start of the page",
+  "path": "/api/v1/atmospheric-entry/analyze",
+  "body": {
+   "speed_km_s": 7.8,
+   "angles_deg": [
+    1.5,
+    4,
+    12
+   ],
+   "mass_kg": 5500,
+   "diameter_m": 3.9,
+   "nose_radius_m": 4.7,
+   "drag_coefficient": 1.3,
+   "lift_to_drag": 0,
+   "limit_g": 12
+  }
+ },
+ {
+  "page": "atmospheric-entry",
+  "preset": "Crew from the Moon",
+  "path": "/api/v1/atmospheric-entry/analyze",
+  "body": {
+   "speed_km_s": 11,
+   "angles_deg": [
+    5,
+    6,
+    12
+   ],
+   "mass_kg": 5500,
+   "diameter_m": 3.9,
+   "nose_radius_m": 4.7,
+   "drag_coefficient": 1.3,
+   "lift_to_drag": 0,
+   "limit_g": 12
+  }
+ },
+ {
+  "page": "atmospheric-entry",
+  "preset": "The same, with lift",
+  "path": "/api/v1/atmospheric-entry/analyze",
+  "body": {
+   "speed_km_s": 7.8,
+   "angles_deg": [
+    1.5,
+    4,
+    12
+   ],
+   "mass_kg": 5500,
+   "diameter_m": 3.9,
+   "nose_radius_m": 4.7,
+   "drag_coefficient": 1.3,
+   "lift_to_drag": 0.3,
+   "limit_g": 12
+  }
+ },
+ {
+  "page": "atmospheric-entry",
+  "preset": "Stardust, 2006",
+  "path": "/api/v1/atmospheric-entry/analyze",
+  "body": {
+   "speed_km_s": 12.6,
+   "angles_deg": [
+    5,
+    8.4,
+    12
+   ],
+   "mass_kg": 45.8,
+   "diameter_m": 0.811,
+   "nose_radius_m": 0.2286,
+   "drag_coefficient": 1.5,
+   "lift_to_drag": 0,
+   "limit_g": 40
+  }
+ },
+ {
+  "page": "cislunar",
+  "preset": "Start of the page",
+  "path": "/api/v1/cislunar/analyze",
+  "body": {
+   "point": 2,
+   "family": "southern-halo",
+   "position_percent": 50,
+   "period_days": 6.5624,
+   "velocity_error_cm_s": 1,
+   "drift_periods": 6,
+   "manifold_days": 20,
+   "manifold_count": 12,
+   "manifold_offset_km": 50
+  }
+ },
+ {
+  "page": "cislunar",
+  "preset": "L1 halo",
+  "path": "/api/v1/cislunar/analyze",
+  "body": {
+   "point": 1,
+   "family": "northern-halo",
+   "position_percent": 25,
+   "period_days": null,
+   "velocity_error_cm_s": 1,
+   "drift_periods": 6,
+   "manifold_days": 20,
+   "manifold_count": 12,
+   "manifold_offset_km": 50
+  }
+ },
+ {
+  "page": "cislunar",
+  "preset": "L2 Lyapunov",
+  "path": "/api/v1/cislunar/analyze",
+  "body": {
+   "point": 2,
+   "family": "lyapunov",
+   "position_percent": 30,
+   "period_days": null,
+   "velocity_error_cm_s": 1,
+   "drift_periods": 6,
+   "manifold_days": 25,
+   "manifold_count": 12,
+   "manifold_offset_km": 50
+  }
+ },
+ {
+  "page": "cislunar",
+  "preset": "Near-Moon L1 orbit",
+  "path": "/api/v1/cislunar/analyze",
+  "body": {
+   "point": 1,
+   "family": "southern-halo",
+   "position_percent": 95,
+   "period_days": null,
+   "velocity_error_cm_s": 1,
+   "drift_periods": 6,
+   "manifold_days": 20,
+   "manifold_count": 12,
+   "manifold_offset_km": 50
+  }
+ },
+ {
+  "page": "conjunction",
+  "preset": "Start of the page",
+  "path": "/api/v1/conjunction/assess",
+  "body": {
+   "epoch_utc": "2027-03-01T00:00:00Z",
+   "hours_to_tca": 30,
+   "altitude_km": 550,
+   "primary_inclination_deg": 53,
+   "primary_raan_deg": 0,
+   "secondary_inclination_deg": 97.6,
+   "secondary_raan_deg": 40,
+   "miss_radial_m": 60,
+   "miss_cross_m": 120,
+   "primary_sigma_m": [
+    10,
+    80,
+    8
+   ],
+   "secondary_sigma_m": [
+    40,
+    400,
+    30
+   ],
+   "hard_body_radius_m": 15,
+   "pc_threshold": 0.0001,
+   "lead_hours": 12,
+   "burn_direction": "along-track"
+  }
+ },
+ {
+  "page": "conjunction",
+  "preset": "Comfortably far",
+  "path": "/api/v1/conjunction/assess",
+  "body": {
+   "epoch_utc": "2027-03-01T00:00:00Z",
+   "hours_to_tca": 30,
+   "altitude_km": 550,
+   "primary_inclination_deg": 53,
+   "primary_raan_deg": 0,
+   "secondary_inclination_deg": 97.6,
+   "secondary_raan_deg": 40,
+   "miss_radial_m": 900,
+   "miss_cross_m": 1500,
+   "primary_sigma_m": [
+    10,
+    80,
+    8
+   ],
+   "secondary_sigma_m": [
+    40,
+    400,
+    30
+   ],
+   "hard_body_radius_m": 15,
+   "pc_threshold": 0.0001,
+   "lead_hours": 12,
+   "burn_direction": "along-track"
+  }
+ },
+ {
+  "page": "conjunction",
+  "preset": "Small debris, poorly known",
+  "path": "/api/v1/conjunction/assess",
+  "body": {
+   "epoch_utc": "2027-03-01T00:00:00Z",
+   "hours_to_tca": 30,
+   "altitude_km": 550,
+   "primary_inclination_deg": 53,
+   "primary_raan_deg": 0,
+   "secondary_inclination_deg": 97.6,
+   "secondary_raan_deg": 40,
+   "miss_radial_m": 300,
+   "miss_cross_m": 500,
+   "primary_sigma_m": [
+    10,
+    80,
+    8
+   ],
+   "secondary_sigma_m": [
+    300,
+    4000,
+    250
+   ],
+   "hard_body_radius_m": 15,
+   "pc_threshold": 0.0001,
+   "lead_hours": 12,
+   "burn_direction": "along-track"
+  }
+ },
+ {
+  "page": "conjunction",
+  "preset": "Only 2 hours’ warning",
+  "path": "/api/v1/conjunction/assess",
+  "body": {
+   "epoch_utc": "2027-03-01T00:00:00Z",
+   "hours_to_tca": 30,
+   "altitude_km": 550,
+   "primary_inclination_deg": 53,
+   "primary_raan_deg": 0,
+   "secondary_inclination_deg": 97.6,
+   "secondary_raan_deg": 40,
+   "miss_radial_m": 60,
+   "miss_cross_m": 120,
+   "primary_sigma_m": [
+    10,
+    80,
+    8
+   ],
+   "secondary_sigma_m": [
+    40,
+    400,
+    30
+   ],
+   "hard_body_radius_m": 15,
+   "pc_threshold": 0.0001,
+   "lead_hours": 2,
+   "burn_direction": "along-track"
+  }
+ },
+ {
+  "page": "conjunction",
+  "preset": "Real case: Iridium and Cosmos, 2009",
+  "path": "/api/v1/conjunction/assess",
+  "body": {
+   "epoch_utc": "2009-02-09T16:56:00Z",
+   "hours_to_tca": 24,
+   "altitude_km": 789,
+   "primary_inclination_deg": 86,
+   "primary_raan_deg": 106,
+   "secondary_inclination_deg": 74,
+   "secondary_raan_deg": 0,
+   "miss_radial_m": 100,
+   "miss_cross_m": 575.4,
+   "primary_sigma_m": [
+    100,
+    1000,
+    100
+   ],
+   "secondary_sigma_m": [
+    100,
+    1000,
+    100
+   ],
+   "hard_body_radius_m": 10,
+   "pc_threshold": 0.0001,
+   "lead_hours": 12,
+   "burn_direction": "along-track"
+  }
+ },
+ {
+  "page": "constellations",
+  "preset": "Start of the page",
+  "path": "/api/v1/constellations/analyze",
+  "body": {
+   "planes": 6,
+   "per_plane": 2,
+   "phase_steps": 5,
+   "altitude_km": 1200,
+   "inclination_deg": 53,
+   "spread_deg": 360,
+   "first_node_deg": 0,
+   "duration_days": 1,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98,
+    "minimum_elevation_deg": 10
+   }
+  }
+ },
+ {
+  "page": "constellations",
+  "preset": "The same twelve, shifted",
+  "path": "/api/v1/constellations/analyze",
+  "body": {
+   "planes": 6,
+   "per_plane": 2,
+   "phase_steps": 1,
+   "altitude_km": 1200,
+   "inclination_deg": 53,
+   "spread_deg": 360,
+   "first_node_deg": 0,
+   "duration_days": 1,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98,
+    "minimum_elevation_deg": 10
+   }
+  }
+ },
+ {
+  "page": "constellations",
+  "preset": "All in one plane",
+  "path": "/api/v1/constellations/analyze",
+  "body": {
+   "planes": 1,
+   "per_plane": 12,
+   "phase_steps": 0,
+   "altitude_km": 1200,
+   "inclination_deg": 53,
+   "spread_deg": 360,
+   "first_node_deg": 0,
+   "duration_days": 1,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98,
+    "minimum_elevation_deg": 10
+   }
+  }
+ },
+ {
+  "page": "constellations",
+  "preset": "Two of them meet",
+  "path": "/api/v1/constellations/analyze",
+  "body": {
+   "planes": 6,
+   "per_plane": 2,
+   "phase_steps": 0,
+   "altitude_km": 1200,
+   "inclination_deg": 53,
+   "spread_deg": 360,
+   "first_node_deg": 0,
+   "duration_days": 1,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98,
+    "minimum_elevation_deg": 10
+   }
+  }
+ },
+ {
+  "page": "constellations",
+  "preset": "Like Iridium",
+  "path": "/api/v1/constellations/analyze",
+  "body": {
+   "planes": 6,
+   "per_plane": 11,
+   "phase_steps": 3,
+   "altitude_km": 780,
+   "inclination_deg": 86.4,
+   "spread_deg": 189.6,
+   "first_node_deg": 0,
+   "duration_days": 1,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98,
+    "minimum_elevation_deg": 8.2
+   }
+  }
+ },
+ {
+  "page": "constellations",
+  "preset": "Like Galileo",
+  "path": "/api/v1/constellations/analyze",
+  "body": {
+   "planes": 3,
+   "per_plane": 8,
+   "phase_steps": 1,
+   "altitude_km": 23222,
+   "inclination_deg": 56,
+   "spread_deg": 360,
+   "first_node_deg": 0,
+   "duration_days": 3,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98,
+    "minimum_elevation_deg": 10
+   }
+  }
+ },
+ {
+  "page": "constellations",
+  "preset": "Five for the whole Earth",
+  "path": "/api/v1/constellations/analyze",
+  "body": {
+   "planes": 5,
+   "per_plane": 1,
+   "phase_steps": 1,
+   "altitude_km": 30000,
+   "inclination_deg": 43.7,
+   "spread_deg": 360,
+   "first_node_deg": 0,
+   "duration_days": 3,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98,
+    "minimum_elevation_deg": 10
+   }
+  }
+ },
+ {
+  "page": "dispersion",
+  "preset": "Start of the page",
+  "path": "/api/v1/missions/mars-arrival/dispersion",
+  "body": {
+   "departure_date": "2033-05-06",
+   "tof_days": 271,
+   "injection_sigma_m_s": 5,
+   "first_correction_day": 15,
+   "second_correction_days_before": 20,
+   "execution_sigma_percent": 1,
+   "execution_floor_mm_s": 2,
+   "navigation_position_sigma_km": 5,
+   "navigation_velocity_sigma_mm_s": 5,
+   "target_altitude_km": 400,
+   "inclination_deg": 93,
+   "corridor_km": 50,
+   "samples": 1000,
+   "seed": 2033
+  }
+ },
+ {
+  "page": "dispersion",
+  "preset": "Precise burns",
+  "path": "/api/v1/missions/mars-arrival/dispersion",
+  "body": {
+   "departure_date": "2033-05-06",
+   "tof_days": 271,
+   "injection_sigma_m_s": 5,
+   "first_correction_day": 15,
+   "second_correction_days_before": 20,
+   "execution_sigma_percent": 0.2,
+   "execution_floor_mm_s": 2,
+   "navigation_position_sigma_km": 5,
+   "navigation_velocity_sigma_mm_s": 5,
+   "target_altitude_km": 400,
+   "inclination_deg": 93,
+   "corridor_km": 50,
+   "samples": 1000,
+   "seed": 2033
+  }
+ },
+ {
+  "page": "dispersion",
+  "preset": "Rough launch",
+  "path": "/api/v1/missions/mars-arrival/dispersion",
+  "body": {
+   "departure_date": "2033-05-06",
+   "tof_days": 271,
+   "injection_sigma_m_s": 15,
+   "first_correction_day": 15,
+   "second_correction_days_before": 20,
+   "execution_sigma_percent": 1,
+   "execution_floor_mm_s": 2,
+   "navigation_position_sigma_km": 5,
+   "navigation_velocity_sigma_mm_s": 5,
+   "target_altitude_km": 400,
+   "inclination_deg": 93,
+   "corridor_km": 50,
+   "samples": 1000,
+   "seed": 2033
+  }
+ },
+ {
+  "page": "earth-observation",
+  "preset": "Start of the page",
+  "path": "/api/v1/earth-observation/analyze",
+  "body": {
+   "altitude_km": 510,
+   "crossing_hour": 10.5,
+   "max_look_deg": 30,
+   "days": 30,
+   "focal_length_m": 3.6,
+   "aperture_m": 0.35,
+   "pixel_um": 6.5,
+   "pixels_across": 8000,
+   "bits_per_pixel": 12,
+   "memory_gbit": 1000,
+   "downlink_mbit_s": 300,
+   "other_minutes": 1.5,
+   "strip_km": 20,
+   "lowest_sun_deg": 15,
+   "start_position_deg": 0,
+   "northbound": false,
+   "epoch_utc": "2027-06-01T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98
+   },
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Svalbard, Norway",
+     "latitude_deg": 78.22,
+     "longitude_deg": 15.65,
+     "minimum_elevation_deg": 10
+    }
+   ]
+  }
+ },
+ {
+  "page": "earth-observation",
+  "preset": "Look further to the side",
+  "path": "/api/v1/earth-observation/analyze",
+  "body": {
+   "altitude_km": 510,
+   "crossing_hour": 10.5,
+   "max_look_deg": 45,
+   "days": 30,
+   "focal_length_m": 3.6,
+   "aperture_m": 0.35,
+   "pixel_um": 6.5,
+   "pixels_across": 8000,
+   "bits_per_pixel": 12,
+   "memory_gbit": 1000,
+   "downlink_mbit_s": 300,
+   "other_minutes": 1.5,
+   "strip_km": 20,
+   "lowest_sun_deg": 15,
+   "start_position_deg": 0,
+   "northbound": false,
+   "epoch_utc": "2027-06-01T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98
+   },
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Svalbard, Norway",
+     "latitude_deg": 78.22,
+     "longitude_deg": 15.65,
+     "minimum_elevation_deg": 10
+    }
+   ]
+  }
+ },
+ {
+  "page": "earth-observation",
+  "preset": "15 laps a day",
+  "path": "/api/v1/earth-observation/analyze",
+  "body": {
+   "altitude_km": 560,
+   "crossing_hour": 10.5,
+   "max_look_deg": 30,
+   "days": 30,
+   "focal_length_m": 3.6,
+   "aperture_m": 0.35,
+   "pixel_um": 6.5,
+   "pixels_across": 8000,
+   "bits_per_pixel": 12,
+   "memory_gbit": 1000,
+   "downlink_mbit_s": 300,
+   "other_minutes": 1.5,
+   "strip_km": 20,
+   "lowest_sun_deg": 15,
+   "start_position_deg": 0,
+   "northbound": false,
+   "epoch_utc": "2027-06-01T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98
+   },
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Svalbard, Norway",
+     "latitude_deg": 78.22,
+     "longitude_deg": 15.65,
+     "minimum_elevation_deg": 10
+    }
+   ]
+  }
+ },
+ {
+  "page": "earth-observation",
+  "preset": "Only a station in Istanbul",
+  "path": "/api/v1/earth-observation/analyze",
+  "body": {
+   "altitude_km": 510,
+   "crossing_hour": 10.5,
+   "max_look_deg": 30,
+   "days": 30,
+   "focal_length_m": 3.6,
+   "aperture_m": 0.35,
+   "pixel_um": 6.5,
+   "pixels_across": 8000,
+   "bits_per_pixel": 12,
+   "memory_gbit": 1000,
+   "downlink_mbit_s": 300,
+   "other_minutes": 1.5,
+   "strip_km": 20,
+   "lowest_sun_deg": 15,
+   "start_position_deg": 0,
+   "northbound": false,
+   "epoch_utc": "2027-06-01T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98
+   },
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    }
+   ]
+  }
+ },
+ {
+  "page": "earth-observation",
+  "preset": "A tiny camera",
+  "path": "/api/v1/earth-observation/analyze",
+  "body": {
+   "altitude_km": 510,
+   "crossing_hour": 10.5,
+   "max_look_deg": 30,
+   "days": 30,
+   "focal_length_m": 0.6,
+   "aperture_m": 0.09,
+   "pixel_um": 3.5,
+   "pixels_across": 4000,
+   "bits_per_pixel": 12,
+   "memory_gbit": 1000,
+   "downlink_mbit_s": 300,
+   "other_minutes": 1.5,
+   "strip_km": 20,
+   "lowest_sun_deg": 15,
+   "start_position_deg": 0,
+   "northbound": false,
+   "epoch_utc": "2027-06-01T00:00:00Z",
+   "place": {
+    "name": "Istanbul",
+    "latitude_deg": 41.01,
+    "longitude_deg": 28.98
+   },
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Svalbard, Norway",
+     "latitude_deg": 78.22,
+     "longitude_deg": 15.65,
+     "minimum_elevation_deg": 10
+    }
+   ]
+  }
+ },
+ {
+  "page": "eclipse-power",
+  "preset": "Start of the page",
+  "path": "/api/v1/eclipse-power/analyze",
+  "body": {
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "true_anomaly_deg": 0,
+   "epoch_utc": "2026-12-16T00:00:00Z",
+   "duration_hours": 12,
+   "samples": 1441,
+   "array_area_m2": 2,
+   "array_efficiency": 0.28,
+   "sun_tracking": true,
+   "load_w": 250,
+   "battery_wh": 400,
+   "charge_efficiency": 0.9,
+   "initial_charge_percent": 100,
+   "depth_limit_percent": 40,
+   "perigee_altitude_km": 500,
+   "apogee_altitude_km": 500
+  }
+ },
+ {
+  "page": "eclipse-power",
+  "preset": "CubeSat with fixed panels",
+  "path": "/api/v1/eclipse-power/analyze",
+  "body": {
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "true_anomaly_deg": 0,
+   "epoch_utc": "2026-12-16T00:00:00Z",
+   "duration_hours": 12,
+   "samples": 1441,
+   "array_area_m2": 0.12,
+   "array_efficiency": 0.28,
+   "sun_tracking": false,
+   "load_w": 6,
+   "battery_wh": 40,
+   "charge_efficiency": 0.9,
+   "initial_charge_percent": 100,
+   "depth_limit_percent": 40,
+   "perigee_altitude_km": 500,
+   "apogee_altitude_km": 500
+  }
+ },
+ {
+  "page": "eclipse-power",
+  "preset": "Too little battery",
+  "path": "/api/v1/eclipse-power/analyze",
+  "body": {
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "true_anomaly_deg": 0,
+   "epoch_utc": "2026-12-16T00:00:00Z",
+   "duration_hours": 12,
+   "samples": 1441,
+   "array_area_m2": 2,
+   "array_efficiency": 0.28,
+   "sun_tracking": true,
+   "load_w": 250,
+   "battery_wh": 90,
+   "charge_efficiency": 0.9,
+   "initial_charge_percent": 100,
+   "depth_limit_percent": 40,
+   "perigee_altitude_km": 500,
+   "apogee_altitude_km": 500
+  }
+ },
+ {
+  "page": "eclipse-power",
+  "preset": "TV satellite, equinox",
+  "path": "/api/v1/eclipse-power/analyze",
+  "body": {
+   "inclination_deg": 0,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "true_anomaly_deg": 0,
+   "epoch_utc": "2027-03-20T00:00:00Z",
+   "duration_hours": 48,
+   "samples": 1441,
+   "array_area_m2": 50,
+   "array_efficiency": 0.28,
+   "sun_tracking": true,
+   "load_w": 12000,
+   "battery_wh": 24000,
+   "charge_efficiency": 0.9,
+   "initial_charge_percent": 100,
+   "depth_limit_percent": 40,
+   "perigee_altitude_km": 35786,
+   "apogee_altitude_km": 35786
+  }
+ },
+ {
+  "page": "gravity-assist",
+  "preset": "Start of the page",
+  "path": "/api/v1/missions/earth-venus-mars/search",
+  "body": {
+   "departure_start_date": "2029-07-01",
+   "departure_end_date": "2030-12-31",
+   "leg_1_min_days": 80,
+   "leg_1_max_days": 240,
+   "leg_2_min_days": 120,
+   "leg_2_max_days": 400,
+   "step_days": 10,
+   "minimum_altitude_km": 300
+  }
+ },
+ {
+  "page": "gravity-assist",
+  "preset": "2028 launch",
+  "path": "/api/v1/missions/earth-venus-mars/search",
+  "body": {
+   "departure_start_date": "2028-01-01",
+   "departure_end_date": "2029-03-31",
+   "leg_1_min_days": 80,
+   "leg_1_max_days": 240,
+   "leg_2_min_days": 120,
+   "leg_2_max_days": 400,
+   "step_days": 10,
+   "minimum_altitude_km": 300
+  }
+ },
+ {
+  "page": "gravity-assist",
+  "preset": "2034 launch",
+  "path": "/api/v1/missions/earth-venus-mars/search",
+  "body": {
+   "departure_start_date": "2034-01-01",
+   "departure_end_date": "2035-06-30",
+   "leg_1_min_days": 80,
+   "leg_1_max_days": 240,
+   "leg_2_min_days": 120,
+   "leg_2_max_days": 400,
+   "step_days": 10,
+   "minimum_altitude_km": 300
+  }
+ },
+ {
+  "page": "ground-network",
+  "preset": "Start of the page",
+  "path": "/api/v1/ground-network/analyze",
+  "body": {
+   "perigee_altitude_km": 420,
+   "apogee_altitude_km": 420,
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Los Angeles",
+     "latitude_deg": 34.05,
+     "longitude_deg": -118.24,
+     "minimum_elevation_deg": 10
+    }
+   ]
+  }
+ },
+ {
+  "page": "ground-network",
+  "preset": "Two stations next door",
+  "path": "/api/v1/ground-network/analyze",
+  "body": {
+   "perigee_altitude_km": 420,
+   "apogee_altitude_km": 420,
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Ankara",
+     "latitude_deg": 39.93,
+     "longitude_deg": 32.86,
+     "minimum_elevation_deg": 10
+    }
+   ]
+  }
+ },
+ {
+  "page": "ground-network",
+  "preset": "Over the poles",
+  "path": "/api/v1/ground-network/analyze",
+  "body": {
+   "perigee_altitude_km": 600,
+   "apogee_altitude_km": 600,
+   "inclination_deg": 97.8,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Svalbard, Norway",
+     "latitude_deg": 78.22,
+     "longitude_deg": 15.65,
+     "minimum_elevation_deg": 10
+    }
+   ]
+  }
+ },
+ {
+  "page": "ground-network",
+  "preset": "Six stations",
+  "path": "/api/v1/ground-network/analyze",
+  "body": {
+   "perigee_altitude_km": 550,
+   "apogee_altitude_km": 550,
+   "inclination_deg": 53,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Los Angeles",
+     "latitude_deg": 34.05,
+     "longitude_deg": -118.24,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Santiago",
+     "latitude_deg": -33.45,
+     "longitude_deg": -70.67,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Sydney",
+     "latitude_deg": -33.87,
+     "longitude_deg": 151.21,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Tokyo",
+     "latitude_deg": 35.68,
+     "longitude_deg": 139.69,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Honolulu",
+     "latitude_deg": 21.31,
+     "longitude_deg": -157.86,
+     "minimum_elevation_deg": 10
+    }
+   ]
+  }
+ },
+ {
+  "page": "ground-network",
+  "preset": "Never in view",
+  "path": "/api/v1/ground-network/analyze",
+  "body": {
+   "perigee_altitude_km": 550,
+   "apogee_altitude_km": 550,
+   "inclination_deg": 5,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    }
+   ]
+  }
+ },
+ {
+  "page": "launch",
+  "preset": "Start of the page",
+  "path": "/api/v1/launch/analyze",
+  "body": {
+   "lean_deg": 2.5,
+   "lean_start_s": 10,
+   "other_deg": 0,
+   "payload_kg": 15000,
+   "latitude_deg": 28.5,
+   "longitude_deg": -80.6,
+   "lower_propellant_kg": 410900,
+   "lower_dry_kg": 22200,
+   "lower_thrust_kn": 7607,
+   "lower_isp_sea_s": 282,
+   "lower_isp_vacuum_s": 311,
+   "upper_propellant_kg": 107500,
+   "upper_dry_kg": 4000,
+   "upper_thrust_kn": 934,
+   "upper_isp_s": 348,
+   "width_m": 3.7,
+   "drag_coefficient": 0.3
+  }
+ },
+ {
+  "page": "launch",
+  "preset": "One degree more",
+  "path": "/api/v1/launch/analyze",
+  "body": {
+   "lean_deg": 2.5,
+   "lean_start_s": 10,
+   "other_deg": 3.5,
+   "payload_kg": 15000,
+   "latitude_deg": 28.5,
+   "longitude_deg": -80.6,
+   "lower_propellant_kg": 410900,
+   "lower_dry_kg": 22200,
+   "lower_thrust_kn": 7607,
+   "lower_isp_sea_s": 282,
+   "lower_isp_vacuum_s": 311,
+   "upper_propellant_kg": 107500,
+   "upper_dry_kg": 4000,
+   "upper_thrust_kn": 934,
+   "upper_isp_s": 348,
+   "width_m": 3.7,
+   "drag_coefficient": 0.3
+  }
+ },
+ {
+  "page": "launch",
+  "preset": "A heavy payload",
+  "path": "/api/v1/launch/analyze",
+  "body": {
+   "lean_deg": 1.9,
+   "lean_start_s": 10,
+   "other_deg": 2.5,
+   "payload_kg": 22800,
+   "latitude_deg": 28.5,
+   "longitude_deg": -80.6,
+   "lower_propellant_kg": 410900,
+   "lower_dry_kg": 22200,
+   "lower_thrust_kn": 7607,
+   "lower_isp_sea_s": 282,
+   "lower_isp_vacuum_s": 311,
+   "upper_propellant_kg": 107500,
+   "upper_dry_kg": 4000,
+   "upper_thrust_kn": 934,
+   "upper_isp_s": 348,
+   "width_m": 3.7,
+   "drag_coefficient": 0.3
+  }
+ },
+ {
+  "page": "launch",
+  "preset": "Far too heavy",
+  "path": "/api/v1/launch/analyze",
+  "body": {
+   "lean_deg": 1,
+   "lean_start_s": 10,
+   "other_deg": 0.5,
+   "payload_kg": 45000,
+   "latitude_deg": 28.5,
+   "longitude_deg": -80.6,
+   "lower_propellant_kg": 410900,
+   "lower_dry_kg": 22200,
+   "lower_thrust_kn": 7607,
+   "lower_isp_sea_s": 282,
+   "lower_isp_vacuum_s": 311,
+   "upper_propellant_kg": 107500,
+   "upper_dry_kg": 4000,
+   "upper_thrust_kn": 934,
+   "upper_isp_s": 348,
+   "width_m": 3.7,
+   "drag_coefficient": 0.3
+  }
+ },
+ {
+  "page": "link-budget",
+  "preset": "Start of the page",
+  "path": "/api/v1/link-budget/analyze",
+  "body": {
+   "perigee_altitude_km": 420,
+   "apogee_altitude_km": 420,
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "frequency_ghz": 2.25,
+   "transmitter_power_w": 0.5,
+   "satellite_antenna_gain_dbi": 6,
+   "dish_diameter_m": 1.2,
+   "system_noise_k": 150,
+   "zenith_loss_db": 0.1,
+   "other_losses_db": 3,
+   "required_ebn0_db": 4.5,
+   "required_margin_db": 3,
+   "aiming_error_deg": 0,
+   "bits_per_symbol": 1,
+   "hills": false,
+   "dish_efficiency": 0.55,
+   "data_rate_bps": 5000000,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10,
+     "rain_mm_h": 0
+    }
+   ],
+   "antenna_aim": "station",
+   "bandwidth_mhz": null,
+   "coding": null
+  }
+ },
+ {
+  "page": "link-budget",
+  "preset": "Dish twice as wide",
+  "path": "/api/v1/link-budget/analyze",
+  "body": {
+   "perigee_altitude_km": 420,
+   "apogee_altitude_km": 420,
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "frequency_ghz": 2.25,
+   "transmitter_power_w": 0.5,
+   "satellite_antenna_gain_dbi": 6,
+   "dish_diameter_m": 2.4,
+   "system_noise_k": 150,
+   "zenith_loss_db": 0.1,
+   "other_losses_db": 3,
+   "required_ebn0_db": 4.5,
+   "required_margin_db": 3,
+   "aiming_error_deg": 0,
+   "bits_per_symbol": 1,
+   "hills": false,
+   "dish_efficiency": 0.55,
+   "data_rate_bps": 5000000,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10,
+     "rain_mm_h": 0
+    }
+   ],
+   "antenna_aim": "station",
+   "bandwidth_mhz": null,
+   "coding": null
+  }
+ },
+ {
+  "page": "link-budget",
+  "preset": "Too fast",
+  "path": "/api/v1/link-budget/analyze",
+  "body": {
+   "perigee_altitude_km": 420,
+   "apogee_altitude_km": 420,
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "frequency_ghz": 2.25,
+   "transmitter_power_w": 0.5,
+   "satellite_antenna_gain_dbi": 6,
+   "dish_diameter_m": 1.2,
+   "system_noise_k": 150,
+   "zenith_loss_db": 0.1,
+   "other_losses_db": 3,
+   "required_ebn0_db": 4.5,
+   "required_margin_db": 3,
+   "aiming_error_deg": 0,
+   "bits_per_symbol": 1,
+   "hills": false,
+   "dish_efficiency": 0.55,
+   "data_rate_bps": 40000000,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10,
+     "rain_mm_h": 0
+    }
+   ],
+   "antenna_aim": "station",
+   "bandwidth_mhz": null,
+   "coding": null
+  }
+ },
+ {
+  "page": "link-budget",
+  "preset": "Two stations",
+  "path": "/api/v1/link-budget/analyze",
+  "body": {
+   "perigee_altitude_km": 420,
+   "apogee_altitude_km": 420,
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "frequency_ghz": 2.25,
+   "transmitter_power_w": 0.5,
+   "satellite_antenna_gain_dbi": 6,
+   "dish_diameter_m": 1.2,
+   "system_noise_k": 150,
+   "zenith_loss_db": 0.1,
+   "other_losses_db": 3,
+   "required_ebn0_db": 4.5,
+   "required_margin_db": 3,
+   "aiming_error_deg": 0,
+   "bits_per_symbol": 1,
+   "hills": false,
+   "dish_efficiency": 0.55,
+   "data_rate_bps": 5000000,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10,
+     "rain_mm_h": 0
+    },
+    {
+     "name": "Los Angeles",
+     "latitude_deg": 34.05,
+     "longitude_deg": -118.24,
+     "minimum_elevation_deg": 10,
+     "rain_mm_h": 0
+    }
+   ],
+   "antenna_aim": "station",
+   "bandwidth_mhz": null,
+   "coding": null
+  }
+ },
+ {
+  "page": "link-budget",
+  "preset": "From 36,000 km",
+  "path": "/api/v1/link-budget/analyze",
+  "body": {
+   "perigee_altitude_km": 35786,
+   "apogee_altitude_km": 35786,
+   "inclination_deg": 0,
+   "raan_deg": 125,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "frequency_ghz": 2.25,
+   "transmitter_power_w": 0.5,
+   "satellite_antenna_gain_dbi": 6,
+   "dish_diameter_m": 1.2,
+   "system_noise_k": 150,
+   "zenith_loss_db": 0.1,
+   "other_losses_db": 3,
+   "required_ebn0_db": 4.5,
+   "required_margin_db": 3,
+   "aiming_error_deg": 0,
+   "bits_per_symbol": 1,
+   "hills": false,
+   "dish_efficiency": 0.55,
+   "data_rate_bps": 5000000,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10,
+     "rain_mm_h": 0
+    }
+   ],
+   "antenna_aim": "station",
+   "bandwidth_mhz": null,
+   "coding": null
+  }
+ },
+ {
+  "page": "link-budget",
+  "preset": "Between mountains",
+  "path": "/api/v1/link-budget/analyze",
+  "body": {
+   "perigee_altitude_km": 420,
+   "apogee_altitude_km": 420,
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "frequency_ghz": 2.25,
+   "transmitter_power_w": 0.5,
+   "satellite_antenna_gain_dbi": 6,
+   "dish_diameter_m": 3,
+   "system_noise_k": 150,
+   "zenith_loss_db": 0.1,
+   "other_losses_db": 3,
+   "required_ebn0_db": 4.5,
+   "required_margin_db": 3,
+   "aiming_error_deg": 0,
+   "bits_per_symbol": 1,
+   "hills": true,
+   "dish_efficiency": 0.55,
+   "data_rate_bps": 5000000,
+   "stations": [
+    {
+     "name": "Zermatt, Switzerland",
+     "latitude_deg": 46.02,
+     "longitude_deg": 7.75,
+     "minimum_elevation_deg": 10,
+     "rain_mm_h": 0
+    }
+   ],
+   "antenna_aim": "station",
+   "bandwidth_mhz": null,
+   "coding": null
+  }
+ },
+ {
+  "page": "link-budget",
+  "preset": "Rain at 26 GHz",
+  "path": "/api/v1/link-budget/analyze",
+  "body": {
+   "perigee_altitude_km": 420,
+   "apogee_altitude_km": 420,
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "frequency_ghz": 26,
+   "transmitter_power_w": 2,
+   "satellite_antenna_gain_dbi": 20,
+   "dish_diameter_m": 1.8,
+   "system_noise_k": 150,
+   "zenith_loss_db": 0.1,
+   "other_losses_db": 3,
+   "required_ebn0_db": 4.5,
+   "required_margin_db": 3,
+   "aiming_error_deg": 0,
+   "bits_per_symbol": 1,
+   "hills": false,
+   "dish_efficiency": 0.55,
+   "data_rate_bps": 50000000,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10,
+     "rain_mm_h": 8
+    }
+   ],
+   "antenna_aim": "station",
+   "bandwidth_mhz": null,
+   "coding": null
+  }
+ },
+ {
+  "page": "link-budget",
+  "preset": "All of it",
+  "path": "/api/v1/link-budget/analyze",
+  "body": {
+   "perigee_altitude_km": 420,
+   "apogee_altitude_km": 420,
+   "inclination_deg": 51.6,
+   "raan_deg": 40,
+   "argument_of_periapsis_deg": 0,
+   "duration_hours": 72,
+   "epoch_utc": "2026-12-26T00:00:00Z",
+   "frequency_ghz": 8.2,
+   "transmitter_power_w": 1,
+   "satellite_antenna_gain_dbi": 6,
+   "dish_diameter_m": 3,
+   "system_noise_k": 150,
+   "zenith_loss_db": 0.1,
+   "other_losses_db": 3,
+   "required_ebn0_db": 4.5,
+   "required_margin_db": 3,
+   "aiming_error_deg": 0,
+   "bits_per_symbol": 1,
+   "hills": true,
+   "dish_efficiency": 0.55,
+   "data_rate_bps": 8000000,
+   "stations": [
+    {
+     "name": "Chamonix, France",
+     "latitude_deg": 45.92,
+     "longitude_deg": 6.87,
+     "minimum_elevation_deg": 10,
+     "rain_mm_h": 25
+    }
+   ],
+   "antenna_aim": "down",
+   "bandwidth_mhz": 5,
+   "coding": "QPSK 1/2"
+  }
+ },
+ {
+  "page": "low-thrust",
+  "preset": "Start of the page",
+  "path": "/api/v1/missions/earth-mars/low-thrust",
+  "body": {
+   "departure_date": "2033-04-01",
+   "tof_days": 400,
+   "initial_mass_kg": 1200,
+   "maximum_thrust_n": 0.3,
+   "specific_impulse_s": 3000,
+   "departure_v_inf_limit_km_s": 2,
+   "segments": 24
+  }
+ },
+ {
+  "page": "low-thrust",
+  "preset": "Weaker engine",
+  "path": "/api/v1/missions/earth-mars/low-thrust",
+  "body": {
+   "departure_date": "2033-04-01",
+   "tof_days": 450,
+   "initial_mass_kg": 1200,
+   "maximum_thrust_n": 0.2,
+   "specific_impulse_s": 3000,
+   "departure_v_inf_limit_km_s": 2,
+   "segments": 24
+  }
+ },
+ {
+  "page": "low-thrust",
+  "preset": "Higher efficiency",
+  "path": "/api/v1/missions/earth-mars/low-thrust",
+  "body": {
+   "departure_date": "2033-04-01",
+   "tof_days": 400,
+   "initial_mass_kg": 1200,
+   "maximum_thrust_n": 0.3,
+   "specific_impulse_s": 4200,
+   "departure_v_inf_limit_km_s": 2,
+   "segments": 24
+  }
+ },
+ {
+  "page": "lunar-ascent",
+  "preset": "Start of the page",
+  "path": "/api/v1/lunar-ascent/plan",
+  "body": {
+   "launch_utc": "2028-03-05T12:00:00Z",
+   "latitude_deg": 0.674,
+   "longitude_deg": 23.473,
+   "orbit_altitude_km": 110,
+   "inclination_deg": 179,
+   "heading": "north",
+   "waiting_ship": false,
+   "node_longitude_deg": 100,
+   "wait_for_plane": true,
+   "insertion_altitude_km": 18.3,
+   "mass_kg": 4960,
+   "propellant_kg": 2350,
+   "thrust_n": 15570,
+   "isp_s": 311,
+   "rise_s": 10
+  }
+ },
+ {
+  "page": "lunar-ascent",
+  "preset": "From the south pole",
+  "path": "/api/v1/lunar-ascent/plan",
+  "body": {
+   "launch_utc": "2028-03-05T12:00:00Z",
+   "latitude_deg": -89.5,
+   "longitude_deg": -137,
+   "orbit_altitude_km": 100,
+   "inclination_deg": 90,
+   "heading": "north",
+   "waiting_ship": false,
+   "node_longitude_deg": 100,
+   "wait_for_plane": true,
+   "insertion_altitude_km": 18.3,
+   "mass_kg": 4960,
+   "propellant_kg": 2350,
+   "thrust_n": 15570,
+   "isp_s": 311,
+   "rise_s": 10
+  }
+ },
+ {
+  "page": "lunar-ascent",
+  "preset": "Samples from the far side",
+  "path": "/api/v1/lunar-ascent/plan",
+  "body": {
+   "launch_utc": "2028-03-18T12:00:00Z",
+   "latitude_deg": -41.64,
+   "longitude_deg": -153.99,
+   "orbit_altitude_km": 200,
+   "inclination_deg": 137,
+   "heading": "north",
+   "waiting_ship": false,
+   "node_longitude_deg": 100,
+   "wait_for_plane": true,
+   "insertion_altitude_km": 18.3,
+   "mass_kg": 700,
+   "propellant_kg": 400,
+   "thrust_n": 3000,
+   "isp_s": 310,
+   "rise_s": 10
+  }
+ },
+ {
+  "page": "lunar-ascent",
+  "preset": "A ship is waiting",
+  "path": "/api/v1/lunar-ascent/plan",
+  "body": {
+   "launch_utc": "2028-03-05T12:00:00Z",
+   "latitude_deg": 26.132,
+   "longitude_deg": 3.633,
+   "orbit_altitude_km": 100,
+   "inclination_deg": 90,
+   "heading": "north",
+   "waiting_ship": true,
+   "node_longitude_deg": 100,
+   "wait_for_plane": true,
+   "insertion_altitude_km": 18.3,
+   "mass_kg": 4960,
+   "propellant_kg": 2350,
+   "thrust_n": 15570,
+   "isp_s": 311,
+   "rise_s": 10
+  }
+ },
+ {
+  "page": "lunar-ascent",
+  "preset": "Wrong orbit for this place",
+  "path": "/api/v1/lunar-ascent/plan",
+  "body": {
+   "launch_utc": "2028-03-05T12:00:00Z",
+   "latitude_deg": 43.06,
+   "longitude_deg": -51.92,
+   "orbit_altitude_km": 100,
+   "inclination_deg": 10,
+   "heading": "north",
+   "waiting_ship": false,
+   "node_longitude_deg": 100,
+   "wait_for_plane": true,
+   "insertion_altitude_km": 18.3,
+   "mass_kg": 4960,
+   "propellant_kg": 2350,
+   "thrust_n": 15570,
+   "isp_s": 311,
+   "rise_s": 10
+  }
+ },
+ {
+  "page": "lunar-ascent",
+  "preset": "Not enough propellant",
+  "path": "/api/v1/lunar-ascent/plan",
+  "body": {
+   "launch_utc": "2028-03-05T12:00:00Z",
+   "latitude_deg": 0.674,
+   "longitude_deg": 23.473,
+   "orbit_altitude_km": 110,
+   "inclination_deg": 179,
+   "heading": "north",
+   "waiting_ship": false,
+   "node_longitude_deg": 100,
+   "wait_for_plane": true,
+   "insertion_altitude_km": 18.3,
+   "mass_kg": 4960,
+   "propellant_kg": 1700,
+   "thrust_n": 15570,
+   "isp_s": 311,
+   "rise_s": 10
+  }
+ },
+ {
+  "page": "lunar-landing",
+  "preset": "Start of the page",
+  "path": "/api/v1/lunar-landing/plan",
+  "body": {
+   "landing_utc": "2027-04-14T12:00:00Z",
+   "site_latitude_deg": 0.674,
+   "site_longitude_deg": 23.473,
+   "orbit_altitude_km": 100,
+   "perilune_altitude_km": 15,
+   "gate_altitude_m": 100,
+   "touchdown_speed_m_s": 1.5,
+   "initial_mass_kg": 1000,
+   "dry_mass_kg": 450,
+   "max_thrust_n": 3000,
+   "min_throttle": 0.1,
+   "isp_s": 320,
+   "altitude_bias_m": 0,
+   "safe_speed_m_s": 3
+  }
+ },
+ {
+  "page": "lunar-landing",
+  "preset": "Altitude 5 km too low",
+  "path": "/api/v1/lunar-landing/plan",
+  "body": {
+   "landing_utc": "2027-04-14T12:00:00Z",
+   "site_latitude_deg": 0.674,
+   "site_longitude_deg": 23.473,
+   "orbit_altitude_km": 100,
+   "perilune_altitude_km": 15,
+   "gate_altitude_m": 100,
+   "touchdown_speed_m_s": 1.5,
+   "initial_mass_kg": 1000,
+   "dry_mass_kg": 450,
+   "max_thrust_n": 3000,
+   "min_throttle": 0.1,
+   "isp_s": 320,
+   "altitude_bias_m": -5000,
+   "safe_speed_m_s": 3
+  }
+ },
+ {
+  "page": "lunar-landing",
+  "preset": "Altitude 300 m too high",
+  "path": "/api/v1/lunar-landing/plan",
+  "body": {
+   "landing_utc": "2027-04-14T12:00:00Z",
+   "site_latitude_deg": 0.674,
+   "site_longitude_deg": 23.473,
+   "orbit_altitude_km": 100,
+   "perilune_altitude_km": 15,
+   "gate_altitude_m": 100,
+   "touchdown_speed_m_s": 1.5,
+   "initial_mass_kg": 1000,
+   "dry_mass_kg": 450,
+   "max_thrust_n": 3000,
+   "min_throttle": 0.1,
+   "isp_s": 320,
+   "altitude_bias_m": 300,
+   "safe_speed_m_s": 3
+  }
+ },
+ {
+  "page": "lunar-landing",
+  "preset": "Near the south pole",
+  "path": "/api/v1/lunar-landing/plan",
+  "body": {
+   "landing_utc": "2027-04-14T12:00:00Z",
+   "site_latitude_deg": -89.5,
+   "site_longitude_deg": 0,
+   "orbit_altitude_km": 100,
+   "perilune_altitude_km": 15,
+   "gate_altitude_m": 100,
+   "touchdown_speed_m_s": 1.5,
+   "initial_mass_kg": 1000,
+   "dry_mass_kg": 450,
+   "max_thrust_n": 3000,
+   "min_throttle": 0.1,
+   "isp_s": 320,
+   "altitude_bias_m": 0,
+   "safe_speed_m_s": 3
+  }
+ },
+ {
+  "page": "lunar-landing",
+  "preset": "Weaker engine",
+  "path": "/api/v1/lunar-landing/plan",
+  "body": {
+   "landing_utc": "2027-04-14T12:00:00Z",
+   "site_latitude_deg": 0.674,
+   "site_longitude_deg": 23.473,
+   "orbit_altitude_km": 100,
+   "perilune_altitude_km": 15,
+   "gate_altitude_m": 100,
+   "touchdown_speed_m_s": 1.5,
+   "initial_mass_kg": 1000,
+   "dry_mass_kg": 450,
+   "max_thrust_n": 2000,
+   "min_throttle": 0.1,
+   "isp_s": 320,
+   "altitude_bias_m": 0,
+   "safe_speed_m_s": 3
+  }
+ },
+ {
+  "page": "lunar-mission",
+  "preset": "Start of the page",
+  "path": "/api/v1/lunar-mission/plan",
+  "body": {
+   "departure_utc": "2027-03-08T06:00:00Z",
+   "parking_altitude_km": 200,
+   "parking_inclination_deg": 28.5,
+   "lunar_altitude_km": 100,
+   "direct_days": 4.5,
+   "loiter_days": 2,
+   "site_latitude_deg": 0.674,
+   "site_longitude_deg": 23.473,
+   "payload_kg": 100,
+   "architecture": "single",
+   "lander_dry_kg": 300,
+   "carrier_dry_kg": 150,
+   "tank_fraction": 0.1,
+   "isp_s": 320,
+   "thrust_to_weight": 1.8,
+   "tcm_m_s": 30,
+   "hover_s": 30,
+   "margin_percent": 5,
+   "launcher_capacity_kg": 2500
+  }
+ },
+ {
+  "page": "lunar-mission",
+  "preset": "South-pole site",
+  "path": "/api/v1/lunar-mission/plan",
+  "body": {
+   "departure_utc": "2027-03-08T06:00:00Z",
+   "parking_altitude_km": 200,
+   "parking_inclination_deg": 28.5,
+   "lunar_altitude_km": 100,
+   "direct_days": 4.5,
+   "loiter_days": 2,
+   "site_latitude_deg": -85.5,
+   "site_longitude_deg": 31,
+   "payload_kg": 100,
+   "architecture": "single",
+   "lander_dry_kg": 300,
+   "carrier_dry_kg": 150,
+   "tank_fraction": 0.1,
+   "isp_s": 320,
+   "thrust_to_weight": 1.8,
+   "tcm_m_s": 30,
+   "hover_s": 30,
+   "margin_percent": 5,
+   "launcher_capacity_kg": 2500
+  }
+ },
+ {
+  "page": "lunar-mission",
+  "preset": "Carrier stage + lander",
+  "path": "/api/v1/lunar-mission/plan",
+  "body": {
+   "departure_utc": "2027-03-08T06:00:00Z",
+   "parking_altitude_km": 200,
+   "parking_inclination_deg": 28.5,
+   "lunar_altitude_km": 100,
+   "direct_days": 4.5,
+   "loiter_days": 2,
+   "site_latitude_deg": 0.674,
+   "site_longitude_deg": 23.473,
+   "payload_kg": 300,
+   "architecture": "two-stage",
+   "lander_dry_kg": 250,
+   "carrier_dry_kg": 150,
+   "tank_fraction": 0.1,
+   "isp_s": 320,
+   "thrust_to_weight": 1.8,
+   "tcm_m_s": 30,
+   "hover_s": 30,
+   "margin_percent": 5,
+   "launcher_capacity_kg": 2500
+  }
+ },
+ {
+  "page": "lunar-mission",
+  "preset": "Storable propellant, Isp 300 s",
+  "path": "/api/v1/lunar-mission/plan",
+  "body": {
+   "departure_utc": "2027-03-08T06:00:00Z",
+   "parking_altitude_km": 200,
+   "parking_inclination_deg": 28.5,
+   "lunar_altitude_km": 100,
+   "direct_days": 4.5,
+   "loiter_days": 2,
+   "site_latitude_deg": 0.674,
+   "site_longitude_deg": 23.473,
+   "payload_kg": 100,
+   "architecture": "single",
+   "lander_dry_kg": 300,
+   "carrier_dry_kg": 150,
+   "tank_fraction": 0.1,
+   "isp_s": 300,
+   "thrust_to_weight": 1.8,
+   "tcm_m_s": 30,
+   "hover_s": 30,
+   "margin_percent": 5,
+   "launcher_capacity_kg": 2500
+  }
+ },
+ {
+  "page": "lunar-mission",
+  "preset": "Heavy cargo",
+  "path": "/api/v1/lunar-mission/plan",
+  "body": {
+   "departure_utc": "2027-03-08T06:00:00Z",
+   "parking_altitude_km": 200,
+   "parking_inclination_deg": 28.5,
+   "lunar_altitude_km": 100,
+   "direct_days": 4.5,
+   "loiter_days": 2,
+   "site_latitude_deg": 0.674,
+   "site_longitude_deg": 23.473,
+   "payload_kg": 1000,
+   "architecture": "single",
+   "lander_dry_kg": 900,
+   "carrier_dry_kg": 150,
+   "tank_fraction": 0.1,
+   "isp_s": 320,
+   "thrust_to_weight": 1.8,
+   "tcm_m_s": 30,
+   "hover_s": 30,
+   "margin_percent": 5,
+   "launcher_capacity_kg": 8000
+  }
+ },
+ {
+  "page": "lunar-relay",
+  "preset": "Start of the page",
+  "path": "/api/v1/lunar-relay/analyze",
+  "body": {
+   "site_latitude_deg": -89.5,
+   "site_longitude_deg": -137,
+   "site_minimum_elevation_deg": 5,
+   "relays": 3,
+   "layout": "even",
+   "apart_deg": 30,
+   "perilune_altitude_km": 879,
+   "apolune_altitude_km": 8729,
+   "inclination_deg": 56.2,
+   "argument_of_perilune_deg": 90,
+   "node_deg": 0,
+   "first_anomaly_deg": 0,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "duration_days": 28,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Los Angeles",
+     "latitude_deg": 34.05,
+     "longitude_deg": -118.24,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Sydney",
+     "latitude_deg": -33.87,
+     "longitude_deg": 151.21,
+     "minimum_elevation_deg": 10
+    }
+   ],
+   "radio": null,
+   "challenge": false
+  }
+ },
+ {
+  "page": "lunar-relay",
+  "preset": "One relay, like Lunar Pathfinder",
+  "path": "/api/v1/lunar-relay/analyze",
+  "body": {
+   "site_latitude_deg": -89.5,
+   "site_longitude_deg": -137,
+   "site_minimum_elevation_deg": 5,
+   "relays": 1,
+   "layout": "even",
+   "apart_deg": 30,
+   "perilune_altitude_km": 673,
+   "apolune_altitude_km": 7332,
+   "inclination_deg": 54.9,
+   "argument_of_perilune_deg": 86.3,
+   "node_deg": 0,
+   "first_anomaly_deg": 0,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "duration_days": 28,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Los Angeles",
+     "latitude_deg": 34.05,
+     "longitude_deg": -118.24,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Sydney",
+     "latitude_deg": -33.87,
+     "longitude_deg": 151.21,
+     "minimum_elevation_deg": 10
+    }
+   ],
+   "radio": null,
+   "challenge": false
+  }
+ },
+ {
+  "page": "lunar-relay",
+  "preset": "Only one station on Earth",
+  "path": "/api/v1/lunar-relay/analyze",
+  "body": {
+   "site_latitude_deg": -89.5,
+   "site_longitude_deg": -137,
+   "site_minimum_elevation_deg": 5,
+   "relays": 3,
+   "layout": "even",
+   "apart_deg": 30,
+   "perilune_altitude_km": 879,
+   "apolune_altitude_km": 8729,
+   "inclination_deg": 56.2,
+   "argument_of_perilune_deg": 90,
+   "node_deg": 0,
+   "first_anomaly_deg": 0,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "duration_days": 28,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    }
+   ],
+   "radio": null,
+   "challenge": false
+  }
+ },
+ {
+  "page": "lunar-relay",
+  "preset": "Low orbit",
+  "path": "/api/v1/lunar-relay/analyze",
+  "body": {
+   "site_latitude_deg": -89.5,
+   "site_longitude_deg": -137,
+   "site_minimum_elevation_deg": 5,
+   "relays": 3,
+   "layout": "even",
+   "apart_deg": 30,
+   "perilune_altitude_km": 100,
+   "apolune_altitude_km": 100,
+   "inclination_deg": 90,
+   "argument_of_perilune_deg": 90,
+   "node_deg": 0,
+   "first_anomaly_deg": 0,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "duration_days": 7,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Los Angeles",
+     "latitude_deg": 34.05,
+     "longitude_deg": -118.24,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Sydney",
+     "latitude_deg": -33.87,
+     "longitude_deg": 151.21,
+     "minimum_elevation_deg": 10
+    }
+   ],
+   "radio": null,
+   "challenge": false
+  }
+ },
+ {
+  "page": "lunar-relay",
+  "preset": "Far side of the Moon",
+  "path": "/api/v1/lunar-relay/analyze",
+  "body": {
+   "site_latitude_deg": -41.64,
+   "site_longitude_deg": -153.99,
+   "site_minimum_elevation_deg": 5,
+   "relays": 3,
+   "layout": "even",
+   "apart_deg": 30,
+   "perilune_altitude_km": 879,
+   "apolune_altitude_km": 8729,
+   "inclination_deg": 56.2,
+   "argument_of_perilune_deg": 90,
+   "node_deg": 0,
+   "first_anomaly_deg": 0,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "duration_days": 28,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Los Angeles",
+     "latitude_deg": 34.05,
+     "longitude_deg": -118.24,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Sydney",
+     "latitude_deg": -33.87,
+     "longitude_deg": 151.21,
+     "minimum_elevation_deg": 10
+    }
+   ],
+   "radio": null,
+   "challenge": false
+  }
+ },
+ {
+  "page": "lunar-relay",
+  "preset": "Farthest over the wrong pole",
+  "path": "/api/v1/lunar-relay/analyze",
+  "body": {
+   "site_latitude_deg": -89.5,
+   "site_longitude_deg": -137,
+   "site_minimum_elevation_deg": 5,
+   "relays": 3,
+   "layout": "even",
+   "apart_deg": 30,
+   "perilune_altitude_km": 879,
+   "apolune_altitude_km": 8729,
+   "inclination_deg": 56.2,
+   "argument_of_perilune_deg": 270,
+   "node_deg": 0,
+   "first_anomaly_deg": 0,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "duration_days": 28,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Los Angeles",
+     "latitude_deg": 34.05,
+     "longitude_deg": -118.24,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Sydney",
+     "latitude_deg": -33.87,
+     "longitude_deg": 151.21,
+     "minimum_elevation_deg": 10
+    }
+   ],
+   "radio": null,
+   "challenge": false
+  }
+ },
+ {
+  "page": "lunar-relay",
+  "preset": "Too much data",
+  "path": "/api/v1/lunar-relay/analyze",
+  "body": {
+   "site_latitude_deg": -89.5,
+   "site_longitude_deg": -137,
+   "site_minimum_elevation_deg": 5,
+   "relays": 3,
+   "layout": "even",
+   "apart_deg": 30,
+   "perilune_altitude_km": 879,
+   "apolune_altitude_km": 8729,
+   "inclination_deg": 56.2,
+   "argument_of_perilune_deg": 90,
+   "node_deg": 0,
+   "first_anomaly_deg": 0,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "duration_days": 28,
+   "stations": [
+    {
+     "name": "Istanbul",
+     "latitude_deg": 41.01,
+     "longitude_deg": 28.98,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Los Angeles",
+     "latitude_deg": 34.05,
+     "longitude_deg": -118.24,
+     "minimum_elevation_deg": 10
+    },
+    {
+     "name": "Sydney",
+     "latitude_deg": -33.87,
+     "longitude_deg": 151.21,
+     "minimum_elevation_deg": 10
+    }
+   ],
+   "radio": {
+    "data_rate_bps": 500000,
+    "eirp_dbw": 21.5,
+    "receiver_g_t_db_k": -10.1,
+    "required_ebn0_db": 4.5,
+    "required_margin_db": 3
+   },
+   "challenge": false
+  }
+ },
+ {
+  "page": "lunar-transfer",
+  "preset": "Start of the page",
+  "path": "/api/v1/lunar-transfer/design",
+  "body": {
+   "departure_utc": "2027-03-08T06:00:00Z",
+   "kind": "direct",
+   "parking_altitude_km": 200,
+   "parking_inclination_deg": 28.5,
+   "lunar_altitude_km": 100,
+   "lunar_inclination_deg": 90,
+   "direct_days": 4.5,
+   "spacecraft_mass_kg": 1000,
+   "isp_s": 320
+  }
+ },
+ {
+  "page": "lunar-transfer",
+  "preset": "Launch from Tanegashima",
+  "path": "/api/v1/lunar-transfer/design",
+  "body": {
+   "departure_utc": "2027-03-08T06:00:00Z",
+   "kind": "direct",
+   "parking_altitude_km": 200,
+   "parking_inclination_deg": 30.4,
+   "lunar_altitude_km": 100,
+   "lunar_inclination_deg": 90,
+   "direct_days": 4.5,
+   "spacecraft_mass_kg": 1000,
+   "isp_s": 320
+  }
+ },
+ {
+  "page": "lunar-transfer",
+  "preset": "Mid-latitude landing site",
+  "path": "/api/v1/lunar-transfer/design",
+  "body": {
+   "departure_utc": "2027-03-08T06:00:00Z",
+   "kind": "direct",
+   "parking_altitude_km": 200,
+   "parking_inclination_deg": 28.5,
+   "lunar_altitude_km": 100,
+   "lunar_inclination_deg": 50,
+   "direct_days": 4.5,
+   "spacecraft_mass_kg": 1000,
+   "isp_s": 320
+  }
+ },
+ {
+  "page": "lunar-transfer",
+  "preset": "Fast 3-day direct",
+  "path": "/api/v1/lunar-transfer/design",
+  "body": {
+   "departure_utc": "2027-03-08T06:00:00Z",
+   "kind": "direct",
+   "parking_altitude_km": 200,
+   "parking_inclination_deg": 28.5,
+   "lunar_altitude_km": 100,
+   "lunar_inclination_deg": 90,
+   "direct_days": 3,
+   "spacecraft_mass_kg": 1000,
+   "isp_s": 320
+  }
+ },
+ {
+  "page": "mars-arrival",
+  "preset": "Start of the page",
+  "path": "/api/v1/missions/mars-arrival/plan",
+  "body": {
+   "departure_date": "2033-05-06",
+   "tof_days": 271,
+   "target_altitude_km": 400,
+   "inclination_deg": 93,
+   "southern_aim": false,
+   "capture_apoapsis_altitude_km": 45000,
+   "drag_altitude_km": 110,
+   "drag_area_mass_m2_kg": 0.065,
+   "density_at_110_kg_m3": 3e-8,
+   "scale_height_km": 8
+  }
+ },
+ {
+  "page": "mars-arrival",
+  "preset": "Near-equatorial",
+  "path": "/api/v1/missions/mars-arrival/plan",
+  "body": {
+   "departure_date": "2033-05-06",
+   "tof_days": 271,
+   "target_altitude_km": 400,
+   "inclination_deg": 15,
+   "southern_aim": false,
+   "capture_apoapsis_altitude_km": 45000,
+   "drag_altitude_km": 110,
+   "drag_area_mass_m2_kg": 0.065,
+   "density_at_110_kg_m3": 3e-8,
+   "scale_height_km": 8
+  }
+ },
+ {
+  "page": "mars-arrival",
+  "preset": "Deeper passes",
+  "path": "/api/v1/missions/mars-arrival/plan",
+  "body": {
+   "departure_date": "2033-05-06",
+   "tof_days": 271,
+   "target_altitude_km": 400,
+   "inclination_deg": 93,
+   "southern_aim": false,
+   "capture_apoapsis_altitude_km": 45000,
+   "drag_altitude_km": 102,
+   "drag_area_mass_m2_kg": 0.065,
+   "density_at_110_kg_m3": 3e-8,
+   "scale_height_km": 8
+  }
+ },
+ {
+  "page": "orbit-determination",
+  "preset": "Start of the page",
+  "path": "/api/v1/orbit-determination/fit",
+  "body": {
+   "perigee_altitude_km": 500,
+   "apogee_altitude_km": 520,
+   "inclination_deg": 97.4,
+   "raan_deg": 30,
+   "argument_of_periapsis_deg": 0,
+   "true_anomaly_deg": 0,
+   "epoch_utc": "2027-03-01T00:00:00Z",
+   "tracking_hours": 24,
+   "prediction_hours": 24,
+   "stations": [
+    "kiruna",
+    "svalbard"
+   ],
+   "measurements": "range-and-rate",
+   "range_sigma_m": 5,
+   "range_rate_sigma_mm_s": 1,
+   "interval_s": 30,
+   "min_elevation_deg": 10,
+   "initial_error_km": 5,
+   "initial_error_m_s": 5,
+   "truth_j2": false,
+   "seed": 1
+  }
+ },
+ {
+  "page": "orbit-determination",
+  "preset": "Only one station",
+  "path": "/api/v1/orbit-determination/fit",
+  "body": {
+   "perigee_altitude_km": 500,
+   "apogee_altitude_km": 520,
+   "inclination_deg": 51.6,
+   "raan_deg": 120,
+   "argument_of_periapsis_deg": 0,
+   "true_anomaly_deg": 0,
+   "epoch_utc": "2027-03-01T00:00:00Z",
+   "tracking_hours": 24,
+   "prediction_hours": 24,
+   "stations": [
+    "usuda"
+   ],
+   "measurements": "range-and-rate",
+   "range_sigma_m": 5,
+   "range_rate_sigma_mm_s": 1,
+   "interval_s": 30,
+   "min_elevation_deg": 10,
+   "initial_error_km": 5,
+   "initial_error_m_s": 5,
+   "truth_j2": false,
+   "seed": 1
+  }
+ },
+ {
+  "page": "orbit-determination",
+  "preset": "Only distance measured",
+  "path": "/api/v1/orbit-determination/fit",
+  "body": {
+   "perigee_altitude_km": 500,
+   "apogee_altitude_km": 520,
+   "inclination_deg": 97.4,
+   "raan_deg": 30,
+   "argument_of_periapsis_deg": 0,
+   "true_anomaly_deg": 0,
+   "epoch_utc": "2027-03-01T00:00:00Z",
+   "tracking_hours": 24,
+   "prediction_hours": 24,
+   "stations": [
+    "kiruna",
+    "svalbard"
+   ],
+   "measurements": "range",
+   "range_sigma_m": 5,
+   "range_rate_sigma_mm_s": 1,
+   "interval_s": 30,
+   "min_elevation_deg": 10,
+   "initial_error_km": 5,
+   "initial_error_m_s": 5,
+   "truth_j2": false,
+   "seed": 1
+  }
+ },
+ {
+  "page": "orbit-determination",
+  "preset": "A force we forgot",
+  "path": "/api/v1/orbit-determination/fit",
+  "body": {
+   "perigee_altitude_km": 500,
+   "apogee_altitude_km": 520,
+   "inclination_deg": 97.4,
+   "raan_deg": 30,
+   "argument_of_periapsis_deg": 0,
+   "true_anomaly_deg": 0,
+   "epoch_utc": "2027-03-01T00:00:00Z",
+   "tracking_hours": 24,
+   "prediction_hours": 24,
+   "stations": [
+    "kiruna",
+    "svalbard"
+   ],
+   "measurements": "range-and-rate",
+   "range_sigma_m": 5,
+   "range_rate_sigma_mm_s": 1,
+   "interval_s": 30,
+   "min_elevation_deg": 10,
+   "initial_error_km": 5,
+   "initial_error_m_s": 5,
+   "truth_j2": true,
+   "seed": 1
+  }
+ },
+ {
+  "page": "orbit-determination",
+  "preset": "High orbit, three big dishes",
+  "path": "/api/v1/orbit-determination/fit",
+  "body": {
+   "perigee_altitude_km": 20000,
+   "apogee_altitude_km": 20200,
+   "inclination_deg": 55,
+   "raan_deg": 30,
+   "argument_of_periapsis_deg": 0,
+   "true_anomaly_deg": 0,
+   "epoch_utc": "2027-03-01T00:00:00Z",
+   "tracking_hours": 24,
+   "prediction_hours": 24,
+   "stations": [
+    "canberra",
+    "madrid",
+    "goldstone"
+   ],
+   "measurements": "range-and-rate",
+   "range_sigma_m": 5,
+   "range_rate_sigma_mm_s": 1,
+   "interval_s": 120,
+   "min_elevation_deg": 10,
+   "initial_error_km": 5,
+   "initial_error_m_s": 5,
+   "truth_j2": false,
+   "seed": 1
+  }
+ },
+ {
+  "page": "orbit-lifetime",
+  "preset": "Start of the page",
+  "path": "/api/v1/orbit-lifetime/plan",
+  "body": {
+   "perigee_altitude_km": 550,
+   "apogee_altitude_km": 550,
+   "mass_kg": 150,
+   "drag_area_m2": 1,
+   "drag_coefficient": 2.2,
+   "density_factor": 1,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "rule": "fcc-5",
+   "isp_s": 220
+  }
+ },
+ {
+  "page": "orbit-lifetime",
+  "preset": "CubeSat at 450 km",
+  "path": "/api/v1/orbit-lifetime/plan",
+  "body": {
+   "perigee_altitude_km": 450,
+   "apogee_altitude_km": 450,
+   "mass_kg": 4,
+   "drag_area_m2": 0.03,
+   "drag_coefficient": 2.2,
+   "density_factor": 1,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "rule": "fcc-5",
+   "isp_s": 220
+  }
+ },
+ {
+  "page": "orbit-lifetime",
+  "preset": "Space Station without boosts",
+  "path": "/api/v1/orbit-lifetime/plan",
+  "body": {
+   "perigee_altitude_km": 420,
+   "apogee_altitude_km": 420,
+   "mass_kg": 420000,
+   "drag_area_m2": 1500,
+   "drag_coefficient": 2.2,
+   "density_factor": 1,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "rule": "iadc-25",
+   "isp_s": 220
+  }
+ },
+ {
+  "page": "orbit-lifetime",
+  "preset": "Dead satellite at 800 km",
+  "path": "/api/v1/orbit-lifetime/plan",
+  "body": {
+   "perigee_altitude_km": 800,
+   "apogee_altitude_km": 800,
+   "mass_kg": 900,
+   "drag_area_m2": 6,
+   "drag_coefficient": 2.2,
+   "density_factor": 1,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "rule": "iadc-25",
+   "isp_s": 220
+  }
+ },
+ {
+  "page": "orbit-lifetime",
+  "preset": "Rocket stage, long orbit",
+  "path": "/api/v1/orbit-lifetime/plan",
+  "body": {
+   "perigee_altitude_km": 250,
+   "apogee_altitude_km": 1500,
+   "mass_kg": 1500,
+   "drag_area_m2": 8,
+   "drag_coefficient": 2.2,
+   "density_factor": 1,
+   "start_utc": "2027-01-01T00:00:00Z",
+   "rule": "fcc-5",
+   "isp_s": 220
+  }
+ },
+ {
+  "page": "pointing",
+  "preset": "Start of the page",
+  "path": "/api/v1/pointing/analyze",
+  "body": {
+   "mass_kg": 120,
+   "width_m": 0.8,
+   "height_m": 1,
+   "panel_mass_kg": 8,
+   "panel_span_m": 4,
+   "wheel_torque_nm": 0.2,
+   "wheel_momentum_nms": 4,
+   "wheel_fill_percent": 0,
+   "turn_deg": 60,
+   "interval_s": 45,
+   "pictures": 6,
+   "strength_hz": 0.08,
+   "damping": 0.8,
+   "error_limit_deg": 0.05,
+   "noise_arcsec": 10,
+   "model_error_percent": 5,
+   "outside_torque_nm": 0.0001,
+   "altitude_km": 510,
+   "seed": 1
+  }
+ },
+ {
+  "page": "pointing",
+  "preset": "Large, with weak wheels",
+  "path": "/api/v1/pointing/analyze",
+  "body": {
+   "mass_kg": 1500,
+   "width_m": 2,
+   "height_m": 3,
+   "panel_mass_kg": 80,
+   "panel_span_m": 12,
+   "wheel_torque_nm": 0.3,
+   "wheel_momentum_nms": 25,
+   "wheel_fill_percent": 0,
+   "turn_deg": 60,
+   "interval_s": 45,
+   "pictures": 6,
+   "strength_hz": 0.08,
+   "damping": 0.8,
+   "error_limit_deg": 0.05,
+   "noise_arcsec": 10,
+   "model_error_percent": 5,
+   "outside_torque_nm": 0.0001,
+   "altitude_km": 510,
+   "seed": 1
+  }
+ },
+ {
+  "page": "pointing",
+  "preset": "Wheels almost full",
+  "path": "/api/v1/pointing/analyze",
+  "body": {
+   "mass_kg": 120,
+   "width_m": 0.8,
+   "height_m": 1,
+   "panel_mass_kg": 8,
+   "panel_span_m": 4,
+   "wheel_torque_nm": 0.2,
+   "wheel_momentum_nms": 4,
+   "wheel_fill_percent": 70,
+   "turn_deg": 60,
+   "interval_s": 45,
+   "pictures": 6,
+   "strength_hz": 0.08,
+   "damping": 0.8,
+   "error_limit_deg": 0.05,
+   "noise_arcsec": 10,
+   "model_error_percent": 5,
+   "outside_torque_nm": 0.0001,
+   "altitude_km": 510,
+   "seed": 1
+  }
+ },
+ {
+  "page": "pointing",
+  "preset": "Control too strong",
+  "path": "/api/v1/pointing/analyze",
+  "body": {
+   "mass_kg": 120,
+   "width_m": 0.8,
+   "height_m": 1,
+   "panel_mass_kg": 8,
+   "panel_span_m": 4,
+   "wheel_torque_nm": 0.2,
+   "wheel_momentum_nms": 4,
+   "wheel_fill_percent": 0,
+   "turn_deg": 60,
+   "interval_s": 45,
+   "pictures": 6,
+   "strength_hz": 1.2,
+   "damping": 0.8,
+   "error_limit_deg": 0.05,
+   "noise_arcsec": 10,
+   "model_error_percent": 5,
+   "outside_torque_nm": 0.0001,
+   "altitude_km": 510,
+   "seed": 1
+  }
+ },
+ {
+  "page": "pointing",
+  "preset": "Control too gentle",
+  "path": "/api/v1/pointing/analyze",
+  "body": {
+   "mass_kg": 120,
+   "width_m": 0.8,
+   "height_m": 1,
+   "panel_mass_kg": 8,
+   "panel_span_m": 4,
+   "wheel_torque_nm": 0.2,
+   "wheel_momentum_nms": 4,
+   "wheel_fill_percent": 0,
+   "turn_deg": 60,
+   "interval_s": 45,
+   "pictures": 6,
+   "strength_hz": 0.02,
+   "damping": 0.8,
+   "error_limit_deg": 0.05,
+   "noise_arcsec": 10,
+   "model_error_percent": 5,
+   "outside_torque_nm": 0.0001,
+   "altitude_km": 510,
+   "seed": 1
+  }
+ },
+ {
+  "page": "rendezvous",
+  "preset": "Start of the page",
+  "path": "/api/v1/rendezvous/docking",
+  "body": {
+   "station_altitude_km": 420,
+   "behind_km": 600,
+   "below_km": 20,
+   "side": "behind",
+   "mass_kg": 12000,
+   "hold_km": 2,
+   "near_m": 250,
+   "contact_speed_m_s": 0.1,
+   "isp_s": 300
+  }
+ },
+ {
+  "page": "rendezvous",
+  "preset": "Dock from below",
+  "path": "/api/v1/rendezvous/docking",
+  "body": {
+   "station_altitude_km": 420,
+   "behind_km": 600,
+   "below_km": 20,
+   "side": "below",
+   "mass_kg": 12000,
+   "hold_km": 2,
+   "near_m": 250,
+   "contact_speed_m_s": 0.1,
+   "isp_s": 300
+  }
+ },
+ {
+  "page": "rendezvous",
+  "preset": "Cargo from far away",
+  "path": "/api/v1/rendezvous/docking",
+  "body": {
+   "station_altitude_km": 420,
+   "behind_km": 4000,
+   "below_km": 60,
+   "side": "behind",
+   "mass_kg": 20000,
+   "hold_km": 2,
+   "near_m": 250,
+   "contact_speed_m_s": 0.1,
+   "isp_s": 300
+  }
+ },
+ {
+  "page": "rendezvous",
+  "preset": "Visit Hubble",
+  "path": "/api/v1/rendezvous/docking",
+  "body": {
+   "station_altitude_km": 470,
+   "behind_km": 1500,
+   "below_km": 40,
+   "side": "behind",
+   "mass_kg": 12000,
+   "hold_km": 2,
+   "near_m": 250,
+   "contact_speed_m_s": 0.04,
+   "isp_s": 300
+  }
+ },
+ {
+  "page": "spacecraft-budget",
+  "preset": "Start of the page",
+  "path": "/api/v1/spacecraft-budget/analyze",
+  "body": {
+   "data_gbit_day": 1000,
+   "other_mass_kg": 20,
+   "other_power_w": 100,
+   "turn_deg": 60,
+   "turn_s": 40,
+   "altitude_km": 510,
+   "years": 5,
+   "reserve_m_s": 30,
+   "mass_margin_percent": 20,
+   "power_margin_percent": 20,
+   "structure_percent": 25,
+   "body_density_kg_m3": 250,
+   "camera_minutes": 4,
+   "contact_minutes_day": 60,
+   "ground_dish_m": 3.7,
+   "frequency_ghz": 8.2,
+   "isp_s": 220,
+   "crossing_hour": 10.5,
+   "air_factor": 1,
+   "battery_wh_kg": 130,
+   "depth_limit_percent": 30,
+   "mirror_m": 0.35,
+   "antenna_m": 0.2,
+   "array_efficiency": 0.22
+  }
+ },
+ {
+  "page": "spacecraft-budget",
+  "preset": "See twice as sharp",
+  "path": "/api/v1/spacecraft-budget/analyze",
+  "body": {
+   "data_gbit_day": 1000,
+   "other_mass_kg": 20,
+   "other_power_w": 100,
+   "turn_deg": 60,
+   "turn_s": 40,
+   "altitude_km": 510,
+   "years": 5,
+   "reserve_m_s": 30,
+   "mass_margin_percent": 20,
+   "power_margin_percent": 20,
+   "structure_percent": 25,
+   "body_density_kg_m3": 250,
+   "camera_minutes": 4,
+   "contact_minutes_day": 60,
+   "ground_dish_m": 3.7,
+   "frequency_ghz": 8.2,
+   "isp_s": 220,
+   "crossing_hour": 10.5,
+   "air_factor": 1,
+   "battery_wh_kg": 130,
+   "depth_limit_percent": 30,
+   "mirror_m": 0.7,
+   "antenna_m": 0.2,
+   "array_efficiency": 0.22
+  }
+ },
+ {
+  "page": "spacecraft-budget",
+  "preset": "Turn twice as fast",
+  "path": "/api/v1/spacecraft-budget/analyze",
+  "body": {
+   "data_gbit_day": 1000,
+   "other_mass_kg": 20,
+   "other_power_w": 100,
+   "turn_deg": 60,
+   "turn_s": 20,
+   "altitude_km": 510,
+   "years": 5,
+   "reserve_m_s": 30,
+   "mass_margin_percent": 20,
+   "power_margin_percent": 20,
+   "structure_percent": 25,
+   "body_density_kg_m3": 250,
+   "camera_minutes": 4,
+   "contact_minutes_day": 60,
+   "ground_dish_m": 3.7,
+   "frequency_ghz": 8.2,
+   "isp_s": 220,
+   "crossing_hour": 10.5,
+   "air_factor": 1,
+   "battery_wh_kg": 130,
+   "depth_limit_percent": 30,
+   "mirror_m": 0.35,
+   "antenna_m": 0.2,
+   "array_efficiency": 0.22
+  }
+ },
+ {
+  "page": "spacecraft-budget",
+  "preset": "Send all day long",
+  "path": "/api/v1/spacecraft-budget/analyze",
+  "body": {
+   "data_gbit_day": 20000,
+   "other_mass_kg": 20,
+   "other_power_w": 100,
+   "turn_deg": 60,
+   "turn_s": 40,
+   "altitude_km": 510,
+   "years": 5,
+   "reserve_m_s": 30,
+   "mass_margin_percent": 20,
+   "power_margin_percent": 20,
+   "structure_percent": 25,
+   "body_density_kg_m3": 250,
+   "camera_minutes": 4,
+   "contact_minutes_day": 1440,
+   "ground_dish_m": 0.6,
+   "frequency_ghz": 8.2,
+   "isp_s": 220,
+   "crossing_hour": 10.5,
+   "air_factor": 1,
+   "battery_wh_kg": 130,
+   "depth_limit_percent": 30,
+   "mirror_m": 0.35,
+   "antenna_m": 0.2,
+   "array_efficiency": 0.22
+  }
+ },
+ {
+  "page": "spacecraft-budget",
+  "preset": "Fly lower",
+  "path": "/api/v1/spacecraft-budget/analyze",
+  "body": {
+   "data_gbit_day": 1000,
+   "other_mass_kg": 20,
+   "other_power_w": 100,
+   "turn_deg": 60,
+   "turn_s": 40,
+   "altitude_km": 400,
+   "years": 5,
+   "reserve_m_s": 30,
+   "mass_margin_percent": 20,
+   "power_margin_percent": 20,
+   "structure_percent": 25,
+   "body_density_kg_m3": 250,
+   "camera_minutes": 4,
+   "contact_minutes_day": 60,
+   "ground_dish_m": 3.7,
+   "frequency_ghz": 8.2,
+   "isp_s": 220,
+   "crossing_hour": 10.5,
+   "air_factor": 1,
+   "battery_wh_kg": 130,
+   "depth_limit_percent": 30,
+   "mirror_m": 0.35,
+   "antenna_m": 0.2,
+   "array_efficiency": 0.22
+  }
+ },
+ {
+  "page": "spacecraft-budget",
+  "preset": "Far too much fuel",
+  "path": "/api/v1/spacecraft-budget/analyze",
+  "body": {
+   "data_gbit_day": 1000,
+   "other_mass_kg": 20,
+   "other_power_w": 100,
+   "turn_deg": 60,
+   "turn_s": 40,
+   "altitude_km": 510,
+   "years": 5,
+   "reserve_m_s": 3000,
+   "mass_margin_percent": 20,
+   "power_margin_percent": 20,
+   "structure_percent": 25,
+   "body_density_kg_m3": 250,
+   "camera_minutes": 4,
+   "contact_minutes_day": 60,
+   "ground_dish_m": 3.7,
+   "frequency_ghz": 8.2,
+   "isp_s": 220,
+   "crossing_hour": 10.5,
+   "air_factor": 1,
+   "battery_wh_kg": 130,
+   "depth_limit_percent": 30,
+   "mirror_m": 0.35,
+   "antenna_m": 0.2,
+   "array_efficiency": 0.22
+  }
+ }
+]

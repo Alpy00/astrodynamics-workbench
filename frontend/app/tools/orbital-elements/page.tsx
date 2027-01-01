@@ -100,7 +100,7 @@ export default function OrbitalElementsPage() {
             },
           ]}
         />
-        <section><h3>What the model leaves out</h3><p><MathText>{tex`The input position and velocity must share one central-body-centered inertial Cartesian frame and one epoch. The model assumes a point-mass central body and an osculating two-body conic. It excludes $J_2$, drag, third bodies, thrust, body-fixed frames, and uncertainty. Conics with $|e - 1| \le 10^{-8}$ use the parabolic convention and have no reported finite semi-major axis. Finite-$a$ input excludes this band. Circular classification uses $e < 10^{-10}$.`}</MathText></p></section>
+        <section><h3>What the model leaves out</h3><p><MathText>{tex`The input position and velocity must share one central-body-centered inertial Cartesian frame and one epoch. The model assumes a point-mass central body and an osculating two-body conic. It excludes $J_2$, drag, third bodies, thrust, body-fixed frames, and uncertainty. Conics with $|e - 1| \le 10^{-8}$ use the parabolic convention and have no reported finite semi-major axis. Finite-$a$ input excludes this band. Circular classification uses $e < 10^{-8}$.`}</MathText></p></section>
         <ScientificSources />
       </>}>
       <OrbitalElementsTool />

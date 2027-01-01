@@ -4,14 +4,15 @@ import json
 
 import numpy as np
 import pytest
+from astropy.time import TimeDelta
 from fastapi.testclient import TestClient
 
 from api.main import app
 from astrodynamics import apollo_11, mission_replay
 from astrodynamics.coasting import coast
-from astrodynamics.earth_labs import EARTH_MU, EARTH_RADIUS
+from astrodynamics.earth_labs import EARTH_MU, EARTH_RADIUS, MOON_MU
 from astrodynamics.exceptions import ValidationError
-from astrodynamics.lunar_transfer import periapsis
+from astrodynamics.lunar_transfer import inclination_deg, moon_pole, periapsis
 
 
 @pytest.fixture(scope="module")
@@ -67,13 +68,15 @@ def test_burn_sizes_are_recovered(replays):
 
 def test_apollo_11_fits_what_nasa_published(replays):
     rows = {row["label"]: row for row in replays["apollo-11"]["table"]}
-    for row in rows.values():
-        assert row["computed"] == pytest.approx(row["published"], rel=2e-3), row["label"]
+    for label, row in rows.items():
+        # The trip home starts from a circle, not from the slightly oval orbit of the real flight.
+        margin = 4e-3 if label == "Burn that sends the crew home" else 2e-3
+        assert row["computed"] == pytest.approx(row["published"], rel=margin), label
     # These two were never used by the fit.
     assert not rows["Speed at the top of the atmosphere"]["used_as_input"]
     assert rows["Speed at the top of the atmosphere"]["computed"] == pytest.approx(36_194.4, abs=20)
-    assert rows["Speed at the Moon on arrival"]["computed"] == pytest.approx(8250, abs=10)
-    assert replays["apollo-11"]["summary"]["injection_change_m_s"] < 6
+    assert rows["Speed at the Moon on arrival"]["computed"] == pytest.approx(8250, abs=2)
+    assert replays["apollo-11"]["summary"]["injection_change_m_s"] < 1.5
 
 
 def test_apollo_11_stored_solution_still_solves_the_flight():
@@ -82,7 +85,16 @@ def test_apollo_11_stored_solution_still_solves_the_flight():
     c3 = start[3:] @ start[3:] - 2 * EARTH_MU / np.linalg.norm(start[:3])
     assert c3 == pytest.approx(-14_979_133 * apollo_11.FOOT_KM**2, abs=1e-4)  # Published C3.
     arrival = apollo_11.outbound(solution["adjustment_m_s"])[-1]
-    r, _ = apollo_11.moon_relative(apollo_11.ORBIT_INSERTION - apollo_11.TLI, arrival)
+    r, v = apollo_11.moon_relative(apollo_11.ORBIT_INSERTION - apollo_11.TLI, arrival)
+    # The real burn began behind the Moon, on the way down to the lowest point.
+    assert r @ v < 0
+    low, wait = periapsis(r[None], v[None], MOON_MU)
+    assert low[0] - apollo_11.MOON_RADIUS_KM == pytest.approx(60 * 1.852, abs=0.5)
+    assert 200 < wait[0] < 240
+    # The page tells that the plane is off by about three degrees.
+    pole = moon_pole(apollo_11.LAUNCH + TimeDelta(apollo_11.ORBIT_INSERTION, format="sec"))
+    tilt = inclination_deg(r[None], v[None], pole)[0]
+    assert abs(tilt - apollo_11.ARRIVAL_INCLINATION_DEG) == pytest.approx(3, abs=0.2)
     height = np.linalg.norm(r) - apollo_11.MOON_RADIUS_KM
     assert height == pytest.approx(86.7 * apollo_11.NAUTICAL_MILE_KM, abs=0.5)
     home = apollo_11.RETURN_BURN - apollo_11.TLI

@@ -103,13 +103,14 @@ def _drift(orbit, design):
     error = design.velocity_error_cm_s * 1e-5 / cr3bp.to_km_s(1.0)
     perturbed_state = state.copy()
     perturbed_state[3:] += error * state[3:] / np.linalg.norm(state[3:])
-    count = round(design.drift_periods * _DRIFT_SAMPLES_PER_PERIOD) + 1
-    duration = design.drift_periods * orbit.period
+    # Whole steps only: every sample then has a partner at the same phase of the periodic path.
+    count = int(design.drift_periods * _DRIFT_SAMPLES_PER_PERIOD + 1e-9) + 1
+    duration = (count - 1) / _DRIFT_SAMPLES_PER_PERIOD * orbit.period
     perturbed = cr3bp.propagate(perturbed_state, duration, samples=count, stop_at_impact=True)
     steps = np.arange(perturbed.t.size) % _DRIFT_SAMPLES_PER_PERIOD
     deviation = cr3bp.to_km(np.linalg.norm(perturbed.y[:3] - nominal.y[:3, steps], axis=0))
-    keep = int(np.searchsorted(deviation > _DRIFT_LIMIT_KM, True))
-    keep = max(keep, 2)
+    beyond = np.flatnonzero(deviation > _DRIFT_LIMIT_KM)
+    keep = int(beyond[0]) + 1 if beyond.size else deviation.size
     days = cr3bp.to_days(perturbed.t[:keep])
     deviation = deviation[:keep]
 
@@ -127,7 +128,7 @@ def _drift(orbit, design):
         "days_to_100_km": first(100.0),
         "days_to_1000_km": first(1000.0),
         "ten_fold_days": None if ten_fold is None else float(ten_fold),
-        "impact": bool(perturbed.status == 1 and keep == perturbed.t.size),
+        "impact": bool(perturbed.status == 1 and not beyond.size),
         "stopped_at_km": _DRIFT_LIMIT_KM,
     }
 

@@ -7,7 +7,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.satellite_data import current_elements
-from api.terrain_data import SEA, land_of, listed_ground_m, skyline_of
+from api.terrain_data import SEA, is_listed, land_of, listed_ground_m, skyline_of
 from astrodynamics.earth_labs import EarthOrbit, analyze_earth_orbit
 from astrodynamics.ground_network import analyze_ground_network, find_next_site
 from astrodynamics.ground_tracks import GroundStation, analyze_ground_track
@@ -97,7 +97,8 @@ class LinkStation(NetworkStation):
         place = self.latitude_deg, self.longitude_deg
         skyline = skyline_of(*place) if hills else None
         ground = skyline.ground_m if skyline else listed_ground_m(*place)
-        return Surroundings(skyline, ground / 1000, self.rain_mm_h)
+        known = skyline is not None or is_listed(*place)
+        return Surroundings(skyline, ground / 1000, self.rain_mm_h, known)
 
 
 class LinkBudgetRequest(OrbitRequest):

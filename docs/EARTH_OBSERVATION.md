@@ -8,7 +8,8 @@ ground. The science is in `backend/src/astrodynamics/earth_observation.py` and `
 
 1. **The orbit.** Circular and Sun-synchronous: the bulge of the Earth turns it once a year, so the satellite always passes at
    the same solar time. The tilt follows from the height. Only the steady effect of J₂ is used, without drag.
-2. **The chances.** A pass counts when the satellite can look at the place within its side look. The picture is taken at the
+2. **The chances.** A pass counts when the satellite can look at the place within its side look and stands at least
+   10° above its horizon. The picture is taken at the
    moment when it must turn least, and only if the Sun is at least 15° high.
 3. **The detail.** One pixel covers `p d / f`, and the mirror blurs by `1.22 λ d / D`. Seen at an angle both grow by
    `1 / sin(elevation)`. The larger one counts.

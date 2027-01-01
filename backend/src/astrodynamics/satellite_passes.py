@@ -99,6 +99,19 @@ def _crossing(t, value, limit, index, other):
     return float(t[index] + np.clip(fraction, 0, 1) * (t[other] - t[index]))
 
 
+def _highest(elevation_at, t, peak):
+    """Time (s) of the highest point, narrowed from the samples next to index ``peak``.
+
+    Overhead, a low satellite crosses several degrees between two samples.
+    """
+    low, high = t[max(peak - 1, 0)], t[min(peak + 1, len(t) - 1)]
+    for _ in range(2):
+        fine = np.linspace(low, high, 21)
+        best = int(np.argmax(elevation_at(fine)))
+        low, high = fine[max(best - 1, 0)], fine[min(best + 1, 20)]
+    return float(fine[best])
+
+
 def find_passes(
     elements: MeanElements, station: GroundStation, start_utc: str, days: float = 3.0
 ) -> dict:
@@ -143,6 +156,11 @@ def find_passes(
         good = _windows(seen & up)
         best = max(good, key=lambda pair: pair[1] - pair[0]) if good else None
         peak = a + int(np.argmax(elevation[a : b + 1]))
+        top = _highest(lambda value: station_observables(fixed(value), station)[0], t, peak)
+        top_path = fixed(np.array([top]))
+        top_elevation, top_azimuth, top_distance = (
+            float(value[0]) for value in station_observables(top_path, station)
+        )
         rise = _crossing(t, elevation, mask, a, a - 1)
         fall = _crossing(t, elevation, mask, b, b + 1)
         reason = "visible" if best else "daylight" if sun_height[peak] > DARK_SUN_DEG else "shadow"
@@ -150,13 +168,13 @@ def find_passes(
         passes.append(
             {
                 "start_utc": _utc(start, rise),
-                "peak_utc": _utc(start, t[peak]),
+                "peak_utc": _utc(start, top),
                 "end_utc": _utc(start, fall),
                 "duration_s": round(fall - rise, 1),
-                "peak_elevation_deg": round(float(elevation[peak]), 1),
-                "peak_distance_km": round(float(distance[peak]), 0),
+                "peak_elevation_deg": round(top_elevation, 1),
+                "peak_distance_km": round(top_distance, 0),
                 "start_azimuth_deg": round(float(azimuth[a]), 1),
-                "peak_azimuth_deg": round(float(azimuth[peak]), 1),
+                "peak_azimuth_deg": round(top_azimuth, 1),
                 "end_azimuth_deg": round(float(azimuth[b]), 1),
                 "sun_elevation_deg": round(float(sun_height[peak]), 1),
                 "reason": reason,
@@ -166,7 +184,12 @@ def find_passes(
                     "start_utc": _utc(start, t[best[0]]),
                     "end_utc": _utc(start, t[best[1]]),
                     "duration_s": round(float(t[best[1]] - t[best[0]]), 0),
-                    "peak_elevation_deg": round(float(elevation[best[0] : best[1] + 1].max()), 1),
+                    "peak_elevation_deg": round(
+                        top_elevation
+                        if t[best[0]] <= top <= t[best[1]]
+                        else float(elevation[best[0] : best[1] + 1].max()),
+                        1,
+                    ),
                     "fades_into_shadow": bool(best[1] < b and not light[best[1] + 1]),
                 },
                 "cut": bool(first == 0 or last == len(grid) - 1),
@@ -177,6 +200,7 @@ def find_passes(
                     "distance_km": np.round(distance[shown], 0).tolist(),
                     "sunlit": light[shown].tolist(),
                     "seen": (seen & up)[shown].tolist(),
+                    "dark_sky": (sun_height <= DARK_SUN_DEG)[shown].tolist(),
                     "position_km": np.round(path[shown], 1).tolist(),
                 },
                 "sun_direction": np.round(sun[peak] / np.linalg.norm(sun[peak]), 5).tolist(),

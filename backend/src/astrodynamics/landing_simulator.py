@@ -355,9 +355,16 @@ def prepare_landing(scenario: str = "final", vehicle: str = "robotic") -> dict:
     """Everything the pilot needs before the first step: start, ground, limits and an example."""
     lander = vehicle_named(vehicle)
     state = starting_state(scenario, vehicle)
-    # Fine near the site, coarse far away.
+    # Fine near the site, and still fine enough for every wave of the ground out to 20 km, so the
+    # drawn ground is the ground the ship would touch. Beyond that the ship is kilometres up.
     near = np.arange(-3000.0, 3000.1, 4.0)
-    far = np.geomspace(3000.0, 700_000.0, 400)[1:]
+    far = np.concatenate(
+        [
+            np.arange(3012.0, 7000.0, 12.0),
+            np.arange(7000.0, 20_000.0, 20.0),
+            np.geomspace(20_000.0, 700_000.0, 200),
+        ]
+    )
     x = np.concatenate([-far[::-1], near, far])
     return {
         "scenario": scenario,

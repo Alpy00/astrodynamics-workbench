@@ -298,11 +298,15 @@ class RadioLink:
 
 @dataclass(frozen=True)
 class Surroundings:
-    """What stands around a station: its skyline, the height of the ground, and rain."""
+    """What stands around a station: its skyline, the height of the ground, and rain.
+
+    ``height_known`` is false when the height is only a stand-in for an unknown one.
+    """
 
     horizon: Horizon | None = None
     height_km: float = 0.0
     rain_mm_h: float = 0.0
+    height_known: bool = True
 
     def validate(self) -> "Surroundings":
         if self.horizon is not None:
@@ -694,7 +698,13 @@ def _notices(link: RadioLink, receivers: list[_Receiver]) -> list[str]:
     """What the model leaves out, for the parts that are switched on."""
     rain = any(item.around.rain_mm_h > 0 for item in receivers)
     hills = any(item.around.horizon is not None for item in receivers)
+    unknown = any(item.around.rain_mm_h > 0 and not item.around.height_known for item in receivers)
+    height = [
+        "The height of a place of your own is not known, so its rain is that of sea level. On a "
+        "mountain the radio crosses less rain. Switch the hills on to read the height."
+    ]
     return [
+        *(height if unknown else []),
         "The data rate is the useful one. Bits added for error correction come on top.",
         "Clear-air loss grows as 1/sin(elevation).",
         "The rain stays the same during the whole study. The ITU method behind it describes the "

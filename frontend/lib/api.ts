@@ -269,6 +269,12 @@ async function reach(url: string, options: RequestInit): Promise<Response> {
   }
 }
 
+/** "orbit height km" from ["body", "orbit_height_km"], or nothing when the whole request is meant. */
+function fieldName(item: object): string {
+  const path = "loc" in item && Array.isArray(item.loc) ? item.loc.filter((part) => typeof part === "string") : [];
+  return path.length > 1 ? path[path.length - 1].replaceAll("_", " ") : "";
+}
+
 async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
@@ -278,7 +284,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
         ? body.detail
             .map((item) =>
               typeof item === "object" && item !== null && "msg" in item
-                ? String(item.msg)
+                ? [fieldName(item), String(item.msg).replace(/^Value error, /, "")].filter(Boolean).join(": ")
                 : String(item),
             )
             .join("; ")

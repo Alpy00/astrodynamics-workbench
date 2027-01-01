@@ -35,7 +35,7 @@ function Results({ data }: { data: Result }) {
   const now = approach.index;
   return <>
     <Takeaway tone={saved > 0 ? "good" : "warn"} title={saved > 0 ? `Aerobraking saves ${format(saved, 2)} km/s and takes ${format(aero.duration_days, 0)} days` : "Aerobraking does not pay off with these inputs"}>
-      Braking with the engine alone takes {format(data.propulsive_delta_v_km_s, 2)} km/s. Capturing into a long orbit and grazing the atmosphere {aero.pass_count.toLocaleString("en-US")} times takes {format(data.aerobraking_delta_v_km_s, 2)} km/s. The air removes the other {format(aero.total_drag_delta_v_km_s, 2)} km/s.
+      Braking with the engine alone takes {format(data.propulsive_delta_v_km_s, 2)} km/s. Capturing into a long orbit and grazing the atmosphere {aero.pass_count.toLocaleString("en-US")} times takes {format(data.aerobraking_delta_v_km_s, 2)} km/s. The air takes away {format(aero.total_drag_delta_v_km_s, 2)} km/s, a little at a time.
     </Takeaway>
     <section className="stage">
       <header><h2>{view === "approach" ? "Hyperbolic approach" : "Orbit shrinking pass by pass"}</h2><Choice label="Scene" value={view} onChange={setView} options={[["approach", "Approach"], ["aerobraking", "Aerobraking"]]} /></header>

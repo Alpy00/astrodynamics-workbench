@@ -11,6 +11,8 @@ assumptions and step-by-step educational explanations remain inspectable.
 The same modules without a download: exported pages and one small calculation server with limits for visitors
 ([docs/WEB_VERSION.md](docs/WEB_VERSION.md)), on Railway at <https://trajectarium.app>.
 Formulas under **Go deeper** are drawn as mathematics.
+On 2027-01-01 every calculation, formula and text was reviewed and 101 points were corrected. The site shows them after the next
+publication of both services.
 Recommended next step: let a few students use it, then add ready-made first answers.
 
 ## Version 2.0 — whole missions — 2026-12-26

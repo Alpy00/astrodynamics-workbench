@@ -85,7 +85,7 @@ function Flight({ setup, scenario, craft, approach, inView = true, onJudged }: {
   // Time (s) an answer takes. It is short on this computer and longer from a server far away.
   const lead = useRef(0);
   const controls = useRef({ throttle: 0, left: false, right: false, more: false, less: false, auto: false, speed: 1 });
-  const sim = useRef<{ track: Step["track"]; clock: number; end: Step | null; busy: boolean; view: View | null; run: number; silence_s: number; helped_s: number; hidden: boolean; told: boolean }>({ track: [{ ...setup.state, throttle: 0 }], clock: 0, end: null, busy: false, view: null, run: 0, silence_s: 0, helped_s: 0, hidden: !inView, told: false });
+  const sim = useRef<{ track: Step["track"]; clock: number; end: Step | null; busy: boolean; view: View | null; run: number; silence_s: number; helped_s: number; hidden: boolean; told: boolean; marks: [number, number, number][] }>({ track: [{ ...setup.state, throttle: 0 }], clock: 0, end: null, busy: false, view: null, run: 0, silence_s: 0, helped_s: 0, hidden: !inView, told: false, marks: [[0, 0, 0]] });
 
   const throttleTo = useCallback((value: number) => {
     // The engine burns steadily only above its lowest setting.
@@ -96,7 +96,7 @@ function Flight({ setup, scenario, craft, approach, inView = true, onJudged }: {
   const takeOver = useCallback(() => { if (controls.current.auto) { controls.current.auto = false; setAuto(false); } }, []);
 
   const reset = useCallback(() => {
-    sim.current = { track: [{ ...setup.state, throttle: 0 }], clock: 0, end: null, busy: false, view: null, run: sim.current.run + 1, silence_s: 0, helped_s: 0, hidden: !inView, told: false };
+    sim.current = { track: [{ ...setup.state, throttle: 0 }], clock: 0, end: null, busy: false, view: null, run: sim.current.run + 1, silence_s: 0, helped_s: 0, hidden: !inView, told: false, marks: [[0, 0, 0]] };
     Object.assign(controls.current, { throttle: 0, left: false, right: false, more: false, less: false, auto: false });
     setPanel(first); setThrottle(0); setAuto(false); setEnding(null); setEarth(null); setTrail([]); setError(null); setMode("ready");
   }, [first, setup, inView]);
@@ -152,6 +152,7 @@ function Flight({ setup, scenario, craft, approach, inView = true, onJudged }: {
         // Keep a short tail so that drawing can look a little way back.
         sim.current.track = [...track.slice(-40), ...step.track.slice(1)];
         if (step.challenge) { sim.current.silence_s = step.challenge.silence_s; sim.current.helped_s = step.challenge.helped_s; sim.current.hidden = !step.challenge.contact; setEarth(step.challenge); }
+        sim.current.marks = [...sim.current.marks.slice(-3), [step.track[step.track.length - 1].elapsed_s, sim.current.silence_s, sim.current.helped_s]];
         if (step.status !== "flying") sim.current.end = step;
         sim.current.busy = false;
       }, (reason: Error) => {
@@ -161,15 +162,36 @@ function Flight({ setup, scenario, craft, approach, inView = true, onJudged }: {
         setMode("paused");
       });
     };
+    // What was worked out ahead for a faster clock would answer the controls seconds late, so it is thrown away.
+    const forget = () => {
+      const { current } = sim;
+      const next = current.track.findIndex((item) => item.elapsed_s >= current.clock);
+      if (next < 1 || next === current.track.length - 1 && !current.busy) return;
+      const time = current.track[next].elapsed_s, after = current.marks.findIndex(([at]) => at >= time);
+      if (after > 0) {
+        const [[start, silence, helped], [end, silenceLater, helpedLater]] = [current.marks[after - 1], current.marks[after]];
+        const share = end > start ? (time - start) / (end - start) : 1;
+        current.silence_s = silence + (silenceLater - silence) * share;
+        current.helped_s = helped + (helpedLater - helped) * share;
+        current.marks = [...current.marks.slice(0, after), [time, current.silence_s, current.helped_s]];
+      }
+      current.track = current.track.slice(0, next + 1);
+      current.end = null;
+      current.busy = false;
+      current.run += 1;
+    };
+    let earlier = 0;
     const loop = (now: number) => {
       const elapsed = Math.min(100, Math.max(0, now - previous)) / 1000;
       previous = now;
       const { current } = sim;
       const hold = controls.current;
-      const last = current.track[current.track.length - 1];
       const here = flightAt(current.track, current.clock);
       const above = here.height_m - groundAt(setup.ground, here.downrange_m);
       const pace = above < (approach ? HAND_OVER.calm : CALM_HEIGHT_M) ? 1 : hold.speed;
+      if (mode === "flying" && pace < earlier) forget();
+      earlier = pace;
+      const last = current.track[current.track.length - 1];
       if (mode === "flying") {
         if (hold.more !== hold.less) throttleTo(hold.throttle + (hold.more ? 1 : -1) * elapsed * 0.75 + (hold.more && hold.throttle === 0 ? 0.04 : 0));
         current.clock = Math.min(last.elapsed_s, current.clock + elapsed * pace);

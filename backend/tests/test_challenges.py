@@ -207,11 +207,12 @@ def met(answer):
 
 
 def test_rescue_in_orbit_can_be_won_from_both_sides():
-    for side in ("behind", "below"):
+    # From below, the wait at the last stop costs propellant as well.
+    for side, expected in (("behind", [64, 65, 66, 67]), ("below", [64, 65, 66])):
         won = [
             below for below in range(56, 74) if rescue(below, side=side)[1]["challenge"]["passed"]
         ]
-        assert won == [64, 65, 66, 67]
+        assert won == expected
 
 
 def test_easy_answers_do_not_rescue_the_station():

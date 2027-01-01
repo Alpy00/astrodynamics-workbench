@@ -217,7 +217,11 @@ HAYABUSA2 = {
     "events": [
         ("2014-12-05T00:00:00Z", "On its way", "Launched on 3 December 2014 from Tanegashima."),
         ("2015-12-03T10:08:00Z", "Earth flyby", "The Earth tilts its path toward the asteroid."),
-        ("2016-03-22T00:00:00Z", "Ion engine on", "The first long push begins."),
+        (
+            "2016-03-22T00:00:00Z",
+            "First long push",
+            "The ion engine runs for months. Until now it only made short pushes.",
+        ),
         (
             "2016-11-22T00:00:00Z",
             "Second long push",

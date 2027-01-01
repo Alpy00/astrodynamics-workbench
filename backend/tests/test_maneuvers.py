@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from astrodynamics.exceptions import ValidationError
@@ -65,7 +66,12 @@ def test_analysis_returns_sampled_geometry_and_rejects_subsurface_orbit() -> Non
     )
 
     assert len(result["geometry"]["hohmann_positions_km"]) == 91
-    assert result["comparison"]["lower_delta_v_transfer"] in {"hohmann", "bielliptic"}
+    # A radius ratio of 6 is below 11.94, where the three-burn detour can never win.
+    assert result["comparison"]["lower_delta_v_transfer"] == "hohmann"
+    far = analyze_maneuvers(7000, 7000 * 20, 7000 * 60, 0, EARTH_MU, central_body_radius_km=6371)
+    assert far["comparison"]["lower_delta_v_transfer"] == "bielliptic"  # above 15.58 it always wins
+    radii = np.linalg.norm(result["geometry"]["hohmann_positions_km"], axis=1)
+    assert radii[[0, -1]] == pytest.approx([7000, 42164], rel=1e-9)
     assert len(result["geometry"]["combined_transfer_positions_km"]) == 91
     with pytest.raises(ValidationError, match="exceed"):
         analyze_maneuvers(6000, 42164, 100000, 28.5, EARTH_MU, central_body_radius_km=6371)

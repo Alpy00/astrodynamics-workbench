@@ -330,6 +330,17 @@ plot sampling, and an API integration case.
 
 Advanced-laboratory coverage is listed in [docs/ADVANCED_LABS.md](docs/ADVANCED_LABS.md#checks).
 
+`node scripts/page-requests.cjs > ../backend/tests/data/page_requests.json`, run in `frontend`, reads the ready examples of all
+pages and stores the requests they send. `test_page_requests.py` sends each one and expects an answer. Where Node.js is installed, it
+also checks that the stored file still matches the pages. `test_review_2027.py` holds tests for the calculations that the review
+of 2027-01-01 corrected.
+
+## Errors
+
+The scientific core raises its own exceptions and the routes turn them into 422 with a sentence. `invalid_request_handler` names the
+wrong field without repeating the input, because NaN has no place in JSON. `UnexpectedErrors` catches everything else inside CORS, logs
+it and answers 500 with a sentence. Without it the browser would hide the answer and the page would report an unreachable server.
+
 ## Web version
 
 `npm run build:site` exports the pages, as the desktop build does. With `NEXT_PUBLIC_API_URL` the browser asks the calculation
@@ -337,7 +348,7 @@ server directly, so no Next.js process runs. `HOSTED` in `lib/brand.ts` follows 
 version needs: asking again while the server wakes up, the waiting note, the download link and the section about data.
 
 `create_app(settings)` in `api/main.py` assembles the API. With `PUBLIC_SERVICE=1` it adds `api/public_service.py` around the
-routes: an allowance of calculation time for each visitor, a queue and remembered answers. CORS stays outermost, so the browser can
+routes: an allowance of calculation time for each visitor, a queue with at most six places for each, and remembered answers. CORS stays outermost, so the browser can
 read a refusal. The scientific package and the routes know nothing about it. The state lives in the middleware object of one process
 and is gone after a restart. Setup and limits: [docs/WEB_VERSION.md](docs/WEB_VERSION.md).
 

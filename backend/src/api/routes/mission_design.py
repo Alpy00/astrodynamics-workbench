@@ -26,7 +26,7 @@ router = APIRouter(prefix="/api/v1/mission-design", tags=["Mission design"])
 class PlaceInput(StrictRequest):
     name: str = Field(min_length=1, max_length=60)
     latitude_deg: float = Field(ge=-90, le=90)
-    longitude_deg: float = Field(ge=-180, le=360)
+    longitude_deg: float = Field(ge=-180, le=180)
 
 
 class WatchGoalsInput(StrictRequest):

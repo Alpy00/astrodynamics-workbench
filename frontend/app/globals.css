@@ -93,7 +93,8 @@ input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--line-str
 .coe-summary > div { background: var(--surface); }
 .coe-summary span, .coe-summary strong { display: block; }
 .coe-summary span { margin-bottom: 5px; color: var(--faint);   }
-.coe-summary strong { color: var(--ink); font-variant-numeric: tabular-nums; text-transform: capitalize; }
+.coe-summary strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.coe-summary strong::first-letter { text-transform: uppercase; }
 .coe-results-grid { display: grid; margin-bottom: 18px; grid-template-columns: 1fr 1fr; gap: 18px; }
 .coe-result-card h2 { margin-bottom: 24px; }
 .coe-result-card dl { margin: 0; }

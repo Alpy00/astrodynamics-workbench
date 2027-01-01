@@ -14,7 +14,7 @@ import { SATELLITE, targetModel } from "@/lib/craft-models";
 interface Pass {
   start_utc: string; peak_utc: string; end_utc: string; duration_s: number; peak_elevation_deg: number; peak_distance_km: number; start_azimuth_deg: number; peak_azimuth_deg: number; end_azimuth_deg: number;
   sun_elevation_deg: number; reason: "visible" | "daylight" | "shadow"; visible: { start_utc: string; end_utc: string; duration_s: number; peak_elevation_deg: number; fades_into_shadow: boolean } | null; cut: boolean;
-  path: { utc: string[]; azimuth_deg: number[]; elevation_deg: number[]; distance_km: number[]; sunlit: boolean[]; seen: boolean[]; position_km: number[][] }; sun_direction: number[];
+  path: { utc: string[]; azimuth_deg: number[]; elevation_deg: number[]; distance_km: number[]; sunlit: boolean[]; seen: boolean[]; dark_sky: boolean[]; position_km: number[][] }; sun_direction: number[];
 }
 interface Result extends LabResultBase {
   satellite: string; live_data: boolean; passes: Pass[]; visible_count: number; contact_minutes_per_day: number; station_km: number[]; track: { longitude_deg: number[]; latitude_deg: number[] };
@@ -58,13 +58,13 @@ function Sky({ pass, name, zone, place, craft, data }: { pass: Pass; name: strin
   const dome = useMemo(() => path.azimuth_deg.map((azimuth, index) => spot(azimuth, Math.max(0, path.elevation_deg[index]))), [path]);
   const [first, last] = [above[0].index, above[above.length - 1].index];
   const up = path.elevation_deg[now] > 0;
-  const state = !up ? "Below the horizon" : path.seen[now] ? "Shining in sunlight" : path.sunlit[now] ? "Lost in the bright sky" : "Dark, in the Earth’s shadow";
+  const state = !up ? "Below the horizon" : path.seen[now] ? "Shining in sunlight" : path.sunlit[now] ? path.dark_sky[now] ? "Too low to see well" : "Lost in the bright sky" : "Dark, in the Earth’s shadow";
   const time = new Date(path.utc[now]).toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const lookAt = (pass.peak_azimuth_deg + 180) % 360;
   const overlay = <Readout items={[["Local time", time], ["Look toward", up ? wind(path.azimuth_deg[now]) : "—"], ["Height in the sky", up ? `${plain(path.elevation_deg[now])}°` : "—"], ["Distance", `${plain(path.distance_km[now])} km`], ["", state]]} />;
   const trail = { points: view === "sky" ? dome.slice(first, last + 1) : path.position_km, colors: view === "sky" ? colors.slice(first, last + 1) : colors };
   const at = sampleAt(view === "sky" ? dome : path.position_km, play.frame);
-  const legend = [{ name: "You can see it", color: SEEN }, { name: "Sunlit, but the sky is bright", color: LIT }, { name: "In shadow, not visible", color: DARK }].map((item) => ({ ...item, points: [] }));
+  const legend = [{ name: "You can see it", color: SEEN }, { name: "Sunlit, but too low or the sky is bright", color: LIT }, { name: "In shadow, not visible", color: DARK }].map((item) => ({ ...item, points: [] }));
   const fit = useMemo(() => [...path.position_km, data.station_km], [path, data]);
   return <section className="stage">
     <header><h2>{view === "sky" ? `The sky above ${place}` : "The same pass from space"}</h2><Choice label="View" value={view} onChange={setView} options={[["sky", "Your sky"], ["space", "From space"]]} /></header>
@@ -130,11 +130,11 @@ function Results({ data, values }: { data: Result; values: LabValues }) {
   const daily = data.passes.length / data.days;
   return <>
     {own ? <Takeaway tone={data.passes.length ? "good" : "warn"} title={data.passes.length ? `About ${plain(daily, 1)} passes a day, ${plain(data.contact_minutes_per_day)} minutes of contact` : "This satellite never comes into view here"}>
-      {data.passes.length ? <>A ground station near {place} could talk to it only during these passes. The exact times are an example, because your satellite has no real launch date yet.</> : <>An orbit tilted by {plain(data.orbit.inclination_deg)}° only passes between {plain(Math.min(data.orbit.inclination_deg, 180 - data.orbit.inclination_deg))}° north and south. Tilt it more, or raise it.</>}
+      {data.passes.length ? <>A ground station near {place} could talk to it only during these passes. The exact times are an example, because your satellite has no real launch date yet.</> : <>An orbit tilted by {plain(data.orbit.inclination_deg)}° only passes between {plain(Math.min(data.orbit.inclination_deg, 180 - data.orbit.inclination_deg))}° north and south, and is seen a little beyond that. Tilt it more, raise it, or accept lower passes.</>}
     </Takeaway> : nextSeen?.visible ? <Takeaway tone="good" title={`Look up on ${date(nextSeen.visible.start_utc)} at ${clock(nextSeen.visible.start_utc)}`}>
       From {place}, the {name.replace(/^The /, "")} becomes visible toward the {wind(nextSeen.path.azimuth_deg[Math.max(0, nextSeen.path.seen.indexOf(true))])} and shines for about {minutes(nextSeen.visible.duration_s)}. It climbs to {plain(nextSeen.visible.peak_elevation_deg)}° above the horizon{nextSeen.visible.fades_into_shadow ? ", then fades as it enters the Earth’s shadow" : ""}. That is {until(Date.parse(nextSeen.visible.start_utc) - now)}.
     </Takeaway> : <Takeaway tone="warn" title={data.passes.length ? `No pass you can see in the next ${plain(data.days)} days` : `It never rises high enough over ${place}`}>
-      {data.passes.length ? <>It does fly over {plain(data.passes.length)} times, but always in daylight or inside the Earth’s shadow. To see it by eye you need a dark sky while the satellite is still in sunlight, shortly after dusk or before dawn.</> : <>Its orbit is tilted by {plain(data.orbit.inclination_deg)}°, so it stays too close to the equator. Try another satellite or a lower limit under “More settings”.</>}
+      {data.passes.length ? <>It does fly over {plain(data.passes.length)} times, but always in daylight or inside the Earth’s shadow. To see it by eye you need a dark sky while the satellite is still in sunlight, shortly after dusk or before dawn.</> : <>Its orbit is tilted by {plain(data.orbit.inclination_deg)}°, and none of its passes here climbs above your limit. Try another satellite or a lower limit under “More settings”.</>}
     </Takeaway>}
     {pass ? <Sky key={pass.start_utc} pass={pass} name={name} zone={zone} place={place} data={data} craft={String(values.satellite)} /> : null}
     {data.passes.length ? <section className="panel pass-panel"><header><h2>{own ? "Example passes" : "Next passes"}</h2>{data.visible_count ? <Choice label="Passes" value={onlySeen} onChange={setOnlySeen} options={[["seen", "Visible by eye"], ["all", "All passes"]]} /> : null}</header>
@@ -177,7 +177,7 @@ export function SatellitePassesLab() {
         { key: "city", label: "Your place", kind: "select", wide: true, options: [...CITIES.map((item) => [item.name, item.name] as [string, string]), ["custom", "Another place…"]] },
         { key: "latitude", label: "Latitude", unit: "° north", min: -90, max: 90, when: custom }, { key: "longitude", label: "Longitude", unit: "° east", min: -180, max: 180, when: custom },
       ] },
-      { title: "Your satellite", fields: [{ key: "height", label: "Height", unit: "km", min: 200, max: 5000, when: own }, { key: "tilt", label: "Orbit tilt", unit: "deg", min: 0, max: 180, when: own }] },
+      { title: "Your satellite", fields: [{ key: "height", label: "Height", unit: "km", min: 200, max: 5000, when: own, hint: "Counted from the Earth’s radius at the equator. The mean height over the ground is a few km more." }, { key: "tilt", label: "Orbit tilt", unit: "deg", min: 0, max: 180, when: own }] },
       { title: "More settings", advanced: true, fields: [{ key: "days", label: "Days ahead", unit: "days", min: 0.1, max: 10 }, { key: "lowest", label: "Lowest angle", unit: "deg", min: 0, max: 89 }] },
     ]}>{(data, values) => <Results data={data} values={values} />}</Lab>;
 }

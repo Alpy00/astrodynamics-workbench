@@ -9,7 +9,8 @@ How the flight is rebuilt
 * Outbound: the published state at trans-lunar injection is integrated with Earth, Moon and Sun
   gravity and the Earth's equatorial bulge. The published numbers are rounded and small vents were
   not tabulated, so a small speed change at injection and the direction of the midcourse burn (its
-  size is the published one) are adjusted by least squares until the Moon arrival matches.
+  size is the published one) are adjusted by least squares until the Moon arrival matches,
+  before the lowest point, where the real burn began.
 * Lunar orbit: circular, in the arrival plane, at the radius near 60 nautical miles that puts the
   spacecraft at the right place for the trip home. This part is a drawing aid, not a prediction.
 * Return: the burn that leads to the published entry interface time and a 40 km perigee is solved.
@@ -165,6 +166,12 @@ def moon_relative(t, state):
     return state[:3] - position, state[3:] - velocity
 
 
+def _path_angle_deg(position, velocity):
+    """Angle of the motion above the local horizon, deg. Negative on the way down."""
+    climb = position @ velocity / np.linalg.norm(position) / np.linalg.norm(velocity)
+    return float(np.degrees(np.arcsin(climb)))
+
+
 def _solve_outbound():
     pole = moon_pole(LAUNCH + TimeDelta(ORBIT_INSERTION, format="sec"))
     nautical = NAUTICAL_MILE_KM
@@ -181,12 +188,15 @@ def _solve_outbound():
             size / 0.05,
             (altitude - PUBLISHED["midcourse"][0]) / 20,
             (speed - PUBLISHED["midcourse"][1]) / 2,
+            max(0.0, _path_angle_deg(r, v)),  # the burn began on the way down to the low point
             x[:3] / 3,
             inclination_deg(r[None], v[None], pole)[0] - ARRIVAL_INCLINATION_DEG,
         ]
 
+    # Two paths pass the Moon at the published height, one on its way down and one on its way up.
+    # This start lies near the first one.
     return least_squares(
-        residuals, [0, 0, 0, 3, 0, 0], diff_step=1e-3, x_scale=[1, 1, 1, 3, 3, 3], max_nfev=60
+        residuals, [-2, 0, 0, 3, -3, 0], diff_step=1e-3, x_scale=[1, 1, 1, 3, 3, 3], max_nfev=60
     ).x
 
 

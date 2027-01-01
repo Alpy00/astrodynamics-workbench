@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from api.config import Settings
 from api.main import create_app
-from api.public_service import Allowances, Answers, Limits, PublicService, visitor_of
+from api.public_service import Allowances, Answers, Limits, PublicService, SharedClock, visitor_of
 
 SITE = "https://site.example"
 STATE = {
@@ -142,6 +142,31 @@ def test_one_visitor_cannot_take_everything():
     refused = next(reply for reply in replies if reply.status_code == 429)
     assert int(refused.headers["retry-after"]) >= 1
     assert ask_together(service, [{"n": 9}], ["10.0.0.2"])[0].status_code == 200
+
+
+def test_one_visitor_cannot_fill_the_queue():
+    _, service = small_server(Limits(running=1, waiting=8, waiting_each=2), 0.1)
+    bodies = [{"n": n} for n in range(7)]
+    answers = ask_together(service, bodies, ["10.0.0.1"] * 6 + ["10.0.0.2"])
+    statuses = [answer.status_code for answer in answers]
+    assert statuses[:6].count(200) == 3 and statuses[:6].count(429) == 3
+    assert statuses[6] == 200
+    assert not service._waiting
+
+
+def test_time_together_is_shared():
+    """Two calculations at once take twice as long, which is not the fault of either visitor."""
+    now = [0.0]
+    clock = SharedClock(lambda: now[0])
+    first = clock.start()
+    now[0] = 2.0
+    second = clock.start()
+    now[0] = 6.0
+    assert clock.stop(first) == 2 + 4 / 2
+    now[0] = 7.0
+    assert clock.stop(second) == 4 / 2 + 1
+    now[0] = 50.0
+    assert clock.stop(clock.start()) == 0
 
 
 def test_a_used_up_allowance_still_gets_remembered_answers():

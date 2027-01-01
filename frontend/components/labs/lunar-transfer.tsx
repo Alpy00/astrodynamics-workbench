@@ -108,7 +108,7 @@ function Arrival({ shown }: { shown: Transfer[] }) {
   return <SpaceScene label="Final approach to the Moon in perilune axes" tall top azimuth={-90} elevation={90}
     body={{ name: "Moon", radius: 1737.4, texture: "moon", minimum: 4, light: [0.3, -0.6, 0.75] }}
     tracks={tracks} fit={[...shown.flatMap((transfer) => transfer.arrival_view.approach_km), ...ring]}
-    note={`The last ${format(hours, 1)} hours before the burn, inside 12,000 km of the Moon, seen from above the lunar orbit plane. Each path is rotated so that perilune is on the right and the spacecraft moves upwards there. A slower arrival bends more tightly around the Moon.`} />;
+    note={`The last ${format(hours, 1)} hours before the burn, inside 12,000 km of the Moon, seen from above the lunar orbit plane. Each path is rotated so that perilune is on the right and the spacecraft moves upwards there. A slower arrival bends more tightly around the Moon. The craters are not in their real places.`} />;
 }
 
 function Comparison({ direct, slow, search }: { direct: Transfer; slow: Transfer | null; search: Search }) {
@@ -194,7 +194,7 @@ function Results({ direct, values }: { direct: Transfer; values: LabValues }) {
     <Stats items={[
       { label: "Departure burn (TLI)", value: format(direct.tli.delta_v_km_s * 1000, 0), unit: "m/s", note: slow ? `Low-energy: ${ms(slow.tli.delta_v_km_s)}` : "From the parking orbit" },
       { label: "Braking burn (LOI), direct", value: format(direct.loi.delta_v_km_s * 1000, 0), unit: "m/s", note: `Into a ${km(direct.arrival.perilune_altitude_km)} circular orbit` },
-      { label: "Braking burn (LOI), low-energy", value: slow ? format(slow.loi.delta_v_km_s * 1000, 0) : "…", unit: slow ? "m/s" : undefined, note: slow ? `${ms(saving)} less than direct` : "Searching" },
+      { label: "Braking burn (LOI), low-energy", value: slow ? format(slow.loi.delta_v_km_s * 1000, 0) : "…", unit: slow ? "m/s" : undefined, note: slow ? `${ms(saving)} less than direct` : search.state === "error" ? "None found" : "Searching" },
       { label: "Flight time", value: slow ? format(slow.flight_days, 0) : format(direct.flight_days, 1), unit: "days", note: slow ? `Low-energy; direct ${days(direct.flight_days)}` : "Direct" },
     ]} />
     <Comparison direct={direct} slow={slow} search={search} />

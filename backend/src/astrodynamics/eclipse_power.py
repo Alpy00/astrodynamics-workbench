@@ -5,7 +5,7 @@ fixed mean equator/equinox axes of the initial epoch. Units km and s; power in W
 energy in Wh. The orbit is unperturbed; only the yearly survey applies mean J2 precession.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import pairwise
 
 import astropy.units as u
@@ -111,7 +111,8 @@ def size_power(grid, generated, orbit: EarthOrbit, system: PowerSystem) -> dict:
 
     The array is scaled until the energy stored in sunlight, after charging losses, equals
     the energy drawn in the dark. The battery then covers the largest dip of the balanced
-    charge curve without going deeper than the chosen limit.
+    charge curve without going deeper than the chosen limit. The balanced stretch repeats, so
+    the dip may begin near its end and continue at its start.
     """
     laps = np.floor(grid[-1] / orbit.period_s + 1e-9)
     end = laps * orbit.period_s if laps >= 1 else grid[-1]
@@ -132,6 +133,7 @@ def size_power(grid, generated, orbit: EarthOrbit, system: PowerSystem) -> dict:
         return {"array_area_m2": None, "battery_wh": None, "depth_limit_percent": None}
     scale = brentq(lambda k: stored(k)[-1], 0, high, xtol=1e-9)
     curve = stored(scale)
+    curve = np.concatenate((curve, curve[-1] + curve))
     dip = float(np.max(np.maximum.accumulate(curve) - curve))
     return {
         "array_area_m2": float(scale * system.array_area_m2),
@@ -180,6 +182,19 @@ def yearly_survey(orbit: EarthOrbit, days: int = 366) -> dict:
     }
 
 
+def _generation(positions, suns, system: PowerSystem):
+    """Visible share of the Sun and the power (W) of the array at each position (km)."""
+    light = illumination(positions, suns)
+    to_sun = suns - positions
+    distance = np.linalg.norm(to_sun, axis=1)
+    flux = SOLAR_CONSTANT_W_M2 * (AU_KM / distance) ** 2
+    facing = np.ones(len(positions))
+    if not system.sun_tracking:
+        outward = positions / np.linalg.norm(positions, axis=1)[:, None]
+        facing = np.maximum(np.sum(outward * to_sun, axis=1) / distance, 0)
+    return light, flux * light * facing * system.array_area_m2 * system.array_efficiency
+
+
 def analyze_eclipse_power(orbit: EarthOrbit, system: PowerSystem) -> dict:
     """Find eclipses, then integrate generation, load and battery charge over the study."""
     orbit.validate()
@@ -203,15 +218,7 @@ def analyze_eclipse_power(orbit: EarthOrbit, system: PowerSystem) -> dict:
     umbra = _windows(grid, umbra_margin, margin_at(0))
     shadow = _windows(grid, any_margin, margin_at(1))
 
-    light = illumination(positions, suns)
-    to_sun = suns - positions
-    distance = np.linalg.norm(to_sun, axis=1)
-    flux = SOLAR_CONSTANT_W_M2 * (AU_KM / distance) ** 2
-    outward = positions / np.linalg.norm(positions, axis=1)[:, None]
-    facing = np.ones(len(grid))
-    if not system.sun_tracking:
-        facing = np.maximum(np.sum(outward * to_sun, axis=1) / distance, 0)
-    generated = flux * light * facing * system.array_area_m2 * system.array_efficiency
+    light, generated = _generation(positions, suns, system)
     net = generated - system.load_w
     hours = np.diff(grid) / 3600
     energy = (net[1:] + net[:-1]) / 2 * hours
@@ -229,6 +236,16 @@ def analyze_eclipse_power(orbit: EarthOrbit, system: PowerSystem) -> dict:
         np.clip(normal @ suns[0] / np.linalg.norm(normal) / np.linalg.norm(suns[0]), -1, 1)
     )
     final, start_charge = float(charge[-1]), float(charge[0])
+    lap_change, whole_lap = None, (grid, generated)
+    if duration >= orbit.period_s:
+        lap_change = final - float(np.interp(duration - orbit.period_s, grid, charge))
+    else:  # the sizes need at least one whole lap
+        lap = replace(orbit, duration_hours=orbit.period_s / 3600)
+        t = np.linspace(0, orbit.period_s, 361)
+        whole_lap = (
+            t,
+            _generation(lap.kepler(t).positions_km, _body_interpolator(lap, "sun")(t), system)[1],
+        )
     return {
         "elapsed_s": grid[shown].tolist(),
         "positions_km": positions[shown].tolist(),
@@ -247,9 +264,11 @@ def analyze_eclipse_power(orbit: EarthOrbit, system: PowerSystem) -> dict:
         "minimum_battery_percent": float(charge.min() / system.battery_wh * 100),
         "final_battery_percent": final / system.battery_wh * 100,
         "battery_change_wh": final - start_charge,
+        # Charge now against one lap earlier, at the same place of the orbit.
+        "lap_change_wh": lap_change,
         "unmet_energy_wh": unmet,
         "period_s": float(orbit.period_s),
-        "sizing": size_power(grid, generated, orbit, system),
+        "sizing": size_power(*whole_lap, orbit, system),
         "year": yearly_survey(orbit),
         "frame": FRAME,
         "epoch_utc": parse_epoch(orbit.epoch_utc).utc.isot + "Z",

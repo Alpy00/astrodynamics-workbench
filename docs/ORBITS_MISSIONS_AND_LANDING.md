@@ -12,13 +12,15 @@ Sixteen orbits, each computed on request:
 - **Around the Moon** – low mapping orbit, frozen orbit, near-rectilinear halo, distant retrograde.
 - **Between the two** – L2 halo, Arenstorf's figure of eight, an orbit near the L4 point.
 
-Earth orbits use point-mass gravity with averaged first-order J₂ rates. Sizes of the repeating orbits
-are solved so that the ground path closes with that drift included. Lunar orbits add the Earth's tidal
-pull, with the Moon on a circle of 384,400 km. The other orbits are periodic solutions of the circular
-restricted three-body problem.
+Earth orbits are integrated with point-mass gravity and the full J₂ term. Averaged first-order J₂ rates only
+draw the chart over a year and size the repeating orbits, whose ground path closes with that drift included. Lunar orbits add the Earth's tidal
+pull, with the Moon on a circle of 384,400 km. The other orbits belong to the circular
+restricted three-body problem. Four of them are periodic. The path near L4 is not: it wanders around the point
+and never closes.
 
 Checks: published NRHO period, critical inclination 63.43°, the Sun-synchronous condition, closed
-ground paths, a frozen lunar orbit against its unfrozen neighbour, and closure of every periodic orbit.
+ground paths, and closure of every periodic orbit. The frozen lunar orbit is compared with a twin of the same
+size, stretch and tilt whose lowest point faces another way. The twin hits the Moon after 53 days.
 
 ## Mission replay (`mission_replay.py`, `mission_stories.py`, `coasting.py`, `apollo_11.py`)
 
@@ -36,6 +38,7 @@ falling mass are integrated with a fourth-order Runge–Kutta method, and touchd
   autopilot (energy-optimal guidance to a gate, then a gentler final rule).
 - The browser asks for short stretches ahead of its clock and interpolates between 0.1 s samples. The
   server keeps no state.
+- The drawn ground has a point every 12 to 20 m out to 20 km, so it is the ground the lander touches.
 - A landing is safe below 3 m/s vertical, 1.2 m/s sideways, 10° lean and 10° slope. Up to 1.8 times a limit
   counts as damage.
 

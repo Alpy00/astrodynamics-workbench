@@ -1,9 +1,14 @@
 """Pydantic request and response contracts for the public REST API."""
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+# Far above every orbit of the solar system, and small enough that no calculation overflows.
+LARGEST = 1e15
+Length = Annotated[float, Field(ge=-LARGEST, le=LARGEST)]
+Speed = Annotated[float, Field(ge=-LARGEST, le=LARGEST)]
 
 
 class HealthResponse(BaseModel):
@@ -194,24 +199,24 @@ class MissionPlanResponse(BaseModel):
 class StateToElementsRequest(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
-    position_km: list[float] = Field(min_length=3, max_length=3, examples=[[7000, 0, 0]])
-    velocity_km_s: list[float] = Field(min_length=3, max_length=3, examples=[[0, 7.546053, 1.0]])
-    gravitational_parameter_km3_s2: float = Field(gt=0, examples=[398600.4418])
-    central_body_radius_km: float | None = Field(default=None, gt=0, examples=[6371.0])
+    position_km: list[Length] = Field(min_length=3, max_length=3, examples=[[7000, 0, 0]])
+    velocity_km_s: list[Speed] = Field(min_length=3, max_length=3, examples=[[0, 7.546053, 1.0]])
+    gravitational_parameter_km3_s2: float = Field(gt=0, le=LARGEST, examples=[398600.4418])
+    central_body_radius_km: float | None = Field(default=None, gt=0, le=LARGEST, examples=[6371.0])
     samples: int = Field(default=241, ge=60, le=721)
 
 
 class ElementsToStateRequest(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
-    semi_major_axis_km: float = Field(examples=[10000.0])
+    semi_major_axis_km: Length = Field(examples=[10000.0])
     eccentricity: float = Field(ge=0, examples=[0.2])
     inclination_deg: float = Field(ge=0, le=180, examples=[28.5])
     raan_deg: float = Field(ge=-360, le=360, examples=[40.0])
     argument_of_periapsis_deg: float = Field(ge=-360, le=360, examples=[60.0])
     true_anomaly_deg: float = Field(ge=-360, le=360, examples=[30.0])
-    gravitational_parameter_km3_s2: float = Field(gt=0, examples=[398600.4418])
-    central_body_radius_km: float | None = Field(default=None, gt=0, examples=[6371.0])
+    gravitational_parameter_km3_s2: float = Field(gt=0, le=LARGEST, examples=[398600.4418])
+    central_body_radius_km: float | None = Field(default=None, gt=0, le=LARGEST, examples=[6371.0])
     samples: int = Field(default=241, ge=60, le=721)
 
 
@@ -271,12 +276,14 @@ class OrbitalElementsAnalysisResponse(BaseModel):
 class ManeuverAnalysisRequest(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
-    initial_orbit_radius_km: float = Field(gt=0, examples=[7000.0])
-    final_orbit_radius_km: float = Field(gt=0, examples=[42164.0])
-    intermediate_apoapsis_km: float = Field(gt=0, examples=[100000.0])
+    initial_orbit_radius_km: float = Field(gt=0, le=LARGEST, examples=[7000.0])
+    final_orbit_radius_km: float = Field(gt=0, le=LARGEST, examples=[42164.0])
+    intermediate_apoapsis_km: float = Field(gt=0, le=LARGEST, examples=[100000.0])
     inclination_change_deg: float = Field(default=28.5, ge=0, le=180)
-    gravitational_parameter_km3_s2: float = Field(gt=0, examples=[398600.436])
-    central_body_radius_km: float | None = Field(default=None, gt=0, examples=[6371.0084])
+    gravitational_parameter_km3_s2: float = Field(gt=0, le=LARGEST, examples=[398600.436])
+    central_body_radius_km: float | None = Field(
+        default=None, gt=0, le=LARGEST, examples=[6371.0084]
+    )
     samples: int = Field(default=181, ge=60, le=721)
 
 

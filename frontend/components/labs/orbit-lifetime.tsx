@@ -14,7 +14,8 @@ interface Result extends LabResultBase {
   history: History;
   rule: { name: string; years: number; compliant: boolean };
   rules: { name: string; years: number; compliant: boolean }[];
-  disposal: null | { target_perigee_km: number; delta_v_m_s: number; propellant_kg: number; lifetime_years: number | null; history: History; direct_deorbit_delta_v_m_s: number; direct_deorbit_propellant_kg: number };
+  disposal: null | { target_perigee_km: number; delta_v_m_s: number; propellant_kg: number; lifetime_years: number | null; history: History };
+  direct_deorbit: null | { delta_v_m_s: number; propellant_kg: number };
   curve: { altitude_km: number[]; factors: Record<"low" | "mean" | "high", number>; lifetime_years: Record<"low" | "mean" | "high", (number | null)[]> };
   density_profile: { altitude_km: number[]; density_kg_m3: number[] };
 }
@@ -95,7 +96,7 @@ function Fall({ data, start }: { data: Result; start: string }) {
 }
 
 function Results({ data, values }: { data: Result; values: LabValues }) {
-  const plan = data.disposal;
+  const plan = data.disposal, direct = data.direct_deorbit;
   const charts = useMemo(() => {
     const at = (history: History, x: number[]) => x.map((year) => year > history.years[history.years.length - 1] + 1e-9 ? null : heights(history, year).low);
     const x = plan ? [...new Set([...data.history.years, ...plan.history.years])].sort((a, b) => a - b) : data.history.years;
@@ -105,25 +106,26 @@ function Results({ data, values }: { data: Result; values: LabValues }) {
     };
   }, [data, plan]);
   const limits = useMemo(() => data.rules.map((rule) => ({ value: rule.years, label: `${rule.years} years` })), [data]);
-  const mean = (Number(values.perigee) + Number(values.apogee)) / 2;
+  const low = Number(values.perigee), high = Number(values.apogee);
+  const sun = { "0.3": "a quiet Sun", "1": "average solar activity", "3": "an active Sun" }[String(Number(values.factor))] ?? "this solar activity";
   const when = data.reentry_utc ? new Date(data.reentry_utc).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : null;
   return <>
     <Takeaway tone={data.rule.compliant ? "good" : "warn"} title={data.lifetime_years === null ? `It stays up for ${duration(null)}` : `It falls back after about ${duration(data.lifetime_years)}`}>
-      {when ? <>That is around {when} with average solar activity. </> : null}
-      {data.rule.compliant ? <>It is gone within the {data.rule.years} years that the {data.rule.name.replace(/ (five|25)-year.*/, "")} rule allows, without any help.</> : plan ? <>The {data.rule.name} allows {data.rule.years} years. One last burn of {plain(plan.delta_v_m_s)} m/s, with {plain(plan.propellant_kg, plan.propellant_kg < 10 ? 1 : 0)} kg of propellant, lowers one side of the orbit to {plain(plan.target_perigee_km)} km and brings it down in time.</> : null}
+      {when ? <>That is around {when} with {sun}. </> : null}
+      {data.rule.compliant ? <>It is gone within the {data.rule.years} years that the {data.rule.name.replace(/ (five|25)-year.*/, "")} rule allows, without any help.</> : plan ? <>The {data.rule.name} allows {data.rule.years} years. One last burn of {plain(plan.delta_v_m_s)} m/s, with {plain(plan.propellant_kg, plan.propellant_kg < 10 ? 1 : 0)} kg of propellant, lowers one side of the orbit to {plain(plan.target_perigee_km)} km and brings it down in time.</> : direct ? <>The {data.rule.name} allows {data.rule.years} years. This object is so heavy for its size that the air cannot bring it down in time, however low one side of the orbit is. Only a burn that drops it straight into the air works: {plain(direct.delta_v_m_s)} m/s, with {plain(direct.propellant_kg, direct.propellant_kg < 10 ? 1 : 0)} kg of propellant.</> : null}
     </Takeaway>
     <Fall key={data.lifetime_years} data={data} start={`${values.start}T00:00:00Z`} />
     <Stats items={[
       { label: "Without a burn", value: duration(data.lifetime_years), note: when ? `Down around ${when}` : "Longer than this calculation runs" },
       ...data.rules.map((rule) => ({ label: rule.years === 5 ? "US rule: 5 years" : "World guideline: 25 years", value: rule.compliant ? "Met" : "Missed", note: rule.years === 5 ? "FCC, for satellites that serve the US" : "IADC, voluntary" })),
-      plan ? { label: "Bring it down at once", value: plain(plan.direct_deorbit_delta_v_m_s), unit: "m/s", note: `${plain(plan.direct_deorbit_propellant_kg, 1)} kg of propellant` } : { label: "Ballistic coefficient", value: format(data.ballistic_coefficient_kg_m2, 1), unit: "kg/m²", note: "Heavy and compact falls later" },
+      direct ? { label: "Bring it down at once", value: plain(direct.delta_v_m_s), unit: "m/s", note: `${plain(direct.propellant_kg, 1)} kg of propellant` } : { label: "Ballistic coefficient", value: format(data.ballistic_coefficient_kg_m2, 1), unit: "kg/m²", note: "Heavy and compact falls later" },
     ]} />
     <div className="chart-pair">
       <ChartPanel title="Height over the years" note="It sinks slowly at first and then faster and faster, because the air gets thicker on the way down.">
         <LineChart title="Lowest height over time" x={charts.x} series={charts.fall} xLabel="Years after the start" unit="km" digits={0} formatX={(v) => format(v, v < 2 ? 2 : 1)} />
       </ChartPanel>
-      <ChartPanel title="Every extra 100 km counts" note={`How long this satellite would last from other heights. Yours starts at ${plain(mean)} km. An active Sun heats and swells the upper air, so the same satellite falls several times sooner.`}>
-        <LineChart title="Lifetime by starting height" x={data.curve.altitude_km} series={charts.curve} xLabel="Starting height, km" unit="years" log limits={limits} cursor={mean} digits={2} formatX={(v) => format(v, 0)} />
+      <ChartPanel title="Every extra 100 km counts" note={`How long this satellite would last on round orbits at other heights. ${high - low > 15 ? `Yours is not round: it starts between ${plain(low)} and ${plain(high)} km.` : `Yours starts at ${plain((low + high) / 2)} km.`} An active Sun heats and swells the upper air, so the same satellite falls several times sooner.`}>
+        <LineChart title="Lifetime by starting height" x={data.curve.altitude_km} series={charts.curve} xLabel="Starting height, km" unit="years" log limits={limits} cursor={high - low > 15 ? undefined : (low + high) / 2} digits={2} formatX={(v) => format(v, 0)} />
       </ChartPanel>
     </div>
   </>;

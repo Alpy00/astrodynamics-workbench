@@ -30,7 +30,7 @@ export const CHALLENGES = {
   rescue: {
     name: "Rescue in Orbit", href: "/tools/rendezvous?challenge",
     short: "A space station is losing power. Dock before its battery is empty.",
-    goal: "Most solar panels of the station are dead, and its battery sinks a little with every lap. Dock before less than 5% is left, use no more than 170 kg of fuel, and arrive in daylight. If your engine fails on the way, the ship must drift past the station.",
+    goal: "Most solar panels of the station are dead, and its battery sinks a little with every lap. Dock before less than 5% is left, use no more than 170 kg of fuel, and arrive in daylight. If your engine fails, the ship must stay clear of the station from at least three of the four places we check.",
     fixed: "You start 4,000 km behind with a 12-ton capsule and touch the port at 10 cm/s. You choose how far below the station you fly, where you stop and which side you dock from. The breakdown is invented.",
     won: "A lower orbit is faster, but every kilometre costs fuel on the way back up. Only a few kilometres fit both limits, and the exact height decides whether you arrive by day or by night. A last stop far from the port leaves room for a failure.",
   },

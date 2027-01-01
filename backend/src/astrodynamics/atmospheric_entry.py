@@ -32,7 +32,8 @@ from astrodynamics.exceptions import ValidationError
 STANDARD_GRAVITY = 9.80665  # m/s²
 ENTRY_HEIGHT_KM = 125.0
 PARACHUTE_HEIGHT_KM = 10.0
-STEP_S = 0.5
+STEP_S = 0.5  # longest step
+STEP_SHARE = 0.1  # of a scale height, or of the speed, that may pass in one step
 LONGEST_FLIGHT_S = 3600.0
 SCALE_HEIGHT_KM = 7.1  # of the air between 30 and 80 km, for the rule of thumb only
 SUTTON_GRAVES = 1.7415e-4  # kg^½/m, Earth
@@ -120,6 +121,9 @@ def fly(speed_km_s, angles_deg, ballistic_kg_m2, lift=0.0, *, air=standard_air, 
         step_s=STEP_S) -> dict:  # fmt: skip
     """Fly one capsule at many angles together with fourth-order Runge-Kutta steps.
 
+    All angles share the same steps. A step gets shorter while any capsule falls through the air
+    quickly or brakes hard, so that even a heavy and steep entry is followed closely.
+
     Returns arrays of shape (samples, angles): ``time_s``, ``height_km``, ``angle_rad`` (along the
     ground, from the Earth's centre), ``speed_km_s``, ``path_rad`` (below the horizon is negative)
     and ``load_g``. ``last`` is the final sample of each flight and ``outcome`` is ``down``,
@@ -155,15 +159,24 @@ def fly(speed_km_s, angles_deg, ballistic_kg_m2, lift=0.0, *, air=standard_air, 
     active = np.ones(count, dtype=bool)
     last = np.zeros(count, dtype=int)
     outcome = np.full(count, "flying", dtype=object)
-    for index in range(1, int(LONGEST_FLIGHT_S / step_s) + 1):
+    times, index = [0.0], 0
+    while times[-1] < LONGEST_FLIGHT_S:
+        index += 1
         now = state[:, active]
         one = rates(now)
-        two = rates(now + step_s / 2 * one)
-        three = rates(now + step_s / 2 * two)
-        four = rates(now + step_s * three)
+        quickest = max(np.abs(one[0]).max() / SCALE_HEIGHT_KM, np.abs(one[2] / now[2]).max())
+        step = float(np.clip(STEP_SHARE / max(quickest, 1e-9), step_s / 50, step_s))
+        # Stop at the height of the parachutes and not somewhere below it, in thicker air.
+        above = now[0] - EARTH_RADIUS - PARACHUTE_HEIGHT_KM
+        left = (above / np.maximum(-one[0], 1e-6)).min()
+        step = min(step, max(float(left), step_s / 500))
+        two = rates(now + step / 2 * one)
+        three = rates(now + step / 2 * two)
+        four = rates(now + step * three)
         state = state.copy()
-        state[:, active] = now + step_s / 6 * (one + 2 * two + 2 * three + four)
+        state[:, active] = now + step / 6 * (one + 2 * two + 2 * three + four)
         history.append(state)
+        times.append(times[-1] + step)
         last[active] = index
         height = state[0] - EARTH_RADIUS
         down = active & (height <= PARACHUTE_HEIGHT_KM)
@@ -176,7 +189,7 @@ def fly(speed_km_s, angles_deg, ballistic_kg_m2, lift=0.0, *, air=standard_air, 
     density = air(r - EARTH_RADIUS)
     drag_g = 0.5 * density * (speed * 1000) ** 2 / ballistic_kg_m2 / STANDARD_GRAVITY
     return {
-        "time_s": np.arange(len(r)) * step_s,
+        "time_s": np.array(times),
         "height_km": r - EARTH_RADIUS,
         "angle_rad": along,
         "speed_km_s": speed,
@@ -235,37 +248,69 @@ def _scan(speed_km_s: float, ballistic_kg_m2: float, lift: float) -> dict:
     return fly(speed_km_s, SCAN_DEG, ballistic_kg_m2, lift)
 
 
-def corridor(design: EntryDesign, up: float, down: float = 0.0, refine: int = 2) -> dict:
+def corridor(design: EntryDesign, up: float, down: float, refine: int = 2) -> dict:
     """Angles at which the capsule stays in the air and never exceeds the load limit.
 
     ``up`` is the lift used at the steep edge and ``-down`` that at the shallow edge. For a capsule
-    without steering both edges are flown with the same lift.
+    without steering both are the same. Much lift can then split the angles that work into
+    separate groups, because a moderately steep capsule is thrown out again. The widest group
+    counts. ``steep_edge`` says what lies beyond it: too much ``load``, a ``skip``, or ``none``
+    when every steeper angle of the scan works as well.
     """
     b, v = design.ballistic_kg_m2, design.speed_km_s
 
-    def edge(test, lift):
-        """First angle of the scan where ``test`` becomes true, narrowed down."""
-        grid = SCAN_DEG
-        for _ in range(refine + 1):
-            passed = test(_scan(v, b, lift) if grid is SCAN_DEG else fly(v, grid, b, lift))
-            if passed[0]:
-                return None if grid is SCAN_DEG else float(grid[0])
-            if not passed.any():
-                return float("inf")
-            index = int(np.argmax(passed))
-            grid = np.linspace(grid[index - 1], grid[index], 11)
-        return float(grid[1])
+    def holds(flight):
+        return _peaks(flight)[0] <= design.limit_g
 
-    shallow = edge(lambda flight: _peaks(flight)[1], down)
-    steep = edge(lambda flight: _peaks(flight)[0] > design.limit_g, up)
-    low = 0.0 if shallow is None else shallow
-    high = 0.0 if steep is None else min(steep, float(SCAN_DEG[-1]))
+    def stays(flight):
+        return _peaks(flight)[1]
+
+    def both(flight):
+        return holds(flight) & stays(flight)
+
+    def narrow(test, lift, good, bad):
+        """Last angle that passes ``test`` between two neighbours of the scan, and the next one."""
+        for _ in range(refine):
+            grid = np.linspace(good, bad, 11)
+            failed = ~test(fly(v, grid, b, lift))
+            index = max(1, int(np.argmax(failed)))
+            good, bad = grid[index - 1], grid[index]
+        return float(good), float(bad)
+
+    if up == down:
+        shallow_test = steep_test = both
+        works = both(_scan(v, b, up))
+    else:
+        shallow_test, steep_test = stays, holds
+        works = stays(_scan(v, b, down)) & holds(_scan(v, b, up))
+    marks = np.flatnonzero(np.diff(np.r_[0, works.astype(int), 0]))
+    groups = list(zip(marks[::2], marks[1::2] - 1, strict=True))
+    if not groups:
+        return dict(shallow_deg=None, steep_deg=0.0, width_deg=0.0, open=False, steep_edge="none")
+    first, last = max(groups, key=lambda pair: SCAN_DEG[pair[1]] - SCAN_DEG[pair[0]])
+    shallow, steep, edge = None, float(SCAN_DEG[last]), "none"
+    if first > 0:
+        shallow, _ = narrow(shallow_test, down, SCAN_DEG[first], SCAN_DEG[first - 1])
+    if last < len(SCAN_DEG) - 1:
+        steep, beyond = narrow(steep_test, up, SCAN_DEG[last], SCAN_DEG[last + 1])
+        edge = "load" if up != down or stays(fly(v, [beyond], b, up))[0] else "skip"
     return {
-        "shallow_deg": None if shallow is None else (None if np.isinf(low) else round(low, 3)),
-        "steep_deg": round(high, 3),
-        "width_deg": round(max(0.0, high - low), 3) if np.isfinite(low) else 0.0,
-        "open": bool(np.isfinite(low) and high > low),
+        "shallow_deg": None if shallow is None else round(shallow, 3),
+        "steep_deg": round(steep, 3),
+        "width_deg": round(steep - (shallow or 0.0), 3),
+        "open": True,
+        "steep_edge": edge,
     }
+
+
+def _one_degree_steeper_km(design: EntryDesign) -> float | None:
+    """How much shorter the middle flight gets when it comes in one degree steeper, km."""
+    angle = design.angles_deg[1]
+    flight = fly(design.speed_km_s, [angle, angle + 1], design.ballistic_kg_m2, design.lift_to_drag)
+    if angle + 1 > 90 or (flight["outcome"] != "down").any():
+        return None
+    near, far = flight["angle_rad"][flight["last"], [0, 1]] * EARTH_RADIUS
+    return round(float(near - far), 1)
 
 
 def _describe(design: EntryDesign, flight: dict, index: int, times: np.ndarray) -> dict:
@@ -305,7 +350,7 @@ def _describe(design: EntryDesign, flight: dict, index: int, times: np.ndarray) 
             float((heat[hot] * 1e4 / (SKIN_EMISSIVITY * STEFAN_BOLTZMANN)) ** 0.25)
         ),
         "seconds_above_limit": round(
-            float(np.count_nonzero(column["load_g"] > design.limit_g) * STEP_S), 1
+            float(np.sum(np.diff(seconds) * (column["load_g"][1:] > design.limit_g))), 1
         ),
         "returns_after_s": time_until_return_s(
             float(column["speed_km_s"][-1]), float(column["path_rad"][-1])
@@ -352,7 +397,7 @@ def analyze_entry(design: EntryDesign) -> dict:
     heat = contact_heating(scan["density"], scan["speed_km_s"], design.nose_radius_m)
     heat = heat + glow_heating(scan["density"], scan["speed_km_s"], design.nose_radius_m)
     heat = np.where(np.arange(len(heat))[:, None] <= scan["last"], heat, 0)
-    total = heat.sum(axis=0) * STEP_S
+    total = np.trapezoid(heat, scan["time_s"], axis=0)
     reach = scan["angle_rad"][scan["last"], np.arange(len(SCAN_DEG))] * EARTH_RADIUS
     notices = [
         "The air is a dry standard atmosphere without wind or weather.",
@@ -372,6 +417,7 @@ def analyze_entry(design: EntryDesign) -> dict:
         "corridor": corridor(design, lift, lift),
         "steered_corridor": corridor(design, STEERED_LIFT, -STEERED_LIFT),
         "steered_lift": STEERED_LIFT,
+        "one_degree_steeper_km": _one_degree_steeper_km(design),
         "scan": {
             "angle_deg": SCAN_DEG.tolist(),
             "peak_load_g": np.round(load, 3).tolist(),

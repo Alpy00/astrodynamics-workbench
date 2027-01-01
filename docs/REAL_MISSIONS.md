@@ -23,7 +23,7 @@ Tracked states come from [NASA/JPL Horizons](https://ssd.jpl.nasa.gov/horizons/)
 
 ## Flights near the Moon
 
-| Flight | Typical miss | Largest miss | Farthest from the Earth |
+| Flight | Typical miss | Largest miss | Farthest from the Earth's centre |
 | --- | --- | --- | --- |
 | Artemis I | 17 km | 247 km | 438,589 km |
 | Artemis II | 9 km | 173 km | 413,144 km |
@@ -87,8 +87,8 @@ so its number is too small.
   left the Earth's pull. Over ten years the typical miss is 0.95% of the distance from the Sun. One lap takes
   557 days. Our path passes Mars at 7.1 million km in October 2020; JPL's forecast says 7.4 million.
   Telescopes last saw the car in March 2018, so the "tracked" path after that is a forecast too.
-- **Hayabusa2.** The program takes the pull of the Sun and planets out of the tracked path. What is left
-  is the ion engine. On the way out this gives 1,021 m/s (JAXA: 1,015 m/s). Out and back together give
+- **Hayabusa2.** The program takes the pull of the Sun out of the tracked path and leaves out the days near
+  the Earth. What is left is the ion engine and the small pull of the planets. On the way out this gives 1,021 m/s (JAXA: 1,015 m/s). Out and back together give
   about 1,319 m/s (published by the project's engineers: about 1,300 m/s). Without the engine the probe
   would have missed Ryugu by 35 million km.
 
@@ -98,18 +98,22 @@ These missions have no public tracking file. The page says so, and marks each nu
 
 | Mission | Test | Published | Computed |
 | --- | --- | --- | --- |
-| Apollo 11 | Speed at the Moon | 8,250 ft/s | 8,253.5 ft/s |
-| Apollo 11 | Burn that sends the crew home | 3,279 ft/s | 3,273.5 ft/s |
-| Apollo 11 | Speed at the top of the atmosphere | 36,194.4 ft/s | 36,195.1 ft/s |
+| Apollo 11 | Speed at the Moon | 8,250 ft/s | 8,250.7 ft/s |
+| Apollo 11 | Burn that sends the crew home | 3,279 ft/s | 3,268.1 ft/s |
+| Apollo 11 | Speed at the top of the atmosphere | 36,194.4 ft/s | 36,195.0 ft/s |
+| Apollo 11 | Tilt of the path at the Moon | 178.75° | 175.7° |
 | HAKUTO-R | Days from the Earth to the Moon | 99.7 | 101.9 |
-| HAKUTO-R | Farthest from the Earth | 1,376,000 km | 1,470,848 km |
+| HAKUTO-R | Farthest from the Earth's centre | 1,376,000 km | 1,470,848 km |
 | IM-1 Odysseus | Braking at the Moon | 800 m/s | 814 m/s |
 
-- **Apollo 11** starts from the rounded numbers in NASA SP-4029. A change of 4.9 m/s in the injection
-  speed makes the path meet the published course correction and arrival height.
+- **Apollo 11** starts from the rounded numbers in NASA SP-4029. A change of 1.0 m/s in the injection
+  speed makes the path meet the published course correction and arrival height. The ship arrives before its
+  lowest point over the Moon, as it did in 1969. The plane at the Moon is 3° away
+  from the published one, and the page says so.
 - **HAKUTO-R** is a low-energy path that the program finds for the published launch time and lunar orbit.
   It is like the real path but not the same: it takes 2.2 days longer and reaches 7% farther out.
-- **IM-1** is solved for the published separation time, arrival time and arrival height.
+- **IM-1** is solved for the published separation time, arrival day and arrival height. Only the day of arrival
+  was published, so 14:00 UTC is an assumption.
 
 `solve_published` finds the start states of the last two. They are stored in `published_flights.json`,
 and a test solves them again.

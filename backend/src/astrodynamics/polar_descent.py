@@ -3,7 +3,8 @@
 The descent follows a great circle to a ridge beside Shackleton crater. It comes either over the
 near side, which faces the Earth, or over the far side. The Moon is a sphere of 1737.4 km, places
 use the IAU mean-Earth/polar-axis frame and heights are above that sphere. The Earth is a point
-at its centre; a clearance of one degree keeps the whole disc, 0.95 degrees in radius, in view.
+at its centre; a clearance of one degree keeps practically the whole disc, which is 0.9 to 1.02
+degrees in radius, in view.
 
 From a height h the horizon lies below the level line by acos(R / (R + h)), which is 7.5 degrees at
 15 km. All angles here are measured from that horizon. Hills, light time (1.3 s) and the question

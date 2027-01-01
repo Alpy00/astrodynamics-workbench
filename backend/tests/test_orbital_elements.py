@@ -89,6 +89,41 @@ def test_hyperbolic_elements_round_trip_and_open_sample() -> None:
     assert analysis.orbit.closed is False
     assert len(analysis.orbit.positions_km) == 160
 
+    state = analysis.state
+    back = cartesian_state_to_elements(state.position_km, state.velocity_km_s, EARTH_MU_KM3_S2)
+    assert back.semi_major_axis_km == pytest.approx(-14_000.0, rel=1e-10)
+    assert back.eccentricity == pytest.approx(1.6, rel=1e-10)
+    assert back.inclination_deg == pytest.approx(28.0, abs=1e-9)
+    assert back.raan_deg == pytest.approx(45.0, abs=1e-9)
+    assert back.argument_of_periapsis_deg == pytest.approx(70.0, abs=1e-9)
+    assert back.true_anomaly_deg == pytest.approx(30.0, abs=1e-9)
+    # By hand: r = a (1 - e^2) / (1 + e cos(nu)) and v^2 = mu (2 / r - 1 / a).
+    radius = 14_000 * (1.6**2 - 1) / (1 + 1.6 * np.cos(np.pi / 6))
+    speed = np.sqrt(EARTH_MU_KM3_S2 * (2 / radius + 1 / 14_000))
+    assert np.linalg.norm(state.position_km) == pytest.approx(radius, rel=1e-12)
+    assert np.linalg.norm(state.velocity_km_s) == pytest.approx(speed, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("eccentricity", "inclination", "raan", "periapsis", "anomaly", "expected"),
+    [
+        (0.0, 40.0, 70.0, 0.0, 30.0, (70.0, 0.0, 30.0)),  # circular: argument of latitude
+        (0.2, 0.0, 0.0, 50.0, 30.0, (0.0, 50.0, 30.0)),  # equatorial: longitude of periapsis
+        (0.2, 180.0, 0.0, 50.0, 30.0, (0.0, 50.0, 30.0)),  # the same, flown backward
+    ],
+)
+def test_singular_orbits_keep_the_documented_angles(
+    eccentricity, inclination, raan, periapsis, anomaly, expected
+):
+    state = classical_elements_to_cartesian_state(
+        9_000.0, eccentricity, *np.radians([inclination, raan, periapsis, anomaly]), EARTH_MU_KM3_S2
+    )
+    found = cartesian_state_to_elements(state.position_km, state.velocity_km_s, EARTH_MU_KM3_S2)
+    assert (
+        found.raan_deg, found.argument_of_periapsis_deg, found.true_anomaly_deg
+    ) == pytest.approx(expected, abs=1e-6)  # fmt: skip
+    assert found.inclination_deg == pytest.approx(inclination, abs=1e-6)
+
 
 def test_parabolic_state_has_no_finite_semi_major_axis() -> None:
     radius = 7_000.0

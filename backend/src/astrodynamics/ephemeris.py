@@ -98,11 +98,13 @@ def get_heliocentric_state(body: str, epoch_utc: str) -> EphemerisState:
 
 
 @lru_cache(maxsize=10000)
+def _tdb_midnight(day: date) -> tuple[float, float]:
+    """A UTC civil midnight as the two parts of its TDB Julian date."""
+    moment = Time(day.isoformat(), scale="utc").tdb
+    return float(moment.jd1), float(moment.jd2)
+
+
 def tdb_elapsed_seconds(departure: date, arrival: date) -> float:
     """Elapsed TDB seconds between two UTC civil midnights, including leap seconds."""
-    return float(
-        (
-            Time(arrival.isoformat(), scale="utc").tdb
-            - Time(departure.isoformat(), scale="utc").tdb
-        ).to_value(u.s)
-    )
+    first, second = _tdb_midnight(departure), _tdb_midnight(arrival)
+    return ((second[0] - first[0]) + (second[1] - first[1])) * 86400.0

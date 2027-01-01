@@ -10,7 +10,7 @@ import { ROCKET, UPPER_STAGE } from "@/lib/craft-models";
 
 interface Path { height_km: number[]; ground_km: number[]; angle_deg: number[]; speed_m_s: number[] }
 interface Flight extends Path {
-  lean_deg: number; outcome: "orbit" | "falls" | "crashed"; end: "fast enough" | "empty" | "crashed";
+  lean_deg: number; outcome: "orbit" | "low" | "falls" | "crashed"; end: "fast enough" | "empty" | "crashed";
   stop_s: number; stop_height_km: number; stop_speed_m_s: number; stop_path_deg: number; orbit_speed_m_s: number;
   low_km: number; high_km: number | null; top_km: number | null; down_s: number | null; down_distance_km: number | null;
   stage_height_km: number; stage_speed_m_s: number; stage_distance_km: number;
@@ -29,10 +29,13 @@ interface Result extends LabResultBase {
 const COLORS = ["#cfec92", "#7cc4ee"], FLAME = "#ff9d4d", NAMES = ["Your flight", "Other flight"];
 const clock = (seconds: number) => { const total = Math.round(seconds); return total < 3600 ? `${Math.floor(total / 60)} min ${String(total % 60).padStart(2, "0")} s` : `${Math.floor(total / 3600)} h ${String(Math.floor(total / 60) % 60).padStart(2, "0")} min`; };
 const tall = (km: number) => km < 1 ? `${plain(km * 1000)} m` : `${steady(km, km < 10 ? 1 : 0)} km`;
+/** A range of angles, rounded so that both ends still lie inside it. */
+const inward = ([from, to]: [number, number]) => { const [a, b] = [Math.ceil(from * 100 - 1e-6) / 100, Math.floor(to * 100 + 1e-6) / 100]; return a < b ? `${plain(a, 2)}° to ${plain(b, 2)}°` : `about ${plain((from + to) / 2, 3)}°`; };
 const lean = (value: number) => value === 0 ? "straight up" : `${plain(value, 2)}° lean`;
 
 function fate(flight: Flight): ReactNode {
   if (flight.outcome === "orbit") return <>in orbit, {plain(flight.low_km)} to {plain(flight.high_km ?? 0)} km high</>;
+  if (flight.outcome === "low") return <>goes round, but dips to {plain(flight.low_km)} km, where the air brings it down within about a day</>;
   if (flight.outcome === "crashed") return <>hits the ground after {clock(flight.stop_s)}</>;
   return <>{flight.top_km === null ? "leaves the Earth" : <>climbs to {plain(flight.top_km)} km and falls back after {clock(flight.down_s ?? 0)}</>}</>;
 }
@@ -105,9 +108,9 @@ function Later({ data }: { data: Result }) {
     <SpaceScene label="Both flights around the whole Earth" frame={play.frame} tall azimuth={-90} elevation={12} fit={[[-top, 0, -radius], [top, 0, top]]}
       body={{ name: "Earth", radius, texture: "earth", rotation }}
       tracks={paths.map((path, index) => ({ name: `${NAMES[index]}, ${lean(flights[index].lean_deg)}`, points: path, color: COLORS[index], width: 2.5, trail: true }))}
-      movers={paths.map((path, index) => ({ name: NAMES[index], points: path, color: COLORS[index], model: UPPER_STAGE, pixels: 22, hidden: down[index], onboard: flights[index].outcome === "orbit" }))}
+      movers={paths.map((path, index) => ({ name: NAMES[index], points: path, color: COLORS[index], model: UPPER_STAGE, pixels: 22, hidden: down[index], onboard: flights[index].outcome === "orbit" || flights[index].outcome === "low" }))}
       markers={flights.flatMap((flight, index) => down[index] ? [{ name: `${NAMES[index]} came down here`, at: paths[index][play.index], color: COLORS[index], shape: "diamond" as const }] : [])}
-      overlay={<><div className="step-text"><strong>{flights[0].outcome === "orbit" ? "One lap, without any engine" : "It comes back down"}</strong><p>Your flight: {fate(flights[0])}. The other one: {fate(flights[1])}.</p></div>
+      overlay={<><div className="step-text"><strong>{flights[0].outcome === "orbit" ? "One lap, without any engine" : flights[0].outcome === "low" ? "One lap, but not many more" : "It comes back down"}</strong><p>Your flight: {fate(flights[0])}. The other one: {fate(flights[1])}.</p></div>
         <Readout items={flights.map((flight, index): [string, ReactNode] => [`Height, ${NAMES[index].toLowerCase()}`, down[index] ? "on the ground" : `${plain(Math.max(0, flight.long.height_km[play.index]))} km`])} /></>}
       note="To scale, apart from the rockets. The Earth turns below the flight paths. What the air does to a falling stage is left out." />
     <PlaybackBar play={play} name="lap" label={clock(time)} />
@@ -148,14 +151,15 @@ function Results({ data, values, change, before }: { data: Result; values: LabVa
   const needed = useMemo(() => [{ value: mine.orbit_speed_m_s, label: "Needed to stay up" }], [mine]);
   const safe = useMemo(() => [{ value: data.safe_perigee_km, label: "Above the air" }], [data]);
   const found = best.window_deg !== null, there = Math.abs(Number(values.lean_deg) - best.lean_deg) < 0.006;
-  const title = mine.outcome === "orbit" ? "Your rocket reaches orbit" : mine.outcome === "crashed" ? "It leans too far and comes down" : mine.end === "empty" ? "The tank is empty before it is fast enough" : "Fast enough, but on the wrong path";
+  const title = mine.outcome === "orbit" ? "Your rocket reaches orbit" : mine.outcome === "low" ? "It goes round, but too low to stay" : mine.outcome === "crashed" ? "It leans too far and comes down" : mine.end === "empty" ? "The tank is empty before it is fast enough" : "Fast enough, but on the wrong path";
   return <>
     <Takeaway tone={mine.outcome === "orbit" ? "good" : "warn"} title={title}>
       {mine.outcome === "orbit" ? <>One lean of {plain(mine.lean_deg, 2)}° was enough. Its orbit is {plain(mine.low_km)} to {plain(mine.high_km ?? 0)} km high, and {plain(mine.propellant_left_kg / 1000, 1)} tonnes of propellant are left. </>
+        : mine.outcome === "low" ? <>Its orbit is {plain(mine.low_km)} to {plain(mine.high_km ?? 0)} km high. The thin air at the lowest point slows it down a little on every lap, and it falls within about a day. </>
         : mine.outcome === "crashed" ? <>Gravity bends a leaning rocket further and further. This one flew into the ground after {clock(mine.stop_s)}. </>
         : mine.end === "empty" ? <>It ends at {plain(mine.stop_speed_m_s)} m/s and needs {plain(mine.orbit_speed_m_s)} m/s. {mine.low_km < 0 ? <>It {mine.top_km === null ? "leaves the Earth" : <>climbs to {plain(mine.top_km)} km and falls back</>}. </> : null}</>
         : <>It has the speed of an orbit, but it still points {plain(Math.abs(mine.stop_path_deg), 1)}° {mine.stop_path_deg > 0 ? "upward" : "downward"}. The low point of its path is {mine.low_km < 0 ? "inside the Earth" : `at ${plain(mine.low_km)} km, where the air stops it`}. </>}
-      {found ? <>This rocket reaches orbit with a lean of {plain(best.window_deg![0], 2)}° to {plain(best.window_deg![1], 2)}°. </> : <>No lean brings this rocket into orbit. Give it less payload or more propellant. </>}
+      {found ? <>This rocket reaches orbit with a lean of {inward(best.window_deg!)}. </> : <>No lean up to 30° brings this rocket into orbit. Give it less payload or more propellant. </>}
       Height does not keep a rocket up. Speed to the side does.
     </Takeaway>
     {before ? <Compare changes={before.changes} rows={[
@@ -172,7 +176,7 @@ function Results({ data, values, change, before }: { data: Result; values: LabVa
     ]} />
     <ChartPanel title="Which lean works?" action={found && !there ? <button type="button" className="button secondary" onClick={() => change({ lean_deg: best.lean_deg })}>Use the best lean</button> : undefined}
       note="Zero means the path ends in the ground. The hill is steep because this rocket is steered only once. Real rockets correct their path all the way up.">
-      <LineChart title="Lowest point of the orbit, by lean" x={data.scan.lean_deg} series={charts.scan} xLabel="Lean in degrees" unit="km" zero digits={0} limits={safe} cursor={Math.min(6, mine.lean_deg)} formatX={(value) => plain(value, 2)} />
+      <LineChart title="Lowest point of the orbit, by lean" x={data.scan.lean_deg} series={charts.scan} xLabel="Lean in degrees" unit="km" zero digits={0} limits={safe} cursor={Math.min(data.scan.lean_deg[data.scan.lean_deg.length - 1], mine.lean_deg)} formatX={(value) => plain(value, 2)} />
     </ChartPanel>
     <div className="chart-pair">
       <ChartPanel title="How high" note="Climbing steeply gives height quickly, but that height is not worth much."><LineChart title="Height" x={charts.minutes} series={charts.height} xLabel="Minutes after lift-off" unit="km" zero digits={0} formatX={(value) => plain(value, 1)} /></ChartPanel>

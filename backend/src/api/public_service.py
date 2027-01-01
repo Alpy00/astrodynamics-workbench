@@ -10,7 +10,7 @@ import ipaddress
 import json
 import math
 import time
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from dataclasses import dataclass
 
 # These answers depend on the moment they are asked for, so they are never reused.
@@ -23,6 +23,8 @@ class Limits:
 
     running: int = 2
     waiting: int = 16
+    # Of these, so many may belong to one visitor. A class behind one address shares them.
+    waiting_each: int = 6
     longest_wait_s: float = 45
     # A visitor may use this much calculation at once, and earns this share of the time back.
     # Opening every module once takes about 90 s on a small shared processor.
@@ -57,6 +59,29 @@ class Allowances:
         """Whole seconds until the visitor may calculate again, zero when they may now."""
         left = self.left_s(visitor)
         return 0 if left > 0 else math.floor(-left / self._limits.earned_per_s) + 1
+
+
+class SharedClock:
+    """Time of one processor, divided equally among the calculations that run together."""
+
+    def __init__(self, clock=time.monotonic) -> None:
+        self._clock, self._running, self._share_s, self._seen = clock, 0, 0.0, clock()
+
+    def _advance(self) -> None:
+        now = self._clock()
+        self._share_s += (now - self._seen) / max(self._running, 1)
+        self._seen = now
+
+    def start(self) -> float:
+        self._advance()
+        self._running += 1
+        return self._share_s
+
+    def stop(self, began: float) -> float:
+        """Seconds of calculation since ``start`` returned ``began``."""
+        self._advance()
+        self._running -= 1
+        return self._share_s - began
 
 
 class Answers:
@@ -134,7 +159,8 @@ class PublicService:
         self.allowances = Allowances(self.limits)
         self.answers = Answers(self.limits.remembered)
         self._slots = asyncio.Semaphore(self.limits.running)
-        self._waiting = 0
+        self._waiting: Counter[str] = Counter()
+        self._clock = SharedClock()
 
     async def __call__(self, scope, receive, send) -> None:
         if scope["type"] != "http" or scope["method"] != "POST":
@@ -151,7 +177,15 @@ class PublicService:
         visitor = visitor_of(scope, self.address_header)
         if await self._settle(send, key, visitor):
             return
-        if not await self._take_slot():
+        if self._waiting[visitor] >= self.limits.waiting_each:
+            await _refuse(
+                send,
+                429,
+                "Too many of your calculations are waiting already. Try again in a moment.",
+                10,
+            )
+            return
+        if not await self._take_slot(visitor):
             await _refuse(
                 send,
                 503,
@@ -191,16 +225,18 @@ class PublicService:
             return True
         return False
 
-    async def _take_slot(self) -> bool:
-        if self._waiting >= self.limits.waiting:
+    async def _take_slot(self, visitor: str) -> bool:
+        if self._waiting.total() >= self.limits.waiting:
             return False
-        self._waiting += 1
+        self._waiting[visitor] += 1
         try:
             await asyncio.wait_for(self._slots.acquire(), self.limits.longest_wait_s)
         except TimeoutError:
             return False
         finally:
-            self._waiting -= 1
+            self._waiting[visitor] -= 1
+            if not self._waiting[visitor]:
+                del self._waiting[visitor]
         return True
 
     async def _calculate(self, scope, receive, body: bytes, visitor: str):
@@ -222,9 +258,9 @@ class PublicService:
             elif message["type"] == "http.response.body":
                 parts.append(message.get("body", b""))
 
-        began = time.monotonic()
+        began = self._clock.start()
         try:
             await self.app(scope, replay, collect)
         finally:
-            self.allowances.spend(visitor, time.monotonic() - began)
+            self.allowances.spend(visitor, self._clock.stop(began))
         return start["status"], start.get("headers", []), b"".join(parts)

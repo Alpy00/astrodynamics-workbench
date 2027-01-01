@@ -62,17 +62,25 @@ def test_pc_matches_closed_form_for_centred_isotropic_case():
 
 def test_pc_agrees_with_chan_and_monte_carlo(result):
     assert result["pc_chan"] == pytest.approx(result["pc"], rel=0.05)
-    miss = np.array(result["miss_in_frame_m"]) / 1000
-    sigma = np.array(result["combined_sigma_m"]) / 1000
-    # Monte Carlo in the encounter plane's principal axes, rotated back.
-    rng = np.random.default_rng(7)
+    sigma = result["combined_sigma_m"]
+    # Both satellites are moved by their own errors along their own radial, forward and side
+    # directions. They then pass each other on straight lines. Nothing here uses the covariance,
+    # the plane or the integral of the program.
     primary, secondary = encounter_states(DESIGN)
-    from astrodynamics.conjunction import _project
-
-    _, covariance, _, _ = _project(primary, secondary, DESIGN)
-    samples = rng.multivariate_normal(miss, covariance, size=4_000_000)
-    hits = np.mean(np.hypot(samples[:, 0], samples[:, 1]) < DESIGN.hard_body_radius_m / 1000)
-    assert hits == pytest.approx(result["pc"], rel=0.06)
+    rng, count = np.random.default_rng(7), 4_000_000
+    gap = np.tile((secondary[:3] - primary[:3]) * 1000, (count, 1))
+    for state, errors, sign in (
+        (primary, DESIGN.primary_sigma_m, -1),
+        (secondary, DESIGN.secondary_sigma_m, 1),
+    ):
+        up, forward = (part / np.linalg.norm(part) for part in (state[:3], state[3:]))
+        for direction, error in zip((up, forward, np.cross(up, forward)), errors, strict=True):
+            gap += sign * error * rng.normal(size=(count, 1)) * direction
+    course = secondary[3:] - primary[3:]
+    course /= np.linalg.norm(course)
+    closest = np.linalg.norm(np.cross(gap, course), axis=1)
+    hits = np.mean(closest < DESIGN.hard_body_radius_m)
+    assert hits == pytest.approx(result["pc"], rel=0.04)
     assert sigma[0] < sigma[1]
 
 

@@ -395,9 +395,9 @@ def analyze_sun_earth_moon(request: SkyRequest):
         ),
         "notices": [
             "Positions come from Astropy's built-in ephemeris and are geometric: light time and "
-            "aberration are not applied. Earth and the Sun (ERFA epv00) agree with JPL "
-            "Horizons to about a kilometre; the Moon (ERFA moon98, a truncated lunar theory) "
-            "to about 50 km in distance and a few arcseconds in direction.",
+            "aberration are not applied. The authors of ERFA give the typical and the largest "
+            "error: 4 and 11 km between Earth and the Sun (epv00), 6 and 32 km for the Moon "
+            "(moon98).",
             "Lunar phase times agree with published almanac times to within about two minutes.",
             "Earth's orientation uses IAU 2006/2000A precession-nutation with UT1 taken as "
             "UTC and no polar motion: the globe can be off by up to 0.9 s of rotation, "

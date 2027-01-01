@@ -408,7 +408,9 @@ def _mass_changes(design: BudgetDesign, total: float) -> list[dict]:
     found = []
     for name, words, factor in CHANGES:
         try:
-            other = solve(replace(design, **{name: getattr(design, name) * factor}))
+            changed = replace(design, **{name: getattr(design, name) * factor})
+            changed.validate()
+            other = solve(changed)
         except ValidationError:
             continue
         found.append(
@@ -428,7 +430,12 @@ def _antenna_study(design: BudgetDesign) -> dict:
     widths = np.unique(np.round(np.geomspace(0.1, 1.5, 24), 3))
     masses, watts = [], []
     for width in widths:
-        other = solve(replace(design, antenna_m=float(width)))
+        try:
+            other = solve(replace(design, antenna_m=float(width)))
+        except ValidationError:  # too small for this radio wave
+            masses.append(None)
+            watts.append(None)
+            continue
         masses.append(round(other["total_kg"], 2) if other["converged"] else None)
         watts.append(float(f"{other['fixed']['radio']['radio_w'] / design.radio_efficiency:.4g}"))
     return {"antenna_m": widths.tolist(), "total_kg": masses, "radio_w": watts}
@@ -444,6 +451,8 @@ def analyze_budget(design: BudgetDesign) -> dict:
     notices = [
         "Rules of thumb from a few real parts give the estimates. A real design asks the makers.",
         "The panels follow the Sun, and the shadow is the longest one of the year.",
+        "Panels and batteries are as good as new. Real ones lose a few percent every year, so a "
+        "real design starts larger.",
         "The air density is a yearly mean. In years of high solar activity it is several times "
         "higher at this height.",
         "Power for spinning up the wheels and for heaters belongs to the other equipment.",

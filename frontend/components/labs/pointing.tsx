@@ -54,7 +54,7 @@ function Scene({ data, limit }: { data: Result; limit: number }) {
   const current = pictures.find((item) => item.time_s + 1.5 >= time) ?? pictures[pictures.length - 1];
   const shooting = pictures.find((item) => Math.abs(item.time_s - time) <= 1.6 && item.state !== "skipped");
   const aim = pictures.find((item) => item.time_s + 1.5 >= time && item.state !== "skipped");
-  const error = flight.error_deg[now], turning = flight.rate_deg_s[now] > 0.25;
+  const error = flight.error_deg[now], turning = flight.rate_deg_s[now] > 0.25 || Boolean(aim) && Math.abs(flight.angle_deg[now] - aim!.angle_deg) > 0.1;
   const [title, text]: [string, ReactNode] = shooting ? shooting.state === "taken"
       ? [`Picture ${shooting.number}`, <>The error is {small(shooting.error_deg ?? 0)}. Up to {small(limit)} is allowed.</>]
       : [`Picture ${shooting.number} is blurred`, <>The error reaches {small(shooting.error_deg ?? 0)}, but only {small(limit)} is allowed.</>]
@@ -66,7 +66,7 @@ function Scene({ data, limit }: { data: Result; limit: number }) {
   }));
   return <section className="stage">
     <header><h2>A row of pictures</h2></header>
-    <SpaceScene label="The satellite turning from picture to picture" frame={play.frame} tall unit="m" azimuth={180} elevation={55} lens={0.72} closeUp centerOnBody={false} fit={[[-0.009, -0.0085, radius - 0.003], [0.009, 0.0085, radius + 0.003]]}
+    <SpaceScene label="The satellite turning from picture to picture" frame={play.frame} tall azimuth={180} elevation={55} lens={0.72} closeUp centerOnBody={false} fit={[[-0.009, -0.0085, radius - 0.003], [0.009, 0.0085, radius + 0.003]]}
       body={{ name: "Earth", radius: data.earth_radius_km, texture: "earth", rotation }} scaleBar={false}
       tracks={[{ name: "Where the camera looks", points: [craft, spot], color: shooting ? COLORS[shooting.state] : "#ffd36b", width: shooting ? 4 : 2 }]}
       movers={[{ name: "Satellite", points: [craft], color: "#ffffff", model: SATELLITE, pixels: 60, pose, label: false, onboard: false }]}

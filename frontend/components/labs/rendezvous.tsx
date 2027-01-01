@@ -94,10 +94,10 @@ function Flight({ data, below, target }: { data: Result; below: boolean; target:
   const [title, text] = texts[phase];
   return <section className="stage">
     <header><h2>The flight to the {noun}</h2><Choice label="View" value={view} onChange={setView} options={VIEWS} /></header>
-    <SpaceScene key={laps ? "laps" : window ? "window" : "side"} label={laps ? "Both orbits around the Earth" : "The ship approaching the station"} frame={play.frame} tall unit="m"
+    <SpaceScene key={laps ? "laps" : window ? "window" : "side"} label={laps ? "Both orbits around the Earth" : "The ship approaching the station"} frame={play.frame} tall
       azimuth={laps ? -70 : window ? 180 : -96} elevation={laps ? 38 : window ? (below ? -89.9 : 0) : 7} centerOnBody={laps} closeUp={!laps}
       fit={laps ? undefined : fit}
-      body={{ name: "Earth", radius: EARTH, texture: "earth", rotation: laps ? undefined : [Math.cos(spin), 0, Math.sin(spin), 0, 1, 0, -Math.sin(spin), 0, Math.cos(spin)], light: laps ? undefined : [0.5, -0.75, 0.55] }}
+      body={{ name: "Earth", radius: EARTH, texture: "earth", rotation: laps ? undefined : [Math.cos(spin), 0, -Math.sin(spin), 0, 1, 0, Math.sin(spin), 0, Math.cos(spin)], light: laps ? undefined : [0.5, -0.75, 0.55] }}
       tracks={laps
         ? [{ name: `${name}’s orbit`, points: data.space.station_orbit_km, color: STATION, width: 1.8 }, { name: "Ship’s lower orbit", points: data.space.ship_orbit_km, color: CRAFT, width: 1.8, dash: [6, 5] }]
         : window ? [] : [{ name: "Path still to fly", points: track, color: CRAFT, width: 1.8, dash: [5, 6], legend: false }, { name: "Path of the ship", points: flown, color: CRAFT, width: 3 }]}
@@ -120,17 +120,18 @@ function WhatIf({ data, below, target }: { data: Result; below: boolean; target:
   const play = usePlayback(path.length, { seconds: 9, auto: false });
   const at = sampleAt(path, play.frame);
   const minutes = data.period_min * play.frame / Math.max(1, play.last);
+  const stays = drift && Math.hypot(...path[path.length - 1].map((value, axis) => value - path[0][axis])) < 0.002;
   const names = data.failures.map((item, index) => [String(index), ["At the first stop", "After the hop", "In the final approach", "Just before contact"][index] ?? item.at] as const);
   return <section className="stage">
     <header><h2>What if…</h2><Choice label="Situation" value={chosen} onChange={(next) => { setChosen(next); play.seek(0); }} options={[["push", "You fly straight at it"], ...names]} /></header>
-    <SpaceScene key={chosen} label="Drifting path near the station" frame={play.frame} unit="m" azimuth={-96} elevation={9} fit={[...path, [0, 0, 0], [0.06, 0, 0.05], [-0.06, 0, -0.05]]}
+    <SpaceScene key={chosen} label="Drifting path near the station" frame={play.frame} azimuth={-96} elevation={9} fit={[...path, [0, 0, 0], [0.06, 0, 0.05], [-0.06, 0, -0.05]]}
       tracks={[{ name: "Path for one lap", points: path, color: chosen === "push" ? CRAFT : drift?.clear ? "#9fd9a0" : "#ff8a66", width: 2.4, trail: true }]}
       movers={[{ name, points: [[0, 0, 0]], color: STATION, model: station, pixels: 40, pose: LEVEL }, { name: "Ship", points: path, color: CRAFT, model: SHIP, onboard: false, pixels: 30, pose: LEVEL }]}
       overlay={<Readout items={[["Time", `${steady(minutes, 0)} min`], ["Distance", far(Math.hypot(...at))]]} />}
       note="Right is the direction of flight and up is away from the Earth. True scale, except that small craft are enlarged." />
     <PlaybackBar play={play} name="what-if" label={`${steady(minutes, 0)} of ${steady(data.period_min, 0)} min`} />
     <p className="stage-verdict">{drift
-      ? <><strong>{drift.clear ? "Safe." : "Not safe."}</strong> {drift.at}: if the engines stop here, the ship {drift.clear ? <>drifts past and never comes closer than {far(drift.closest_m / 1000)}.</> : <>drifts to {far(drift.closest_m / 1000)} from the port. Backup thrusters must push it away.</>}</>
+      ? <><strong>{drift.clear ? "Safe." : "Not safe."}</strong> {drift.at}: if the engines stop here, the ship {stays ? <>stays where it is, {far(drift.closest_m / 1000)} from the port.</> : drift.clear ? <>drifts past and never comes closer than {far(drift.closest_m / 1000)}.</> : <>drifts to {far(drift.closest_m / 1000)} from the port. Backup thrusters must push it away.</>}</>
       : <><strong>It does not work.</strong> Pushing toward the {noun} at {format(push.speed_m_s, 0)} m/s also lifts the ship into a higher, slower orbit. It never gets closer than {far(push.closest_m / 1000)}, and one lap later it is {far(Math.abs(push.after_one_lap_km))} behind.</>}</p>
   </section>;
 }

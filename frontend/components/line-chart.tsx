@@ -30,13 +30,21 @@ export function niceTicks(low: number, high: number, count: number): number[] {
   return Array.from({ length: Math.max(0, Math.floor(high / step + 1e-9) - first + 1) }, (_, index) => Number(((first + index) * step).toPrecision(12)));
 }
 
-function tickText(value: number, log?: boolean): string {
+/** How many decimals a tick distance needs, so that two neighbouring ticks never show the same text. */
+function decimals(step: number): number {
+  let places = 0;
+  while (places < 9 && Math.abs(step * 10 ** places - Math.round(step * 10 ** places)) > 1e-6 * step * 10 ** places) places++;
+  return places;
+}
+
+/** The text of one tick. `step` is the distance to the next one. Ticks of a logarithmic axis are powers of ten. */
+function tickText(value: number, step = Math.abs(value) || 1, log?: boolean): string {
   if (value === 0) return "0";
   const size = Math.abs(value);
-  if (size < 1e-3 || (log && size < 0.01)) return value.toExponential(0);
-  if (size >= 1e6) return `${format(value / 1e6, 1)}M`;
-  if (size >= 1e4) return `${format(value / 1e3, 1)}K`;
-  return format(value, 4);
+  if (size < 1e-3 || (log && size < 0.01)) return value.toExponential(decimals(step / 10 ** Math.floor(Math.log10(size) + 1e-9)));
+  if (size >= 1e6) return `${format(value / 1e6, decimals(step / 1e6))}M`;
+  if (size >= 1e4) return `${format(value / 1e3, decimals(step / 1e3))}K`;
+  return format(value, decimals(step));
 }
 
 export function useWidth<T extends HTMLElement>() {
@@ -73,7 +81,7 @@ function LineChartView({ title, x, series, xLabel, unit, cursor, limits = [], lo
     const all = [...series.flatMap((item) => item.values), ...limits.map((limit) => limit.value)].filter((value): value is number => value != null && Number.isFinite(value) && (!log || value > 0));
     let low = all.reduce((a, b) => Math.min(a, b), Infinity);
     let high = all.reduce((a, b) => Math.max(a, b), -Infinity);
-    if (!Number.isFinite(low)) { low = 0; high = 1; }
+    if (!Number.isFinite(low)) { low = log ? 1 : 0; high = log ? 10 : 1; }
     if (yMax !== undefined) high = Math.min(high, yMax);
     if (log) {
       low = 10 ** Math.floor(Math.log10(low));
@@ -136,7 +144,7 @@ function LineChartView({ title, x, series, xLabel, unit, cursor, limits = [], lo
           }}>
           <clipPath id={clip}><rect x={margin.left} y={margin.top - 2} width={inner.width} height={inner.height + 4} /></clipPath>
           {plot.yTicks.map((tick) => <g key={tick}><line className="chart-grid" x1={margin.left} x2={width - margin.right} y1={plot.sy(tick)} y2={plot.sy(tick)} />
-            <text className="chart-tick" x={margin.left - 9} y={plot.sy(tick) + 4} textAnchor="end">{tickText(tick, log)}</text></g>)}
+            <text className="chart-tick" x={margin.left - 9} y={plot.sy(tick) + 4} textAnchor="end">{tickText(tick, log ? undefined : plot.yTicks[1] - plot.yTicks[0] || undefined, log)}</text></g>)}
           {plot.xTicks.map((tick) => <text key={tick} className="chart-tick" x={plot.sx(tick)} y={height - margin.bottom + 20} textAnchor="middle">{formatX(tick)}</text>)}
           <text className="chart-axis" x={margin.left + inner.width / 2} y={height - 6} textAnchor="middle">{xLabel}</text>
           <g clipPath={`url(#${clip})`}>

@@ -6,7 +6,7 @@ import { ChartPanel, Choice, Lab, Readout, Stats, Takeaway, type LabResultBase, 
 import { format, LineChart, useWidth } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { StationKeeping } from "@/components/labs/station-keeping";
-import { sampleAt, SpaceScene, type SceneMarker, type SceneTrack } from "@/components/space-scene";
+import { EARTH_AT_MINUS_X, sampleAt, SpaceScene, type SceneMarker, type SceneTrack } from "@/components/space-scene";
 
 interface Grid { x_km: [number, number]; y_km: [number, number]; rows: string[] }
 interface Result extends LabResultBase {
@@ -87,7 +87,7 @@ function Results({ data }: { data: Result }) {
     <section className="stage">
       <header><h2>The orbit seen from the Moon</h2><Choice label="Scene" value={view} onChange={setView} options={views} /></header>
       <SpaceScene key={flat ? "flat" : "tilted"} label="Cislunar orbit in the rotating Earth–Moon frame" frame={active.frame} tall top={flat} azimuth={flat ? -90 : -30} elevation={flat ? 90 : 18} centerOnBody={false} fit={fit}
-        body={{ name: "Moon", radius: data.moon_radius_km, texture: "moon", minimum: 4 }}
+        body={{ name: "Moon", radius: data.moon_radius_km, texture: "moon", minimum: 4, rotation: EARTH_AT_MINUS_X }}
         tracks={tracks} markers={points}
         movers={view === "drift"
           ? [{ name: "Periodic", points: scene.nominal, color: COLORS.orbit, ship: true }, { name: "With error", points: drift.path_km, color: COLORS.drift, ship: true }]

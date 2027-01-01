@@ -462,7 +462,9 @@ export function SunEarthMoonLab() {
     function ensure() {
       const { loaded } = s;
       const forward = s.playing && !s.live ? s.speed > 0 : s.live;
-      const inside = loaded && s.ms >= loaded.startMs + 0.02 * loaded.span && s.ms <= loaded.startMs + 0.8 * loaded.span;
+      // At both ends of the calendar the window cannot reach further, so its edge is good enough there.
+      const first = loaded && loaded.startMs - 60_000 <= MIN_MS, final = loaded && loaded.startMs + loaded.span + 60_000 >= MAX_MS;
+      const inside = loaded && s.ms >= loaded.startMs + (first ? 0 : 0.02) * loaded.span && s.ms <= loaded.startMs + (final ? 1 : 0.8) * loaded.span + (final ? 60_000 : 0);
       const coarse = loaded && loaded.span > 4 * spanFor(s.speed);
       if ((inside && !coarse) || s.fetching || performance.now() - s.failedAt < 4000) return;
       s.fetching = true;
@@ -521,7 +523,8 @@ export function SunEarthMoonLab() {
           else if (s.view === "sun") drawSun(frame, snap, s.loaded, camera, s.trueScale);
           else if (s.view === "moon") drawMoon(frame, snap, camera);
           else drawMap(frame, snap);
-          if (now - lastShown > 200) { lastShown = now; setShown({ snap, loaded: s.loaded }); }
+          // Until the words follow the picture, it stays due.
+          if (now - lastShown > 200) { lastShown = now; setShown({ snap, loaded: s.loaded }); } else s.dirty = true;
         }
       }
       frameId = requestAnimationFrame(tick);

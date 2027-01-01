@@ -38,9 +38,9 @@ function story(data: Result): Partial<Record<Phase, [string, ReactNode]>> {
   return {
     rise: ["Straight up", <>For ten seconds or so the ship only climbs, to get clear of rocks and of the lander it stood on.</>],
     climb: ["Tip over and speed up", <>Height alone does not keep you up. The engine now pushes mostly sideways, until the ship moves at {plain(insertion.speed_m_s)} m/s.</>],
-    coast: ["Engine off, coast up", <>The orbit is an oval, {plain(insertion.orbit_km[0])} km high here and {plain(insertion.orbit_km[1])} km on the far side of the Moon. The ship drifts there for free.</>],
+    coast: ["Engine off, coast up", <>The orbit is an oval. Its lowest point is {plain(insertion.orbit_km[0], insertion.orbit_km[0] < 10 ? 1 : 0)} km high, its highest point {plain(insertion.orbit_km[1])} km. The ship drifts up there for free.</>],
     wait: ["Round orbit, wrong tilt", <>A push of {plain(round?.delta_v_m_s ?? 0)} m/s made the orbit round. It must still be turned by {plain(data.tilt_change_deg, 1)}°, which works only where the two orbits cross.</>],
-    orbit: oval ? ["Stuck in an oval orbit", <>The tank is empty. The ship stays up, but it keeps diving to {plain(insertion.orbit_km[0])} km.</>]
+    orbit: oval ? ["Stuck in an oval orbit", <>The tank is empty. The ship stays up, but it keeps diving to {plain(insertion.orbit_km[0], insertion.orbit_km[0] < 10 ? 1 : 0)} km.</>]
       : data.outcome === "unfinished" ? ["Safe, but in the wrong orbit", <>The orbit is round now. Turning it by {plain(data.tilt_change_deg, 1)}° would take {plain(turn?.delta_v_m_s ?? 0)} m/s more, and there is not enough propellant.</>]
       : ["In orbit", <>{turn ? <>The last push of {plain(turn.delta_v_m_s)} m/s turned the orbit.</> : round ? <>One last push of {plain(round.delta_v_m_s)} m/s made the orbit round.</> : null} Every lap now takes {plain(data.reached.lap_min)} minutes, without any engine.</>],
     fall: ["Out of propellant", <>The engine stopped too early. The ship is too slow to stay up, so it follows an arc back to the ground.</>],
@@ -140,15 +140,18 @@ function Results({ data, values }: { data: Result; values: LabValues }) {
     wait: data.plane_distance ? [{ name: "Extra speed change", values: data.plane_distance.delta_v_m_s, slot: 3 as const, area: true }] : [],
   }), [data]);
   const carried = Number(values.propellant), short = -data.propellant_left_kg, turn = data.burns.find((burn) => burn.name === "Turn the orbit");
-  const least = Math.abs(latitude), days = (value: number) => value < 1 ? `${plain(value * 24)} hours` : `${plain(value, 1)} days`;
+  // A tilt counts to 180°. Above 90° the ship flies against the turning of the Moon.
+  const least = Math.abs(latitude), most = 180 - least, early = data.engine_ran_s < data.burn_s - 0.5;
+  const always = data.windows_days.length === 1 && data.windows_days[0] === 0, days = (value: number) => value < 1 ? `${plain(value * 24)} hours` : `${plain(value, 1)} days`;
   const title = data.outcome === "orbit" ? `You reach orbit with ${plain(data.propellant_left_kg)} kg of propellant to spare`
     : data.outcome === "falls" ? `It falls back: ${plain(short)} kg of propellant is missing` : `It stays up, but not in the orbit you wanted: ${plain(short)} kg is missing`;
   return <>
     <Takeaway tone={data.outcome === "orbit" ? "good" : "warn"} title={title}>
       {data.waited_days > 0.02 ? <>First you wait {days(data.waited_days)}, until the Moon’s rotation carries the site under the waiting ship’s orbit. </> : null}
       {data.outcome === "falls" ? <>The engine stops after {clock(data.engine_ran_s)}, but it would have to burn for {clock(data.burn_s)}.</>
+        : early ? <>The engine stops after {clock(data.engine_ran_s)} instead of {clock(data.burn_s)}, because the tank is empty. That is just enough to stay up.</>
         : <>From {place} the engine burns for {clock(data.burn_s)}{data.azimuth_deg === null ? "" : `, flying ${wind(data.azimuth_deg)}`}.</>} All burns together change the speed by {plain(data.total_delta_v_m_s)} m/s and need {plain(data.propellant_needed_kg)} of the {plain(carried)} kg on board.
-      {turn && data.tilt_change_deg > 0.5 ? <> {plain(turn.delta_v_m_s)} m/s of that only turns the orbit. {values.waiting ? "Launching when the orbit passes overhead would save it." : `From this latitude, an orbit tilted by at least ${plain(least)}° needs no turn.`}</> : null}
+      {turn && data.tilt_change_deg > 0.5 ? <> {plain(turn.delta_v_m_s)} m/s of that only turns the orbit. {values.waiting ? "Launching when the orbit passes overhead would save it." : `From this latitude, an orbit tilted between ${plain(least, 1)}° and ${plain(most, 1)}° needs no turn.`}</> : null}
     </Takeaway>
     <Flight data={data} />
     <Stats items={[
@@ -157,7 +160,7 @@ function Results({ data, values }: { data: Result; values: LabValues }) {
       { label: "Strongest push on the crew", value: format(Math.max(...data.ascent.load_g), 2), unit: "g", note: "Standing on the Earth is 1 g" },
       { label: "Light at the site", value: data.sun_height_deg > 0 ? "Day" : "Night", note: data.earth_height_deg > 0 ? `Sun ${plain(data.sun_height_deg)}°, Earth ${plain(data.earth_height_deg)}° high` : `Sun ${plain(data.sun_height_deg)}° high, no Earth in the sky` },
     ]} />
-    {data.plane_distance ? <ChartPanel title="When can you launch?" note={<>The waiting ship’s orbit stays fixed in space while the Moon turns once in 27 days. {data.windows_days.length ? <>The site passes under it after {data.windows_days.map((value) => days(value)).join(" and ")}. On other days the orbit must be turned, which costs this much.</> : <>This orbit never passes over the site, because it is tilted less than {plain(least, 1)}°. Turning the orbit cannot be avoided.</>}</>}>
+    {data.plane_distance ? <ChartPanel title="When can you launch?" note={<>The waiting ship’s orbit stays fixed in space while the Moon turns once in 27 days. {always ? <>This one always passes over the site, so every moment is right.</> : data.windows_days.length ? <>The site passes under it after {data.windows_days.map((value) => days(value)).join(" and ")}. On other days the orbit must be turned, which costs this much.</> : <>This orbit never passes over the site, because its tilt does not lie between {plain(least, 1)}° and {plain(most, 1)}°. Turning the orbit cannot be avoided.</>}</>}>
       <LineChart title="Extra speed change by launch day" x={data.plane_distance.days} series={charts.wait} xLabel="Days after the date you chose" unit="m/s" zero digits={0} cursor={data.waited_days} formatX={(v) => format(v, 0)} />
     </ChartPanel> : null}
     <div className="chart-pair">

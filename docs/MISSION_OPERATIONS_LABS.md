@@ -22,7 +22,8 @@ says otherwise; outputs name their units.
 - **Phases:** an impulsive DOI burn from the circular orbit to a 15 km perilune and a coast to PDI. Braking
   uses closed-loop energy-optimal guidance (D'Souza 1997) with a linear acceleration profile, limited
   by thrust and throttle and integrated with a 400-step RK4. The search over flight time and range keeps
-  the solution with the most propellant left. A constant-speed terminal descent follows.
+  the solution with the most propellant left. The cost has several shallow dips, so the six best places of a coarse
+  grid are each refined. A constant-speed terminal descent follows.
 - **Altitude error:** guidance sees the true altitude plus a constant bias. A −5 km bias reproduces
   the HAKUTO-R Mission 1 failure: the lander hovered until its propellant ran out, then fell.
 - **Site light:** Sun and Earth elevation over ±15 days from Astropy's ephemeris and the IAU Moon
@@ -61,16 +62,18 @@ line over those few seconds.
   screening and Brent's method on the range rate.
 - **Uncertainty:** RTN 1σ position errors as in a Conjunction Data Message, rotated to inertial axes and
   summed. Projected onto the plane normal to the relative velocity.
-- **Probability:** 2-D Gaussian integral over the hard-body circle using Gauss–Legendre radial and uniform
-  angular quadrature (Foster-type). It is compared with Chan's series.
-- **Dilution:** Pc for covariance scaled by k² and Alfano's maximum.
+- **Probability:** 2-D Gaussian integral over the hard-body circle. The circle is cut into strips across the long
+  axis of the cloud. Each strip is exact, and Gauss–Legendre adds them up. This stays right when the position
+  errors are much smaller than the satellites. It is compared with Chan's series.
+- **Dilution:** Pc for covariance scaled by k² and Alfano's maximum. The range of k, 0.05 to 20, grows until the
+  maximum lies inside it.
 - **Avoidance:** the Kepler state-transition matrix maps an along-track or radial burn at each lead
   time to the miss at TCA. Bracketing and bisection give the smallest burn below the threshold, rounded
-  up to 0.1 mm/s. Exact two-body propagation then re-finds TCA and Pc.
+  up to 0.1 mm/s. Exact two-body propagation then re-finds the same encounter and its Pc.
 - **Default:** 134 m miss at 7.38 km/s, Pc 2.6 × 10⁻³ (Chan 2.5 × 10⁻³). A 7.6 mm/s along-track burn
   12 h before TCA moves the miss to 750 m and brings Pc below 10⁻⁴.
 - **Checks:** encounter geometry and TCA recovery, the isotropic closed form, Monte Carlo with 4 million
-  samples (6 %), monotonic dilution, minimality of the burn, linear vs exact miss, and direct propagation.
+  pairs of satellites moved by their own errors in three dimensions (4 %), monotonic dilution, minimality of the burn, linear vs exact miss, and direct propagation.
 
 ## Orbit determination
 
@@ -99,6 +102,7 @@ carried to every moment with the transition matrix.
 ## Lifetime and disposal
 
 - **Atmosphere:** the Vallado (2013) piecewise exponential table, times one solar-activity factor.
+  The curves for quiet, average and active Sun always use the same three factors.
   The table was checked against SatelliteToolbox's constants.
 - **Dynamics:** Gauss's equations for a and e with drag along −v.
   - They are averaged over one orbit with 48-point Gauss–Legendre quadrature in eccentric anomaly.
@@ -128,6 +132,7 @@ apogee, and the cheapest total comes when the Moon is far.
   eigenvector of the monodromy matrix for its unstable multiplier.
 - **Errors:** navigation errors (position and velocity, 1σ) and burn errors (magnitude and pointing).
   The Monte Carlo uses a fixed seed. A trial fails beyond 5000 km, and the remaining trials continue.
+  Lost trials are counted apart and do not enter the average cost.
 - **Default (9:2 NRHO, 1 km / 1 cm/s navigation, 2 % and 1° execution, 40 trials, 10 revolutions):**
   about 2 cm/s per revolution, 1.2 m/s per year. In the CR3BP this is the same order as published
   ephemeris-model estimates.

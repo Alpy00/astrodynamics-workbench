@@ -28,6 +28,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 
 import numpy as np
+from scipy.optimize import minimize_scalar
 
 from astrodynamics.constants import STANDARD_GRAVITY_KM_S2
 from astrodynamics.earth_labs import MOON_MU, parse_epoch
@@ -44,6 +45,7 @@ from astrodynamics.sun_earth_moon import (
 
 MOON_ROTATION_RAD_S = np.deg2rad(13.17635815) / 86400  # IAU WGCCRE sidereal rate
 SIDEREAL_MONTH_DAYS = 360 / 13.17635815
+IN_PLANE_DEG = 0.01  # closer than this the site counts as lying in the orbit plane
 PITCH_OVER_S = 6.0  # time to turn from straight up to the steering law
 TIME_SCALE_S = 400.0  # keeps the steering slopes near one
 STEPS = 110
@@ -324,6 +326,8 @@ def launch_windows(design: AscentDesign):
     """Days until the site next lies in the waiting ship's plane, within one sidereal month."""
     grid = np.linspace(0, SIDEREAL_MONTH_DAYS, 1441)
     value = plane_distance_deg(design, grid)
+    if np.abs(value).max() < IN_PLANE_DEG:
+        return [0.0]  # the site never leaves the plane, so any moment will do
     found = []
     for k in np.flatnonzero(np.sign(value[:-1]) * np.sign(value[1:]) <= 0):
         low, high = grid[k], grid[k + 1]
@@ -333,7 +337,26 @@ def launch_windows(design: AscentDesign):
             low, high = (middle, high) if same else (low, middle)
         if not found or high - found[-1] > 1e-3:
             found.append(float(high))
-    return found
+    # At its highest latitude the plane only touches the site's parallel and never crosses it.
+    size = np.abs(value)
+    for k in np.flatnonzero((size[1:-1] <= size[:-2]) & (size[1:-1] < size[2:])) + 1:
+        touch = minimize_scalar(
+            lambda day: abs(float(plane_distance_deg(design, day))),
+            bounds=(grid[k - 1], grid[k + 1]),
+            method="bounded",
+        )
+        if touch.fun < IN_PLANE_DEG and all(abs(touch.x - day) > 0.2 for day in found):
+            found.append(float(touch.x))
+    return sorted(found)
+
+
+def _orbit_heights(position, velocity):
+    """Lowest and highest height (km) of the orbit through a state, and its semi-major axis."""
+    radius = np.linalg.norm(position)
+    a = 1 / (2 / radius - velocity @ velocity / MOON_MU)
+    spin = np.linalg.norm(np.cross(position, velocity))
+    e = np.sqrt(max(0.0, 1 - spin**2 / (MOON_MU * a)))
+    return [a * (1 - e) - MOON_RADIUS_KM, a * (1 + e) - MOON_RADIUS_KM], a
 
 
 def _circular_km_s(radius_km):
@@ -467,12 +490,16 @@ def _plan(design: AscentDesign) -> dict:
     needed = design.mass_kg - mass
     # Burns happen in order for as long as the propellant lasts.
     done = int(np.sum(np.cumsum([kg for _, _, kg in burns]) <= design.propellant_kg))
-    outcome = "falls" if done == 0 else "orbit" if done == len(burns) else "unfinished"
-    rounded = round_change <= 0 or done >= 2
+    rounded = done >= 1 and (round_change <= 0 or done >= 2)
     turned_over = turn_change > 0 and done == len(burns)
 
     empty = min(burn, design.propellant_kg / flow)
     _, _, _, history = fly(design, normal, law, empty, record=True)
+    reached = [design.insertion_altitude_km, design.orbit_altitude_km]
+    if done == 0:
+        # An engine that stops a little early can still leave the ship in a lower orbit.
+        reached, a = _orbit_heights(history[-1][1], history[-1][2])
+    outcome = "orbit" if done == len(burns) else "unfinished" if reached[0] > 0 else "falls"
     time, position, velocity, nose, phase = [], [], [], [], []
 
     def add(name, t, r, v, direction):
@@ -485,7 +512,9 @@ def _plan(design: AscentDesign) -> dict:
     for t, r, v, _, aim in history:
         add("rise" if t < design.rise_s - 1e-9 else "climb", t, r, v, aim)
     engine_off = len(time) - 1
-    starts = {"rise": 0, "climb": phase.index("climb")}
+    starts = {"rise": 0}
+    if "climb" in phase:  # a nearly empty tank runs dry while the ship still rises
+        starts["climb"] = phase.index("climb")
 
     def coast(name, seconds, samples):
         starts[name] = len(time)
@@ -567,7 +596,7 @@ def _plan(design: AscentDesign) -> dict:
             "altitude_km": round(float(heights[-1]), 3),
             "speed_m_s": round(float(speeds[-1] * 1000), 2),
             "downrange_km": round(float(downrange[-1]), 2),
-            "orbit_km": [design.insertion_altitude_km, design.orbit_altitude_km],
+            "orbit_km": [round(float(value), 1) for value in reached],
         },
         "losses": {key: round(value, 2) for key, value in losses.items()},
         "tilt_change_deg": round(float(np.rad2deg(tilt)), 3) if turn_change else 0.0,

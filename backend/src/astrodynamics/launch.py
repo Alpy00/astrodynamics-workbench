@@ -38,7 +38,9 @@ LEAN_S = 10.0  # duration of the pitch-over
 SEPARATION_S = 4.0  # pause between the stages
 STEP_S = 0.25
 SAFE_PERIGEE_KM = 150.0  # below this the air brings a rocket down within a day
-SCAN_DEG = np.arange(0, 6.01, 0.1)
+LAP_PERIGEE_KM = 100.0  # below this the air stops it on the first lap
+SCAN_DEG = np.linspace(0, 30, 301)
+PEAKS = 4  # hills of the scan that are looked at closely
 _GRID_KM = np.arange(0, 150.01, 0.05)
 _DENSITY = np.log(air_density(_GRID_KM))
 _PRESSURE = air_pressure(_GRID_KM)
@@ -331,7 +333,7 @@ def _coast(radius, angle, up, east, seconds):
 
 
 def _return_time_s(radius, up, east) -> float:
-    """Time until the coasting rocket is down again. The path must cross the ground."""
+    """Time until the coasting rocket is down again, or at its lowest point inside the air."""
     energy = (up**2 + east**2) / 2 - EARTH_MU / radius
     a = -EARTH_MU / (2 * energy)
     p = (radius * east) ** 2 / EARTH_MU
@@ -356,7 +358,12 @@ def _tell(design: LaunchDesign, flight: dict, index: int, lean: float, clock: np
     seconds = np.concatenate([time[:last], [stop]])
     end = str(flight["end"][index])
     low, high = (float(item) for item in orbit_heights(r[-1], up[-1], east[-1]))
-    outcome = "crashed" if end == "crashed" else "orbit" if low >= SAFE_PERIGEE_KM else "falls"
+    if end == "crashed":
+        outcome = "crashed"
+    elif low >= SAFE_PERIGEE_KM:
+        outcome = "orbit"
+    else:  # "low" goes round, but the air brings it down within about a day
+        outcome = "low" if low >= LAP_PERIGEE_KM else "falls"
 
     after = np.maximum(clock - stop, 0)
     if outcome == "crashed":
@@ -365,11 +372,14 @@ def _tell(design: LaunchDesign, flight: dict, index: int, lean: float, clock: np
         later_speed = np.full(len(clock), w * EARTH_RADIUS)
         down = stop
     else:
-        down = None if outcome == "orbit" else stop + _return_time_s(r[-1], up[-1], east[-1])
+        down = None
+        if outcome == "falls":
+            down = stop + _return_time_s(r[-1], up[-1], east[-1])
         flown = after if down is None else np.minimum(after, down - stop)
         later_r, later_angle, later_speed = _coast(r[-1], angle[-1], up[-1], east[-1], flown)
         if down is not None:
             later_angle = later_angle + w * np.maximum(clock - down, 0)
+            later_r = np.where(clock >= down, EARTH_RADIUS, later_r)
     burning = clock <= stop
     radius = np.where(burning, np.interp(clock, seconds, r), later_r)
     bearing = np.where(burning, np.interp(clock, seconds, angle), later_angle)
@@ -437,6 +447,51 @@ def _low_points(design: LaunchDesign, leans, step_s=0.5) -> tuple[np.ndarray, np
     return np.where(flight["end"] == "crashed", -EARTH_RADIUS, low), r - EARTH_RADIUS
 
 
+def _scan_leans(design: LaunchDesign) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Every lean that is allowed, and finer steps around the highest hills: lean, low, height.
+
+    The leans that work can lie within a few hundredths of a degree, between two coarse steps.
+    """
+    lean = SCAN_DEG
+    low, height = _low_points(design, lean)
+    for reach in (0.1, 0.012):
+        padded = np.concatenate([[-np.inf], low, [-np.inf]])
+        hills = np.flatnonzero((low >= padded[:-2]) & (low >= padded[2:]) & (low > -EARTH_RADIUS))
+        tops = lean[hills[np.argsort(-low[hills])][:PEAKS]]
+        if not len(tops):
+            break
+        near = np.unique(np.clip(tops[:, None] + np.linspace(-reach, reach, 21), 0, 30))
+        near = near[~np.isclose(near[:, None], lean, atol=1e-9).any(axis=1)]
+        near_low, near_height = _low_points(design, near)
+        order = np.argsort(np.concatenate([lean, near]))
+        lean = np.concatenate([lean, near])[order]
+        low = np.concatenate([low, near_low])[order]
+        height = np.concatenate([height, near_height])[order]
+    return lean, low, height
+
+
+def _window(design: LaunchDesign, lean, low, pick: int) -> list[float] | None:
+    """First and last lean (deg) around ``pick`` that reach orbit, to a thousandth of a degree."""
+    good = low >= SAFE_PERIGEE_KM
+    if not good[pick]:
+        return None
+    edges = []
+    for step in (-1, 1):
+        index = pick
+        while 0 <= index + step < len(lean) and good[index + step]:
+            index += step
+        beyond = index + step
+        edges.append([lean[index], lean[beyond] if 0 <= beyond < len(lean) else lean[index]])
+    for _ in range(3):
+        grids = [np.linspace(inside, outside, 11) for inside, outside in edges]
+        bad = _low_points(design, np.concatenate(grids))[0] < SAFE_PERIGEE_KM
+        for side, (grid, failed) in enumerate(zip(grids, (bad[:11], bad[11:]), strict=True)):
+            if failed.any():
+                first_bad = max(1, int(np.argmax(failed)))
+                edges[side] = [grid[first_bad - 1], grid[first_bad]]
+    return [round(float(inside), 3) for inside, _ in edges]
+
+
 @lru_cache(maxsize=64)
 def analyze_launch(design: LaunchDesign) -> dict:
     """Two flights of the same rocket and the leans that reach orbit. Do not change the result."""
@@ -456,30 +511,12 @@ def analyze_launch(design: LaunchDesign) -> dict:
             key: far[key] for key in ("height_km", "ground_km", "angle_deg", "speed_m_s")
         }
 
-    low, height = _low_points(design, SCAN_DEG)
-    best = int(np.argmax(low))
-    near = np.clip(SCAN_DEG[best] + np.linspace(-0.12, 0.12, 25), 0, None)
-    near_low, near_height = _low_points(design, near)
-    pick = int(np.argmax(near_low))
-    order = np.argsort(np.concatenate([SCAN_DEG, near]), kind="stable")
-    scan_lean = np.concatenate([SCAN_DEG, near])[order]
-    scan_low = np.concatenate([low, near_low])[order]
-    scan_height = np.concatenate([height, near_height])[order]
-    window = None
-    if near_low[pick] >= SAFE_PERIGEE_KM:
-        # Narrow down both edges at once, three times by a factor of ten.
-        inside = [float(near[pick])] * 2
-        outside = [max(0.0, float(near[pick]) - 1.0), float(near[pick]) + 1.0]
-        for _ in range(3):
-            grids = [np.linspace(inside[side], outside[side], 11) for side in (0, 1)]
-            bad = _low_points(design, np.concatenate(grids))[0] < SAFE_PERIGEE_KM
-            for side, (grid, failed) in enumerate(zip(grids, (bad[:11], bad[11:]), strict=True)):
-                if not failed.any():
-                    inside[side] = outside[side]
-                    continue
-                first_bad = int(np.argmax(failed))
-                inside[side], outside[side] = grid[max(0, first_bad - 1)], grid[first_bad]
-        window = [round(float(value), 3) for value in inside]
+    scan_lean, scan_low, scan_height = _scan_leans(design)
+    pick = int(np.argmax(scan_low))
+    best_lean = float(scan_lean[pick])
+    window = _window(design, scan_lean, scan_low, pick)
+    # The chart shows the part around the answer. Larger leans only hit the ground.
+    shown = scan_lean <= max(6.0, 2.4 * best_lean, *leans)
     ideal = design.ideal_m_s
     ratio = design.lower.thrust_n / (design.mass_kg * STANDARD_GRAVITY)
     return {
@@ -493,14 +530,14 @@ def analyze_launch(design: LaunchDesign) -> dict:
         "ideal_m_s": [round(value, 1) for value in ideal],
         "ground_spin_m_s": round(flight["spin_rad_s"] * EARTH_RADIUS * 1000, 1),
         "scan": {
-            "lean_deg": np.round(scan_lean, 3).tolist(),
-            "low_km": np.round(scan_low, 1).tolist(),
-            "stop_height_km": np.round(scan_height, 1).tolist(),
+            "lean_deg": np.round(scan_lean[shown], 3).tolist(),
+            "low_km": np.round(scan_low[shown], 1).tolist(),
+            "stop_height_km": np.round(scan_height[shown], 1).tolist(),
         },
         "best": {
-            "lean_deg": round(float(near[pick]), 3),
-            "low_km": round(float(near_low[pick]), 1),
-            "stop_height_km": round(float(near_height[pick]), 1),
+            "lean_deg": round(best_lean, 3),
+            "low_km": round(float(scan_low[pick]), 1),
+            "stop_height_km": round(float(scan_height[pick]), 1),
             "window_deg": window,
         },
         "safe_perigee_km": SAFE_PERIGEE_KM,

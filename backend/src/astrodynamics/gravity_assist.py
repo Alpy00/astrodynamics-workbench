@@ -24,6 +24,8 @@ from astrodynamics.mission import _tangential_burn
 from astrodynamics.trajectory import sample_planets
 from astrodynamics.validation import validate_mission_epochs
 
+REFINED_CELLS = 6  # grid cells improved to whole days; the cheapest of them is the answer
+CLOSE_DAYS = 12  # around the answer every whole day within this reach is tried
 PARKING_ALTITUDE_KM = 300.0
 CAPTURE_ALTITUDE_KM = 400.0
 MAXIMUM_LEG_SOLUTIONS = 12_000
@@ -100,7 +102,11 @@ def _leg(origin: str, target: str, start: date, days: int):
 
 
 class _Search:
-    """Request-local leg cache. A failed or infeasible leg is stored as None."""
+    """Request-local leg cache. A failed or infeasible leg is stored as None.
+
+    A leg holds its Lambert solution, both speeds relative to the planets (km/s), and the burn at
+    its own end of the trip: leaving the Earth orbit or entering the Mars orbit (km/s).
+    """
 
     def __init__(self, minimum_altitude_km: float):
         self.minimum_radius = VENUS.mean_radius_km + minimum_altitude_km
@@ -112,16 +118,35 @@ class _Search:
         key = (origin, start, days, target)
         if key not in self.legs:
             try:
-                self.legs[key] = _leg(origin, target, start, days)
+                solution, leaving, arriving = _leg(origin, target, start, days)
+                burn = (
+                    _tangential_burn(
+                        float(np.linalg.norm(leaving)), EARTH_RADIUS + PARKING_ALTITUDE_KM, EARTH_MU
+                    )
+                    if origin == "earth"
+                    else _tangential_burn(
+                        float(np.linalg.norm(arriving)),
+                        MARS.mean_radius_km + CAPTURE_ALTITUDE_KM,
+                        MARS_MU_KM3_S2,
+                    )
+                )
+                self.legs[key] = solution, leaving, arriving, burn
             except AstrodynamicsError:
                 self.legs[key] = None
         return self.legs[key]
 
-    def candidate(self, start: date, first: int, second: int) -> AssistCandidate | None:
+    def candidate(
+        self, start: date, first: int, second: int, below: float = float("inf")
+    ) -> AssistCandidate | None:
+        """One trip, or None when it is impossible or cannot cost less than ``below`` km/s."""
         self.evaluated += 1
         flyby_date = start + timedelta(days=first)
         one = self.leg("earth", "venus", start, first)
+        if one and one[3] >= below:
+            return None
         two = self.leg("venus", "mars", flyby_date, second)
+        if one and two and one[3] + two[3] >= below:
+            return None
         flyby = (
             solve_powered_flyby(one[2], two[1], VENUS_MU_KM3_S2, self.minimum_radius)
             if one and two
@@ -131,10 +156,7 @@ class _Search:
             self.rejected += 1
             return None
         departure, arrival = (float(np.linalg.norm(v)) for v in (one[1], two[2]))
-        injection = _tangential_burn(departure, EARTH_RADIUS + PARKING_ALTITUDE_KM, EARTH_MU)
-        capture = _tangential_burn(
-            arrival, MARS.mean_radius_km + CAPTURE_ALTITUDE_KM, MARS_MU_KM3_S2
-        )
+        injection, capture = one[3], two[3]
         return AssistCandidate(
             departure_date=start.isoformat(),
             flyby_date=flyby_date.isoformat(),
@@ -156,28 +178,59 @@ class _Search:
 
 
 def _refine(search: _Search, best: AssistCandidate, limits) -> AssistCandidate:
-    """Improve the grid minimum by whole-day coordinate moves inside the same window."""
-    point = (date.fromisoformat(best.departure_date), best.leg_1_days, best.leg_2_days)
+    """Improve one grid cell by whole-day moves inside the same window."""
     step = 8
     while step:
-        improved = False
-        for a in (-step, 0, step):
-            for b in (-step, 0, step):
-                for c in (-step, 0, step):
-                    trial = (point[0] + timedelta(days=a), point[1] + b, point[2] + c)
-                    if not all(
-                        low <= value <= high
-                        for value, (low, high) in zip(trial, limits, strict=True)
-                    ):
-                        continue
-                    option = search.candidate(*trial)
-                    if option and option.total_delta_v_km_s < best.total_delta_v_km_s - 1e-12:
-                        best, improved = option, True
-        if improved:
-            point = (date.fromisoformat(best.departure_date), best.leg_1_days, best.leg_2_days)
-        else:
+        better = _best_near(search, best, limits, (-step, 0, step))
+        if better is best:
             step //= 2
+        best = better
     return best
+
+
+def _best_near(search: _Search, best: AssistCandidate, limits, moves) -> AssistCandidate:
+    """The cheapest of ``best`` and every shift of its three dates by ``moves`` (days)."""
+    start = date.fromisoformat(best.departure_date)
+    first, second = best.leg_1_days, best.leg_2_days
+    for a in moves:
+        for b in moves:
+            for c in moves:
+                trial = (start + timedelta(days=a), first + b, second + c)
+                if not all(
+                    low <= value <= high for value, (low, high) in zip(trial, limits, strict=True)
+                ):
+                    continue
+                option = search.candidate(*trial, below=best.total_delta_v_km_s)
+                if option and option.total_delta_v_km_s < best.total_delta_v_km_s - 1e-12:
+                    best = option
+    return best
+
+
+def _starting_points(found: list[AssistCandidate], step_days: int) -> list[AssistCandidate]:
+    """The cheapest grid cells that lie apart from each other, best first.
+
+    One window holds several separate dips, and the deepest need not hold the best grid cell.
+    """
+
+    def place(item):
+        return (
+            date.fromisoformat(item.departure_date).toordinal(),
+            item.leg_1_days,
+            item.leg_2_days,
+        )
+
+    apart = max(3 * step_days, 21)
+    chosen: list[AssistCandidate] = []
+    for option in sorted(found, key=lambda item: item.total_delta_v_km_s):
+        here = place(option)
+        if all(
+            max(abs(a - b) for a, b in zip(here, place(other), strict=True)) > apart
+            for other in chosen
+        ):
+            chosen.append(option)
+            if len(chosen) == REFINED_CELLS:
+                break
+    return chosen
 
 
 # Flight times of the direct comparison, days. On a poor date a very long way round is the
@@ -194,7 +247,7 @@ def _direct_options(search: _Search, starts: list[date]) -> list[dict]:
             leg = search.leg("earth", "mars", departure, days)
             if leg is None:
                 continue
-            v_dep, v_arr = (float(np.linalg.norm(v)) for v in leg[1:])
+            v_dep, v_arr = (float(np.linalg.norm(v)) for v in leg[1:3])
             injection = _tangential_burn(v_dep, EARTH_RADIUS + PARKING_ALTITUDE_KM, EARTH_MU)
             capture = _tangential_burn(
                 v_arr, MARS.mean_radius_km + CAPTURE_ALTITUDE_KM, MARS_MU_KM3_S2
@@ -272,7 +325,7 @@ def search_gravity_assist(
 
     Cost is the ideal 300 km circular-orbit injection, the Venus periapsis
     impulse and capture into a 400 km circular Mars orbit (km/s). Infeasible
-    cells are counted and skipped. The grid minimum is refined to whole days.
+    cells are counted and skipped. The best grid cells are refined to whole days.
     """
     if departure_end < departure_start or (departure_end - departure_start).days > 800:
         raise ValidationError("Choose an ordered departure window of at most 800 days.")
@@ -310,8 +363,16 @@ def search_gravity_assist(
         raise LambertSolutionError(
             "No Venus flyby stays above the altitude limit. Widen the dates or leg durations."
         )
-    grid_best = min(found, key=lambda item: item.total_delta_v_km_s)
-    best = _refine(search, grid_best, ((departure_start, departure_end), leg_1_days, leg_2_days))
+    limits = ((departure_start, departure_end), leg_1_days, leg_2_days)
+    best = min(
+        (_refine(search, option, limits) for option in _starting_points(found, step_days)),
+        key=lambda item: item.total_delta_v_km_s,
+    )
+    # Several narrow dips can lie within days of each other, so the last step leaves none out.
+    while (
+        better := _best_near(search, best, limits, range(-CLOSE_DAYS, CLOSE_DAYS + 1))
+    ) is not best:
+        best = better
     by_start: dict[str, AssistCandidate] = {}
     for option in found:
         held = by_start.get(option.departure_date)

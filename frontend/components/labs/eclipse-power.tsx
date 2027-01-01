@@ -10,7 +10,7 @@ import { SATELLITE } from "@/lib/craft-models";
 
 interface Result extends LabResultBase {
   elapsed_s: number[]; positions_km: number[][]; sun_direction: number[][]; illumination: number[]; generated_w: number[]; battery_percent: number[]; load_w: number;
-  eclipses: { start_s: number; end_s: number; duration_min: number }[]; longest_eclipse_min: number; sunlit_fraction: number; beta_deg: number; average_generation_w: number; minimum_battery_percent: number; final_battery_percent: number; battery_change_wh: number; unmet_energy_wh: number; period_s: number;
+  eclipses: { start_s: number; end_s: number; duration_min: number }[]; longest_eclipse_min: number; sunlit_fraction: number; beta_deg: number; average_generation_w: number; minimum_battery_percent: number; final_battery_percent: number; battery_change_wh: number; lap_change_wh: number | null; unmet_energy_wh: number; period_s: number;
   sizing: { array_area_m2: number | null; battery_wh: number | null; depth_limit_percent: number | null };
   year: { day: number[]; beta_deg: number[]; eclipse_minutes_per_orbit: number[]; node_rate_deg_day: number }; epoch_utc: string;
 }
@@ -42,15 +42,19 @@ function Results({ data, values }: { data: Result; values: LabValues }) {
     const edge = [-sun[1] / flat * EARTH * side, sun[0] / flat * EARTH * side, 0];
     return [edge, edge.map((value, axis) => value - sun[axis] * reach * 1.25)];
   });
-  const powered = data.unmet_energy_wh <= 0, holding = data.battery_change_wh >= -0.01 * Number(values.battery_wh) || data.final_battery_percent >= 99.9;
-  const dark = data.year.eclipse_minutes_per_orbit, clear = dark.filter((value) => value === 0).length, worst = Math.max(...dark);
+    const dark = data.year.eclipse_minutes_per_orbit, clear = dark.filter((value) => value === 0).length, worst = Math.max(...dark);
   const date = (value: number) => new Date(Date.parse(data.epoch_utc) + value * 86400000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const { sizing } = data;
   const have = { array: Number(values.array_area_m2), battery: Number(values.battery_wh) };
   const enough = { array: sizing.array_area_m2 !== null && have.array >= sizing.array_area_m2 * 0.999, battery: sizing.battery_wh !== null && have.battery >= sizing.battery_wh * 0.999 };
+  // The same point of the orbit one lap earlier tells whether the battery runs down. Less than one lap has no such point.
+  const powered = data.unmet_energy_wh <= 0, lap = data.load_w * data.period_s / 3600;
+  const holding = data.lap_change_wh === null ? enough.array || data.load_w === 0 : data.lap_change_wh >= -0.01 * lap;
+  const why = !holding ? "The panels make less than the satellite uses over a lap. Make them larger, or use less power."
+    : enough.battery ? "The panels are large enough, but the battery starts too empty." : "The panels make enough over a whole lap, but the battery is too small to bridge the time without it. Choose a larger one, or use less power.";
   return <>
-    <Takeaway tone={powered && holding ? "good" : "warn"} title={!powered ? "The lights go out: the battery runs empty" : holding ? `Yes, it lasts. The battery never drops below ${plain(data.minimum_battery_percent)}%` : "It lasts for now, but the battery empties a little more on every lap"}>
-      {data.eclipses.length ? <>On every lap the satellite spends up to {plain(data.longest_eclipse_min)} minutes in the Earth’s shadow and lives from its battery. {powered && holding ? "The panels fill it up again before the next night." : "The panels cannot refill it in time. Make them larger, or use less power."}</> : <>On this date the orbit never enters the Earth’s shadow, so the battery is not needed.</>}
+    <Takeaway tone={powered && holding ? "good" : "warn"} title={!powered ? "The power fails: the battery runs empty" : holding ? `Yes, it lasts. The battery never drops below ${plain(data.minimum_battery_percent)}%` : "It lasts for now, but the battery empties a little more on every lap"}>
+      {data.eclipses.length ? <>On every lap the satellite spends up to {plain(data.longest_eclipse_min)} minutes in the Earth’s shadow and lives from its battery. {powered && holding ? "The panels fill it up again before the next night." : why}</> : <>On this date the orbit never enters the Earth’s shadow. {powered && holding ? "The panels alone carry the satellite." : why}</>}
     </Takeaway>
     <section className="stage">
       <header><h2>Day and night in orbit</h2></header>

@@ -161,7 +161,8 @@ The two-burn study from 0.6.0 stays available at `POST /api/v1/rendezvous/plan`.
 
 The answer now includes the smallest panel and battery that keep the load running. The panel is scaled until
 charging in sunlight, after losses, equals use in the dark over whole laps. The battery then covers the
-largest dip without passing the chosen depth of discharge (40% by default). There is no margin for ageing.
+largest dip without passing the chosen depth of discharge (40% by default). A study shorter than one lap is sized over a whole
+lap. There is no margin for ageing.
 
 # Propagation, perturbations and station access — 2026-09-05
 

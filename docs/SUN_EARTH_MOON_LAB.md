@@ -70,7 +70,7 @@ height map (see [EARTH_LABS.md](EARTH_LABS.md)); the mountains themselves are no
 | Sub-solar point, three epochs incl. the 2024 March equinox and June solstice | JPL Horizons, Earth seen from the Sun, corrected for light time and geodetic latitude | within 0.0001° |
 | Moon lit fraction, three epochs | JPL Horizons | within 0.01 percentage points |
 | Lunar libration (sub-Earth point), three epochs | JPL Horizons | within 0.007° |
-| Earth–Moon distance | JPL Horizons | within 41 km (tolerance 60 km) |
+| Earth–Moon distance | JPL Horizons, with the Moon taken at the moment its light left | within 4 km |
 | Perihelion and aphelion 2024 | Published distances | within 1 km |
 | Nine principal phases, Sep–Nov 2024 | Almanac times | within 2 minutes |
 | Earth's tilt to the J2000 ecliptic | ε₀ plus nutation in obliquity (`erfa.nut06a`) | within 0.0002° |
@@ -81,8 +81,8 @@ height map (see [EARTH_LABS.md](EARTH_LABS.md)); the mountains themselves are no
 
 ## Limits
 
-- The Moon's position comes from a truncated lunar theory: tens of kilometres in distance and a few
-  arcseconds in direction. A bundled JPL kernel would bring this to metres.
+- The Moon's position comes from a shortened lunar theory. ERFA states a typical error of 4 km in distance and
+  6 arcseconds in ecliptic longitude, and up to 11 km and 32 arcseconds at worst. A bundled JPL kernel would bring this to metres.
 - UT1 is taken as UTC (up to 0.9 s, about 0.4 km at the equator) and polar motion is ignored.
 - Bodies are spheres with Earth's equatorial and the Moon's mean radius; the maps have no clouds,
   terrain or city lights.

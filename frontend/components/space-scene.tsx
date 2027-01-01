@@ -55,7 +55,7 @@ export interface SpaceSceneProps {
   /** Extra azimuth and elevation (deg) that may change with every frame, for example to keep a
    *  ship on the near side of its planet. The user's own turning adds to it. */
   swing?: [number, number];
-  overlay?: ReactNode; note?: ReactNode; top?: boolean; unit?: "km" | "m";
+  overlay?: ReactNode; note?: ReactNode; top?: boolean;
   /** Mover to follow when the view opens. Add "/chase" to fly behind it, "/onboard" to sit in it. */
   follow?: string; zoom?: number;
   /** Called when the reader steps on board or leaves again. */
@@ -75,6 +75,9 @@ const STARS = Array.from({ length: 2600 }, (_, index) => {
   return [ring * Math.cos(angle), ring * Math.sin(angle), z, size > 0.97 ? 1.9 : size > 0.8 ? 1.3 : 0.9, size > 0.97 ? 0.95 : 0.2 + 0.45 * noise(4)];
 });
 
+/** Turns the Moon's near side toward an Earth that lies on -X, in axes that turn with both. */
+export const EARTH_AT_MINUS_X = [-1, 0, 0, 0, -1, 0, 0, 0, 1];
+
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const plus = (a: Vec, b: Vec, scale = 1) => [a[0] + b[0] * scale, a[1] + b[1] * scale, a[2] + b[2] * scale];
 const cross = (a: Vec, b: Vec) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -88,9 +91,8 @@ export function sampleAt(points: Vec[], frame: number): Vec {
   return points[index].map((value, axis) => value + (next[axis] - value) * mix);
 }
 
-function scaleLabel(distance: number, unitName: "km" | "m"): string {
+function scaleLabel(distance: number): string {
   if (distance >= AU * 0.09) return `${Number((distance / AU).toPrecision(2))} au`;
-  if (unitName === "m" && distance < 1) return `${Math.round(distance * 1000)} m`;
   if (distance < 1) return `${Number((distance * 1000).toPrecision(2))} m`;
   return `${distance.toLocaleString("en-US")} km`;
 }
@@ -238,7 +240,7 @@ interface Globe { at: Vec; radius: number; pixels: number; x: number; y: number;
 
 function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceSceneProps, lens: Lens, peaks: number): Hit[] {
   const { width, height, ratio } = frame;
-  const { tracks = [], movers = [], markers = [], arrows = [], body, frame: now = 0, unit: unitName = "km" } = scene;
+  const { tracks = [], movers = [], markers = [], arrows = [], body, frame: now = 0 } = scene;
   const { eye, right, up, toward, focal, scale, centre } = lens;
   const near = focal / scale * 0.02;
   const clear = lens.seat?.clear ?? near;
@@ -545,7 +547,7 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
     const wide = 2 * Math.atan(width / 2 / focal) * 180 / Math.PI;
     ctx.fillStyle = "#d5dbeb";
     ctx.font = "12.5px 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif";
-    const caption = within ? `The journey is calculated from centre to centre, so the camera waits beside ${within}.` : `${away === null ? "" : `${scaleLabel(away >= AU * 0.09 ? away : Number(away.toPrecision(3)), "km")} away. `}The view is ${wide >= 10 ? Math.round(wide) : Number(wide.toPrecision(2))}° wide.`;
+    const caption = within ? `The journey is calculated from centre to centre, so the camera waits beside ${within}.` : `${away === null ? "" : `${scaleLabel(away >= AU * 0.09 ? away : Number(away.toPrecision(3)))} away. `}The view is ${wide >= 10 ? Math.round(wide) : Number(wide.toPrecision(2))}° wide.`;
     ctx.lineWidth = 4;
     ctx.strokeStyle = "#0a0d15cc";
     ctx.strokeText(caption, 18, height - 20);
@@ -565,7 +567,7 @@ function paint(ctx: CanvasRenderingContext2D, frame: Frame, scene: SpaceScenePro
   ctx.moveTo(18, height - 24); ctx.lineTo(18, height - 18); ctx.lineTo(18 + length * scale, height - 18); ctx.lineTo(18 + length * scale, height - 24);
   ctx.stroke();
   ctx.font = "12.5px 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif";
-  ctx.fillText(scaleLabel(length, unitName), 18, height - 30);
+  ctx.fillText(scaleLabel(length), 18, height - 30);
   return hits;
 }
 

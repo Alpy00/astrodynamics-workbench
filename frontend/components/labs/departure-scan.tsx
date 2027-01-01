@@ -32,7 +32,7 @@ function Charts({ scan }: { scan: Scan }) {
       <ChartPanel title="Extra Δv compared with the best date" note="Leaving is cheapest when the Moon is close; braking is cheapest when it is far and moves slowly. The two pull in opposite directions, so the total changes by only tens of m/s.">
         <LineChart title="Δv relative to the cheapest departure" x={x} series={relative} xLabel="Departure date" unit="m/s" zero digits={1} formatX={formatX} />
       </ChartPanel>
-      <ChartPanel title="Where the Moon is at arrival" note="The Moon’s distance changes by about 50,000 km between perigee and apogee every 27.6 days.">
+      <ChartPanel title="Where the Moon is at arrival" note="The Moon’s distance changes by 43,000 km on average between perigee and apogee every 27.6 days.">
         <LineChart title="Earth–Moon distance at arrival" x={x} series={distance} xLabel="Departure date" unit="thousand km" digits={1} formatX={formatX} />
       </ChartPanel>
     </div>

@@ -13,6 +13,15 @@
 - Rename the GitHub repository to match the new name, Trajectarium. Then update `DOWNLOADS` in `frontend/lib/brand.ts` and the
   links in `README.md`.
 
+## Completed — 2027-01-01 (not released)
+
+- A review of all code, physics, formulas and texts. 101 points corrected, with new tests for the calculations. The conventions that changed
+  are in `DECISIONS.md`.
+- All ready examples of the pages are sent to the calculations by a test.
+- Tests that could not fail were rewritten: hyperbolic orbits, manoeuvres, collision probability with independent random satellites,
+  upper air, orbit decay, docking thrust, SGP4 for low satellites, and the light and the dark sky of a pass.
+- Negative numbers can be typed in every form, and number fields no longer follow the language of the browser.
+
 ## Completed — 2026-12-27 (after 2.0.1, not released)
 
 - All 213 formula boxes under "Go deeper" are drawn as mathematics, with the same symbols in the sentences and the symbol lists.

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
+import { NumberInput } from "@/components/number-input";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { Explained } from "@/components/term";
 import { SpaceScene } from "@/components/space-scene";
@@ -46,7 +47,7 @@ function formatNumber(value: number | null, digits = 4): string {
   if (Math.abs(value) >= 1e7 || (Math.abs(value) > 0 && Math.abs(value) < 1e-3)) {
     return value.toExponential(4);
   }
-  return value.toLocaleString(undefined, { maximumFractionDigits: digits });
+  return value.toLocaleString("en-US", { maximumFractionDigits: digits });
 }
 
 function formatPeriod(seconds: number | null): string {
@@ -74,17 +75,7 @@ function VectorFields({
       <div>
         {values.map((value, index) => (
           <label key={axes[index]}>{axes[index]}
-            <input
-              type="number"
-              step="any"
-              value={value}
-              onChange={(event) => {
-                const next = [...values];
-                next[index] = Number(event.target.value);
-                onChange(next);
-              }}
-              required
-            />
+            <NumberInput value={value} set={(next) => onChange(values.map((old, place) => place === index ? next : old))} />
           </label>
         ))}
       </div>
@@ -235,30 +226,10 @@ export function OrbitalElementsTool() {
               </select>
             </label>
             <label>Gravitational parameter <span>km³/s²</span>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                value={mu}
-                onChange={(event) => {
-                  setBodyName("Custom");
-                  setMu(Number(event.target.value));
-                }}
-                required
-              />
+              <NumberInput min={0} value={mu} set={(next) => { setBodyName("Custom"); setMu(next); }} />
             </label>
             <label>Mean body radius <span>km</span>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                value={bodyRadius}
-                onChange={(event) => {
-                  setBodyName("Custom");
-                  setBodyRadius(Number(event.target.value));
-                }}
-                required
-              />
+              <NumberInput min={0} value={bodyRadius} set={(next) => { setBodyName("Custom"); setBodyRadius(next); }} />
             </label>
           </div>
 
@@ -269,12 +240,12 @@ export function OrbitalElementsTool() {
             </div>
           ) : (
             <div className="elements-input-grid">
-              <label><Explained>Semi-major axis</Explained><span>km</span><input type="number" step="any" value={elementInput.semi_major_axis_km} onChange={(event) => setElementInput({ ...elementInput, semi_major_axis_km: Number(event.target.value) })} required /></label>
-              <label><Explained>Eccentricity</Explained><span>—</span><input type="number" min="0" step="any" value={elementInput.eccentricity} onChange={(event) => setElementInput({ ...elementInput, eccentricity: Number(event.target.value) })} required /></label>
-              <label><Explained>Inclination, i</Explained><span>deg</span><input type="number" min="0" max="180" step="any" value={elementInput.inclination_deg} onChange={(event) => setElementInput({ ...elementInput, inclination_deg: Number(event.target.value) })} required /></label>
-              <label><Explained>RAAN, Ω</Explained><span>deg</span><input type="number" min="-360" max="360" step="any" value={elementInput.raan_deg} onChange={(event) => setElementInput({ ...elementInput, raan_deg: Number(event.target.value) })} required /></label>
-              <label><Explained>Argument of periapsis, ω</Explained><span>deg</span><input type="number" min="-360" max="360" step="any" value={elementInput.argument_of_periapsis_deg} onChange={(event) => setElementInput({ ...elementInput, argument_of_periapsis_deg: Number(event.target.value) })} required /></label>
-              <label><Explained>True anomaly, ν</Explained><span>deg</span><input type="number" min="-360" max="360" step="any" value={elementInput.true_anomaly_deg} onChange={(event) => setElementInput({ ...elementInput, true_anomaly_deg: Number(event.target.value) })} required /></label>
+              <label><Explained>Semi-major axis</Explained><span>km</span><NumberInput value={elementInput.semi_major_axis_km} set={(next) => setElementInput({ ...elementInput, semi_major_axis_km: next })} /></label>
+              <label><Explained>Eccentricity</Explained><span>—</span><NumberInput min={0} value={elementInput.eccentricity} set={(next) => setElementInput({ ...elementInput, eccentricity: next })} /></label>
+              <label><Explained>Inclination, i</Explained><span>deg</span><NumberInput min={0} max={180} value={elementInput.inclination_deg} set={(next) => setElementInput({ ...elementInput, inclination_deg: next })} /></label>
+              <label><Explained>RAAN, Ω</Explained><span>deg</span><NumberInput min={-360} max={360} value={elementInput.raan_deg} set={(next) => setElementInput({ ...elementInput, raan_deg: next })} /></label>
+              <label><Explained>Argument of periapsis, ω</Explained><span>deg</span><NumberInput min={-360} max={360} value={elementInput.argument_of_periapsis_deg} set={(next) => setElementInput({ ...elementInput, argument_of_periapsis_deg: next })} /></label>
+              <label><Explained>True anomaly, ν</Explained><span>deg</span><NumberInput min={-360} max={360} value={elementInput.true_anomaly_deg} set={(next) => setElementInput({ ...elementInput, true_anomaly_deg: next })} /></label>
             </div>
           )}
 

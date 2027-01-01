@@ -3,10 +3,11 @@
 Frame and units follow ``cr3bp``: Earth-Moon barycentric rotating axes, non-dimensional
 internally; results in km, cm/s and days (one day = 86,400 s).
 
-Control law (Floquet-mode targeting): the periodic orbit's monodromy matrix M has one
-unstable multiplier λ > 1. With w the left eigenvector of M for λ, the scalar w·δx measures
-the unstable part of a deviation δx; it grows by λ every revolution while the other parts stay
-bounded. Once per revolution, where the orbit crosses the x-z plane at apolune, a burn
+Control law (Floquet-mode targeting): the periodic orbit's monodromy matrix M has one unstable
+multiplier λ with |λ| > 1 (negative for the 9:2 NRHO). With w the left eigenvector of M for λ,
+the scalar w·δx measures the unstable part of a deviation δx; it grows by λ every revolution
+while the other parts stay bounded. Once per revolution, where the orbit crosses the x-z plane
+at apolune, a burn
 
     Δv = -(w·δx̂) w_v / |w_v|²
 
@@ -138,7 +139,7 @@ def _simulate(design: StationKeepingDesign):
     rng = np.random.default_rng(design.seed)
     burns = np.full((design.trials, design.revolutions), np.nan)  # cm/s
     deviation = np.full((design.trials, design.revolutions + 1), np.nan)  # km
-    failed, sample = 0, None
+    lost, sample = np.zeros(design.trials, dtype=bool), None
     for trial in range(design.trials):
         state = reference + rng.normal(size=6) * nav  # insertion error of navigation size
         deviation[trial, 0] = np.linalg.norm(state[:3] - reference[:3]) * length
@@ -160,7 +161,7 @@ def _simulate(design: StationKeepingDesign):
             burn_points.append(state[:3].copy())
             crossing, pieces = _next_crossing(state, period, direction)
             if crossing is None:
-                failed += 1
+                lost[trial] = True
                 break
             if trial == 0:
                 positions.append(_path(pieces, crossing[0]))
@@ -168,11 +169,11 @@ def _simulate(design: StationKeepingDesign):
             off = np.linalg.norm(state[:3] - reference[:3]) * length
             deviation[trial, rev + 1] = off
             if off > FAILURE_KM:
-                failed += 1
+                lost[trial] = True
                 break
         if trial == 0:
             sample = (positions, burn_points)
-    return orbit, multiplier, w, burns, deviation, failed, sample
+    return orbit, multiplier, w, burns, deviation, lost, sample
 
 
 def _uncontrolled(orbit, design, nav):
@@ -216,14 +217,14 @@ def _mean(values):
 
 
 def _plan(design: StationKeepingDesign):
-    orbit, multiplier, w, burns, deviation, failed, sample = _simulate(design)
+    orbit, multiplier, w, burns, deviation, lost, sample = _simulate(design)
     length, speed = cr3bp.EARTH_MOON_DISTANCE_KM, cr3bp.to_km_s(1.0)
     nav = np.r_[
         np.full(3, design.nav_position_km / length),
         np.full(3, design.nav_velocity_cm_s * 1e-5 / speed),
     ]
-    complete = np.all(np.isfinite(burns), axis=1) & np.all(np.isfinite(deviation), axis=1)
-    totals = np.nansum(burns, axis=1)[complete]
+    # A trial lost at its last crossing has all its burns, but it did not hold the orbit.
+    totals = np.sum(burns, axis=1)[~lost]
     span_days = design.revolutions * orbit.period_days
     reference = cr3bp.propagate(np.array(orbit.state), orbit.period, samples=181)
     distance = np.linalg.norm(reference.y[:3] - np.array([[1 - cr3bp.MU], [0], [0]]), axis=0)
@@ -243,7 +244,7 @@ def _plan(design: StationKeepingDesign):
         },
         "revolutions": design.revolutions,
         "trials": design.trials,
-        "failed_trials": failed,
+        "failed_trials": int(lost.sum()),
         "per_revolution": {
             "revolution": list(range(1, design.revolutions + 1)),
             "mean_cm_s": [_mean(col) for col in burns.T],
@@ -288,8 +289,9 @@ def plan_station_keeping(design: StationKeepingDesign | None = None) -> dict:
         "Δv in cm/s, time in days."
     )
     result["notices"] = [
-        "Circular restricted three-body model: no solar gravity, no lunar eccentricity. Real "
-        "NRHO station keeping in a full ephemeris costs more, typically under 1 m/s per year.",
+        "Circular restricted three-body model: no solar gravity, no lunar eccentricity. The "
+        "cost of a real spacecraft also depends on both, on gas that leaks from it and on how "
+        "well its orbit is known.",
         "Navigation and burn errors are simulated Gaussian draws with a fixed seed.",
         f"A trial fails when the deviation exceeds {FAILURE_KM:,.0f} km at a crossing or the "
         "spacecraft does not return to the plane; the other trials continue.",

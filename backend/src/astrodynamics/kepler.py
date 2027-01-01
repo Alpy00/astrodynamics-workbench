@@ -83,6 +83,13 @@ def propagate_universal(states, elapsed_s, mu):
     sigma = np.sum(r * v, axis=1) / root_mu
     alpha = 2 / r0 - np.sum(v * v, axis=1) / mu
     chi = root_mu * dt * np.where(alpha > 0, alpha, 1 / r0)
+    # A long hyperbolic arc grows like a logarithm, and the linear guess then overflows cosh.
+    far = (alpha < 0) & (np.sqrt(np.maximum(-alpha, 0)) * np.abs(chi) > 3)
+    if np.any(far):
+        sign, b = np.sign(dt[far]), np.sqrt(-1 / alpha[far])
+        ratio = -2 * root_mu * alpha[far] * np.abs(dt[far])
+        ratio = ratio / (sign * sigma[far] + b * (1 - alpha[far] * r0[far]))
+        chi[far] = np.where(ratio > 1, sign * b * np.log(np.maximum(ratio, 1)), chi[far])
     for _ in range(80):
         psi = alpha * chi**2
         c, s = _stumpff(psi)

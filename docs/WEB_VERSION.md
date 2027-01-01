@@ -20,10 +20,10 @@ change: they have one user and need none of the limits below.
 The rules are in `backend/src/api/public_service.py`, with the numbers in `Limits`:
 
 - **Two calculations at a time.** Sixteen more may wait, for up to 45 seconds. After that the answer is 503 with a sentence that
-  says why.
+  says why. At most six of them may belong to one visitor, so nobody fills the queue alone. The seventh gets 429.
 - **A time allowance for each visitor.** 120 seconds of calculation at once, and a quarter of a second back every second. After
-  that the answer is 429 with the time to wait. Remembered answers still arrive, until the visitor is another 120 seconds behind.
-  An IPv6 visitor is counted by the first 64 bits of the address.
+  that the answer is 429 with the time to wait. When two calculations run together, each is charged half of the time. Remembered answers still arrive, until the visitor is another 120 seconds behind.
+  An IPv6 visitor is counted by the first 64 bits of the address. People behind one address, such as a class, share one allowance.
 - **Remembered answers.** Equal requests get the same answer again, from up to 24 MB of memory. Satellite passes depend on the
   present moment and are never remembered.
 - **Small requests only.** Up to 100 kB.
@@ -105,5 +105,5 @@ added, and a used-up allowance. The page waits, says why, and keeps the results 
 
 ## Heaviest calculations
 
-One at a time on Railway: low-thrust transfer 10.5 s, station-keeping 10.2 s, gravity assist 9 s, Mars search 6 to 10 s, Moon
+One at a time on Railway, measured on 2026-12-27. The gravity assist search was rewritten after that. Low-thrust transfer 10.5 s, station-keeping 10.2 s, gravity assist 9 s, Mars search 6 to 10 s, Moon
 mission budget 6.5 s, delivery accuracy 6 s, everything else about 4 s or less. The date scan for the Moon takes the longest. Opening every module once adds up to about 90 seconds of calculation.

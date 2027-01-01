@@ -12,6 +12,7 @@ import {
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { Choice, Readout } from "@/components/lab";
+import { NumberInput } from "@/components/number-input";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { SpaceScene, type SceneTrack } from "@/components/space-scene";
 import { analyzeManeuvers, BurnEvent, ManeuverAnalysis } from "@/lib/api";
@@ -32,8 +33,9 @@ interface AnimationTimeline {
 const earth = getBodyPreset("Earth")!;
 
 function number(value: number, digits = 4): string {
+  if (!Number.isFinite(value)) return "—";
   if (value !== 0 && Math.abs(value) < 10 ** -digits) return value.toExponential(3);
-  return value.toLocaleString(undefined, { maximumFractionDigits: digits });
+  return value.toLocaleString("en-US", { maximumFractionDigits: digits });
 }
 
 function duration(seconds: number): string {
@@ -214,12 +216,12 @@ export function ManeuverAnalysisTool() {
                 <option>Custom</option>
               </select>
             </label>
-            <label>Initial orbit radius <span>km · altitude {number(initialRadius - bodyRadius, 1)} km</span><input type="number" min={bodyRadius} step="any" value={initialRadius} onChange={(event) => setInitialRadius(Number(event.target.value))} required /></label>
-            <label>Final orbit radius <span>km · altitude {number(finalRadius - bodyRadius, 1)} km</span><input type="number" min={bodyRadius} step="any" value={finalRadius} onChange={(event) => setFinalRadius(Number(event.target.value))} required /></label>
-            <label className="wide">Bi-elliptic intermediate radius <span>km · must exceed both circular radii</span><input type="number" min={Math.max(initialRadius, finalRadius)} step="any" value={intermediateRadius} onChange={(event) => setIntermediateRadius(Number(event.target.value))} required /></label>
-            <label>Inclination change <span>degrees</span><input type="number" min="0" max="180" step="any" value={inclinationChange} onChange={(event) => setInclinationChange(Number(event.target.value))} required /></label>
-            <label>Mean body radius <span>km</span><input type="number" min="0" step="any" value={bodyRadius} onChange={(event) => { setBodyName("Custom"); setBodyRadius(Number(event.target.value)); }} required /></label>
-            <label className="wide">Gravitational parameter, μ <span>km³/s²</span><input type="number" min="0" step="any" value={mu} onChange={(event) => { setBodyName("Custom"); setMu(Number(event.target.value)); }} required /></label>
+            <label>Initial orbit radius <span>km · altitude {number(initialRadius - bodyRadius, 1)} km</span><NumberInput min={bodyRadius} value={initialRadius} set={setInitialRadius} /></label>
+            <label>Final orbit radius <span>km · altitude {number(finalRadius - bodyRadius, 1)} km</span><NumberInput min={bodyRadius} value={finalRadius} set={setFinalRadius} /></label>
+            <label className="wide">Bi-elliptic intermediate radius <span>km · must exceed both circular radii</span><NumberInput min={Math.max(initialRadius, finalRadius)} value={intermediateRadius} set={setIntermediateRadius} /></label>
+            <label>Inclination change <span>degrees</span><NumberInput min={0} max={180} value={inclinationChange} set={setInclinationChange} /></label>
+            <label>Mean body radius <span>km</span><NumberInput min={0} value={bodyRadius} set={(next) => { setBodyName("Custom"); setBodyRadius(next); }} /></label>
+            <label className="wide">Gravitational parameter, μ <span>km³/s²</span><NumberInput min={0} value={mu} set={(next) => { setBodyName("Custom"); setMu(next); }} /></label>
           </div>
           <button className="button maneuver-submit" type="submit" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={16} /> Analyzing…</> : <><Gauge size={16} /> Run maneuver study</>}</button>
           <p className="form-note">All burns are instantaneous; all coast arcs use point-mass two-body motion.</p>

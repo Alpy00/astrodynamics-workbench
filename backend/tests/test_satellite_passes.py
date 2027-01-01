@@ -49,6 +49,75 @@ def test_sgp4_reproduces_the_published_vanguard_case():
     assert velocity[0] == pytest.approx([1.893841015, 6.405893759, 4.534807250], abs=1e-8)
 
 
+@pytest.mark.parametrize(
+    ("elements", "minutes", "expected"),
+    [
+        (  # 06251, lowest point 377 km: every drag term counts after two days
+            (15.56387291, 0.0030035, 58.0579, 54.0425, 139.1568, 221.1854, 0.12808e-3),
+            [0, 120, 2880],
+            [
+                [3988.31022699, 5498.96657235, 0.90055879],
+                [-3935.69800083, 409.10980837, 5471.33577327],
+                [1159.27802897, 5056.60175495, 4353.49418579],
+            ],
+        ),
+        (  # 28350, lowest point below 156 km
+            (16.47856722, 0.0024870, 64.9977, 345.6130, 260.7578, 99.9590, 0.18678e-3),
+            [0, 120],
+            [
+                [6333.08123128, -1580.82852326, 90.69355720],
+                [-3990.93845855, 3052.98341907, 4155.32700629],
+            ],
+        ),
+        (  # 88888, lowest point below 220 km
+            (16.05824518, 0.0086731, 72.8435, 115.9689, 52.6988, 110.5714, 0.66816e-4),
+            [0],
+            [[2328.96975262, -5995.22051338, 1719.97297192]],
+        ),
+    ],
+)
+def test_sgp4_reproduces_published_low_orbits(elements, minutes, expected):
+    """More satellites of AIAA 2006-6753. The epoch does not enter the calculation."""
+    position, _ = propagate(MeanElements("2006-06-25T00:00:00Z", *elements), minutes)
+    assert position == pytest.approx(np.array(expected), abs=1e-6)
+
+
+def test_shadow_and_dark_sky_follow_the_sun():
+    found = find_passes(STATION, ISTANBUL, "2026-12-25T06:00:00Z", 6.0)["passes"]
+    lat, lon = np.radians([ISTANBUL.latitude_deg, ISTANBUL.longitude_deg])
+    up = np.array([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)])
+    shaded, dark = 0, []
+    for item in found:
+        sun, path = np.array(item["sun_direction"]), np.array(item["path"]["position_km"])
+        height = np.degrees(np.arcsin(sun @ up))
+        assert item["sun_elevation_deg"] == pytest.approx(height, abs=0.1)
+        # Seen from the turning Earth, the Sun moves west by 15 degrees an hour.
+        moments = Time([text.rstrip("Z") for text in item["path"]["utc"]], scale="utc")
+        peak = Time(item["peak_utc"].rstrip("Z"), scale="utc")
+        turn = -2 * np.pi * (moments - peak).to_value("day")
+        suns = np.column_stack(
+            (
+                sun[0] * np.cos(turn) - sun[1] * np.sin(turn),
+                sun[0] * np.sin(turn) + sun[1] * np.cos(turn),
+                np.full(len(turn), sun[2]),
+            )
+        )
+        along = np.sum(path * suns, axis=1)
+        beside = np.linalg.norm(path - along[:, None] * suns, axis=1)
+        lit = np.array(item["path"]["sunlit"])
+        # The edge itself is soft: the Sun is half a degree wide and the Earth is flattened.
+        assert not np.any(lit[(along < 0) & (beside < 6330)])
+        assert np.all(lit[(along > 0) | (beside > 6400)])
+        shaded += int(np.sum(~lit))
+        heights = np.degrees(np.arcsin(suns @ up))
+        sure = abs(heights + 6) > 0.1
+        sky = np.array(item["path"]["dark_sky"])
+        assert np.array_equal(sky[sure], heights[sure] < -6)
+        dark.append(float(np.mean(sky)))
+    assert shaded
+    assert any(0 < share < 1 for share in dark)  # one pass reaches into the dawn
+
+
 def test_station_angles_agree_with_jpl_horizons():
     """Airless azimuth and elevation (deg) and range (km) from Greenwich, target -125544."""
     rows = [

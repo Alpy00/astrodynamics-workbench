@@ -49,7 +49,8 @@ glowing air was fitted to 10 to 16 km/s and noses of 0.3 to 3 m. The page says s
 
 | Check | Reference | Tolerance |
 | --- | --- | --- |
-| Density up to 150 km | Published table of the 1976 standard | 0.06% |
+| Density up to 86 km | Published table of the 1976 standard | 0.06% |
+| Density from 86 to 150 km | Gas law with the pressure, temperature and molar mass of the same source | 1% |
 | Pressure against the weight of the air | Hydrostatic balance | 0.001% |
 | No air | No drag, no heat, constant energy | Rounding |
 | Peak load on a straight path | Allen and Eggers | 0.2% |

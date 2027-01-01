@@ -113,6 +113,8 @@ def shapes():
             "earth", resonant, 0.55, 37.0, 0.0, 270.0, 180.0, days=SIDEREAL_MONTH_DAYS, moon=True
         ),
         "low-polar": Shape("moon", MOON_RADIUS_KM + 50, 0.0, 90.0, days=1.0, moon=True),
+        # Ely's published relay orbit. The averaged Earth tide balances exactly at
+        # cos² i = 3/5 (1 - e²), 51.7°; at 56.2° the low point swings but never reaches the Moon.
         "frozen": Shape("moon", 6541.4, 0.6, 56.2, 90.0, days=3.0, moon=True),
     }
     repeating = {
@@ -311,6 +313,8 @@ def _explore_three_body(key):
     speed = cr3bp.to_km_s(np.linalg.norm(velocity + spin - centre_speed, axis=1))
     return {
         "centre": "earth" if around_earth else "moon",
+        # Near side of the Moon from +X in the fixed axes; always 180° in the turning ones.
+        "moon_turn_deg": None if around_earth else _path(np.degrees(solution.t + np.pi), 2),
         "days": np.round(cr3bp.to_days(solution.t), 5).tolist(),
         "inertial": _path(fixed),
         "rotating": _path(rotating),
@@ -357,7 +361,9 @@ def _explore_shape(key, shape: Shape):
     rate = EARTH_SPIN_RAD_S if earth else MOON_RATE_RAD_S
     with_moon_line = key == "lunar-resonant"
     rotating = turn(positions, (MOON_RATE_RAD_S if with_moon_line else rate) * times)
-    latitude, longitude = geographic(turn(positions, rate * times))
+    # The Moon keeps one face, longitude zero, toward the Earth, which starts on -X here.
+    facing = rate * times + (0.0 if earth else np.pi)
+    latitude, longitude = geographic(turn(positions, facing))
     body = EARTH_RADIUS if earth else MOON_RADIUS_KM
     radius = np.linalg.norm(positions, axis=1)
     speed = np.linalg.norm(velocities, axis=1)
@@ -369,6 +375,7 @@ def _explore_shape(key, shape: Shape):
     bodies = np.array([_body_position(shape.centre, t) for t in times]) if show_other else None
     return {
         "centre": shape.centre,
+        "moon_turn_deg": None if earth else _path(np.degrees(facing), 2),
         "days": np.round(times / 86400, 5).tolist(),
         "inertial": _path(positions),
         "rotating": _path(rotating),
@@ -446,8 +453,8 @@ def _cached(key: str, inclination_deg: float | None):
         shape = replace(shape, inclination_deg=inclination_deg)
     result = _explore_shape(key, shape)
     if key == "frozen":
-        # The same size and stretch over the Moon's poles, for comparison.
-        other = replace(shape, inclination_deg=85.0, argument_deg=45.0)
+        # The same size, stretch and tilt. Only the direction of the low point differs.
+        other = replace(shape, argument_deg=45.0)
         result["drift"] = drift_study(shape, 120.0) | {"ordinary": drift_study(other, 120.0)}
     else:
         result["drift"] = _secular_drift(shape) if key in ADJUSTABLE else None

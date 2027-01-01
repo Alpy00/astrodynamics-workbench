@@ -41,8 +41,10 @@ MOON_RADIUS_KM = 1737.4
 GUIDANCE_STEPS = 400
 SEARCH_DURATIONS_S = (240.0, 1500.0)
 SEARCH_RANGES_DEG = (2.0, 30.0)
-SEARCH_GRID = 24
-REFINEMENTS = 3
+SEARCH_GRID = 30
+SEARCH_CANDIDATES = 6
+REFINED_GRID = 14
+REFINEMENTS = 4
 POSITION_TOLERANCE_KM = 0.02
 VELOCITY_TOLERANCE_KM_S = 0.0005
 BIAS_SWEEP_M = (-5000, -3000, -2000, -1000, -500, -200, -100, -50, 0, 50, 100, 200, 500, 1000)
@@ -225,17 +227,23 @@ def _pdi_state(design):
 
 
 def _search(design):
-    """Cheapest (duration, range) whose braking reaches the gate within tolerance."""
+    """Cheapest (duration, range) whose braking reaches the gate within tolerance.
+
+    The cost has several shallow dips along the throttle limits. A coarse grid finds the
+    candidates, each is refined on its own and the lightest use of propellant wins.
+    """
     start = _pdi_state(design)
     # Ranges are measured from PDI in the direction of motion (counter-clockwise about +z).
-    low_t, high_t = SEARCH_DURATIONS_S
-    low_a, high_a = np.deg2rad(SEARCH_RANGES_DEG)
-    best = None
-    for _ in range(REFINEMENTS + 1):
-        grid_t, grid_a = np.meshgrid(
-            np.linspace(low_t, high_t, SEARCH_GRID), np.linspace(low_a, high_a, SEARCH_GRID)
-        )
-        durations, ranges = grid_t.ravel(), grid_a.ravel()
+    (low_t, high_t), (low_a, high_a) = SEARCH_DURATIONS_S, np.deg2rad(SEARCH_RANGES_DEG)
+
+    def best_on(boxes, count):
+        """Best (duration, range, mass) on a ``count`` by ``count`` grid in every box."""
+        grids = [
+            np.meshgrid(np.linspace(t0, t1, count), np.linspace(a0, a1, count))
+            for t0, t1, a0, a1 in boxes
+        ]
+        durations = np.concatenate([t.ravel() for t, _ in grids])
+        ranges = np.concatenate([a.ravel() for _, a in grids])
         flown = _braking(design, start, durations, np.pi + ranges)
         ok = (
             (flown["position_error_km"] < POSITION_TOLERANCE_KM)
@@ -243,19 +251,38 @@ def _search(design):
             & ~flown["impacted"]
             & (flown["m"] > design.dry_mass_kg)
         )
-        if not ok.any():
+        return durations, ranges, np.where(ok, flown["m"], -np.inf)
+
+    durations, ranges, mass = best_on([(low_t, high_t, low_a, high_a)], SEARCH_GRID)
+    step_t, step_a = (high_t - low_t) / SEARCH_GRID, (high_a - low_a) / SEARCH_GRID
+    candidates = []
+    for index in np.argsort(-mass):
+        if not np.isfinite(mass[index]) or len(candidates) == SEARCH_CANDIDATES:
             break
-        index = np.flatnonzero(ok)[np.argmax(flown["m"][ok])]
-        best = (durations[index], ranges[index], flown["m"][index])
-        span_t, span_a = (high_t - low_t) / SEARCH_GRID * 2, (high_a - low_a) / SEARCH_GRID * 2
-        low_t, high_t = max(30.0, best[0] - span_t), best[0] + span_t
-        low_a, high_a = max(1e-3, best[1] - span_a), best[1] + span_a
-    if best is None:
+        here = (durations[index], ranges[index], mass[index])
+        if all(
+            abs(here[0] - t) > 1.5 * step_t or abs(here[1] - a) > 1.5 * step_a
+            for t, a, _ in candidates
+        ):
+            candidates.append(here)
+    if not candidates:
         raise TransferNotFoundError(
             "No braking trajectory reaches the gate within the thrust limits. Raise the maximum "
             "thrust, lower the minimum throttle or start from a lower perilune."
         )
-    return best
+    for _ in range(REFINEMENTS):
+        boxes = [
+            (max(30.0, t - 2 * step_t), t + 2 * step_t, max(1e-3, a - 2 * step_a), a + 2 * step_a)
+            for t, a, _ in candidates
+        ]
+        durations, ranges, mass = best_on(boxes, REFINED_GRID)
+        for k, old in enumerate(candidates):
+            part = slice(k * REFINED_GRID**2, (k + 1) * REFINED_GRID**2)
+            top = part.start + int(np.argmax(mass[part]))
+            if mass[top] > old[2]:
+                candidates[k] = (durations[top], ranges[top], mass[top])
+        step_t, step_a = 4 * step_t / REFINED_GRID, 4 * step_a / REFINED_GRID
+    return max(candidates, key=lambda item: item[2])
 
 
 def _terminal(design, mass_kg, true_altitude_m):

@@ -50,7 +50,7 @@ const when = (iso: string) => `${new Date(iso).toLocaleString("en-GB", { day: "n
 const EncounterPlane = memo(function EncounterPlane({ data }: { data: Result }) {
   const [box, width] = useWidth<HTMLDivElement>();
   const height = Math.min(Math.max(width * 0.62, 300), 440);
-  const after = data.maneuver.chosen?.exact_miss_m;
+  const after = data.action_needed ? data.maneuver.chosen?.exact_miss_m : undefined;
   const points = [...data.covariance_ellipses_m[2], [0, 0], ...(after ? [after] : [])];
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
@@ -100,7 +100,7 @@ function Pass({ data }: { data: Result }) {
     <header><h2>{near ? "The moment they pass" : "The last lap before they pass"}</h2>
       {near && close.other_after_burn_km ? <Choice label="Plan" value={plan} onChange={setPlan} options={[["stay", "Do nothing"], ["push", "With the push"]]} /> : null}
       <Choice label="View" value={view} onChange={change} options={[["close", "Close up"], ["earth", "Around the Earth"]]} /></header>
-    {near ? <SpaceScene key="close" label="Both satellites and the clouds of places where they may be" frame={play.frame} tall unit="m" azimuth={-62} elevation={24} fit={reach}
+    {near ? <SpaceScene key="close" label="Both satellites and the clouds of places where they may be" frame={play.frame} tall azimuth={-62} elevation={24} fit={reach}
       tracks={[
         { name: "Where yours may be", points: close.own_cloud_km[2], color: PRIMARY, width: 1.3 }, ...close.own_cloud_km.filter((_, index) => index !== 2).map((ring) => ({ name: "Where yours may be", points: ring, color: PRIMARY, width: 0.8, legend: false })),
         ...close.other_cloud_km.map((ring, index) => ({ name: "Where the other may be", points: ring.map((point) => point.map((value, axis) => value + at[axis])), color: SECONDARY, width: index === 2 ? 1.3 : 0.8, legend: index === 2 })),
@@ -117,13 +117,13 @@ function Pass({ data }: { data: Result }) {
       markers={[{ name: "Where they pass", at: data.scene.primary_km[Math.max(0, minutes.findIndex((m) => m >= 0))], color: "#ffffff", shape: "ring" }]}
       fit={data.scene.primary_orbit_km}
       overlay={<Readout items={[["Until they pass", `${plain(-minutes[now])} min`], ["Distance", gap(apart)]]} />}
-      note={`Orbits are to scale. They meet at an angle of ${plain(data.crossing_angle_deg)}° and close in at ${format(data.relative_speed_km_s, 1)} km every second.`} />}
+      note={`Orbits are to scale. They meet at an angle of ${plain(data.crossing_angle_deg)}° and close in at ${format(data.relative_speed_km_s, 1)} km every second. Both are equally high in this example, so they also pass each other half a lap earlier. That pass is not judged here.`} />}
     <PlaybackBar play={play} name="pass" label={near ? `${steady(close.seconds[Math.min(now, close.seconds.length - 1)] * 1000, 0)} ms` : `${plain(minutes[Math.min(now, minutes.length - 1)])} min`} />
   </section>;
 }
 
 function Results({ data, values }: { data: Result; values: LabValues }) {
-  const plan = data.maneuver.chosen, lead = Number(values.lead);
+  const plan = data.action_needed ? data.maneuver.chosen : null, lead = Number(values.lead);
   const real = String(values.epoch).startsWith("2009-02-09") && Number(values.altitude) === 789;
   const charts = useMemo(() => ({
     burns: [
@@ -178,7 +178,7 @@ export function ConjunctionLab() {
       { name: "A close pass", values: {} },
       { name: "Comfortably far", values: { radial: 900, cross: 1500 } },
       { name: "Small debris, poorly known", values: { known2: "poor", radial: 300, cross: 500 } },
-      { name: "Only 2 hours’ warning", values: { i2: 127, raan2: 180, lead: 2 } },
+      { name: "Only 2 hours’ warning", values: { lead: 2 } },
       { name: "Real case: Iridium and Cosmos, 2009", values: { epoch: "2009-02-09T16:56", hours: 24, altitude: 789, i1: 86, raan1: 106, i2: 74, raan2: 0, radial: 100, cross: 575.4, known1: "own", known2: "own", r1: 100, t1: 1000, n1: 100, r2: 100, t2: 1000, n2: 100, hbr: 10 } },
     ]}
     groups={[

@@ -15,9 +15,9 @@ interface Flight {
   seconds_above_limit: number; returns_after_s: number | null;
   height_km: number[]; ground_km: number[]; speed_km_s: number[]; load_g: number[]; heating_w_cm2: number[];
 }
-interface Corridor { shallow_deg: number | null; steep_deg: number; width_deg: number; open: boolean }
+interface Corridor { shallow_deg: number | null; steep_deg: number; width_deg: number; open: boolean; /** What lies beyond the steep end. */ steep_edge: "load" | "skip" | "none" }
 interface Result extends LabResultBase {
-  times_s: number[]; flights: Flight[]; ballistic_kg_m2: number; corridor: Corridor; steered_corridor: Corridor; steered_lift: number;
+  times_s: number[]; flights: Flight[]; ballistic_kg_m2: number; corridor: Corridor; steered_corridor: Corridor; steered_lift: number; one_degree_steeper_km: number | null;
   scan: { angle_deg: number[]; peak_load_g: number[]; stays: boolean[]; peak_heating_w_cm2: number[]; total_heat_j_cm2: number[]; ground_distance_km: number[] };
   nose: { radius_m: number[]; touch_w_cm2: number[]; glow_w_cm2: number[]; total_w_cm2: number[] };
   entry_height_km: number; parachute_height_km: number; earth_radius_km: number;
@@ -100,7 +100,9 @@ function Meter({ label, value, most, peak, unit, digits, limit }: { label: strin
   </div>;
 }
 
-const between = (item: Corridor) => !item.open ? "No angle works" : item.shallow_deg === null ? `Up to ${plain(item.steep_deg, 1)}°` : `${plain(item.shallow_deg, 1)}° to ${plain(item.steep_deg, 1)}°`;
+const between = (item: Corridor) => !item.open ? "No angle works"
+  : item.steep_edge === "none" ? item.shallow_deg === null ? `Any angle up to ${plain(item.steep_deg)}°` : `${plain(item.shallow_deg, 1)}° or steeper`
+  : item.shallow_deg === null ? `Up to ${plain(item.steep_deg, 1)}°` : `${plain(item.shallow_deg, 1)}° to ${plain(item.steep_deg, 1)}°`;
 
 function Results({ data, values, before }: { data: Result; values: LabValues; before: Before<Result> | null }) {
   const { flights, corridor, scan, nose } = data, limit = Number(values.limit_g);
@@ -113,14 +115,17 @@ function Results({ data, values, before }: { data: Result; values: LabValues; be
   const byAngle = useMemo(() => [{ name: "Highest load", values: scan.peak_load_g.map((value, index) => scan.stays[index] ? value : null), slot: 2 as const }], [scan]);
   const limits = useMemo(() => [{ value: limit, label: `Your limit, ${plain(limit)} g` }], [limit]);
   const byNose = useMemo(() => [{ name: "Both together", values: nose.total_w_cm2, slot: 2 as const }, { name: "Hot air touching it", values: nose.touch_w_cm2, slot: 1 as const, dashed: true }, { name: "Glow of the air", values: nose.glow_w_cm2, slot: 3 as const, dashed: true }], [nose]);
+  const title = !corridor.open ? `No entry angle keeps the load below ${plain(limit)} g`
+    : corridor.steep_edge === "none" ? corridor.shallow_deg === null ? `Every angle up to ${plain(corridor.steep_deg)}° keeps the load below ${plain(limit)} g` : `Come in at ${plain(corridor.shallow_deg, 1)}° or steeper`
+    : corridor.shallow_deg === null ? `Come in at ${plain(corridor.steep_deg, 1)}° or less` : `Come in between ${plain(corridor.shallow_deg, 1)}° and ${plain(corridor.steep_deg, 1)}°`;
   const skipped = flights.filter((flight) => flight.outcome === "out");
   const text = <>
     {skipped.length ? <>At {plain(skipped[skipped.length - 1].angle_deg, 2)}° the capsule skips off the air like a stone off water{skipped[skipped.length - 1].returns_after_s ? <> and comes back only {wait(skipped[skipped.length - 1].returns_after_s!)} later</> : <> and never comes back</>}. </> : <>The shallow flight takes {plain(shallow.total_heat_j_cm2 / steep.total_heat_j_cm2, 1)} times as much heat in total as the steep one, but the load stays at {plain(shallow.peak_load_g, 1)} g. </>}
     At {plain(steep.angle_deg, 2)}° everyone on board weighs {plain(steep.peak_load_g)} times as much as usual{steep.peak_load_g > limit ? <>, which is above your limit of {plain(limit)} g</> : null}.
   </>;
   return <>
-    <Takeaway tone={corridor.open ? "good" : "warn"} title={!corridor.open ? `No entry angle keeps the load below ${plain(limit)} g` : corridor.shallow_deg === null ? `Come in at ${plain(corridor.steep_deg, 1)}° or less` : `Come in between ${plain(corridor.shallow_deg, 1)}° and ${plain(corridor.steep_deg, 1)}°`}>
-      {text}{corridor.shallow_deg !== null && Number(values.lift_to_drag) < 0.3 ? <> A capsule that can steer like Apollo could use {data.steered_corridor.open ? <>{between(data.steered_corridor)}</> : "no angle either"}.</> : null}
+    <Takeaway tone={corridor.open ? "good" : "warn"} title={title}>
+      {text}{corridor.steep_edge === "skip" ? <> Steeper than {plain(corridor.steep_deg, 1)}°, its own lift throws it out of the air again.</> : corridor.steep_edge === "none" ? <> Angles above {plain(corridor.steep_deg)}° were not tried.</> : null}{corridor.shallow_deg !== null && Number(values.lift_to_drag) < 0.3 ? <> A capsule that can steer like Apollo could use {data.steered_corridor.open ? <>{between(data.steered_corridor)}</> : "no angle either"}.</> : null}
     </Takeaway>
     {before ? <Compare changes={before.changes} rows={[
       { label: "Highest load, middle flight", was: before.result.flights[1].peak_load_g, now: middle.peak_load_g, show: (value) => `${plain(value, 1)} g`, more: "worse" },
@@ -129,10 +134,11 @@ function Results({ data, values, before }: { data: Result; values: LabValues; be
     ]} /> : null}
     <Descent data={data} limit={limit} />
     <Stats items={[
-      { label: "Safe entry angles", value: between(corridor), note: corridor.shallow_deg === null ? "It cannot skip out: it is slower than an orbit" : `Only ${plain(corridor.width_deg, 1)}° wide` },
+      { label: "Safe entry angles", value: between(corridor), note: !corridor.open ? "Each one skips out or brakes too hard" : scan.stays.every(Boolean) ? "No angle makes it skip back into space" : corridor.shallow_deg === null ? "Even the flattest angle works" : corridor.steep_edge === "none" ? `Nothing above ${plain(corridor.steep_deg)}° was tried` : `Only ${plain(corridor.width_deg, 1)}° wide` },
       { label: "With steering", value: between(data.steered_corridor), note: `Lift of ${data.steered_lift} times the drag, up or down as needed` },
       { label: "Skin of the nose", value: plain(middle.skin_temperature_k - 273.15, 0), unit: "°C", note: `Middle flight, if the heat shield only glowed` },
-      { label: "Missing the angle by 1°", value: plain(Math.abs(landing(scan, middle.angle_deg + 1) - landing(scan, middle.angle_deg))), unit: "km", note: "Shorter flight when it comes in 1° steeper" },
+      { label: "Missing the angle by 1°", value: data.one_degree_steeper_km === null ? "—" : plain(Math.abs(data.one_degree_steeper_km), Math.abs(data.one_degree_steeper_km) < 20 ? 1 : 0), unit: data.one_degree_steeper_km === null ? undefined : "km",
+        note: data.one_degree_steeper_km === null ? "One of the two flights does not come down" : `${data.one_degree_steeper_km < 0 ? "Longer" : "Shorter"} middle flight when it comes in 1° steeper` },
     ]} />
     <div className="chart-pair">
       <ChartPanel title="What the crew feels" note="1 g is your normal weight. The air is so thin at first that nothing happens for a while, and then the braking comes all at once.">
@@ -149,12 +155,6 @@ function Results({ data, values, before }: { data: Result; values: LabValues; be
       </ChartPanel>
     </div>
   </>;
-}
-/** Where the flight ends, read from the scan of angles. */
-function landing(scan: Result["scan"], angle: number) {
-  const next = Math.max(1, scan.angle_deg.findIndex((value) => value >= angle)), [a, b] = [scan.angle_deg[next - 1], scan.angle_deg[next]];
-  const share = Math.min(1, Math.max(0, (angle - a) / (b - a)));
-  return scan.ground_distance_km[next - 1] + share * (scan.ground_distance_km[next] - scan.ground_distance_km[next - 1]);
 }
 
 const payload = (v: LabValues) => ({

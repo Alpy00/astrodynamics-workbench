@@ -3,6 +3,8 @@
 Up to 86 km the U.S. Standard Atmosphere 1976 is computed from its definition: seven layers in
 which the temperature changes linearly with geopotential height, in hydrostatic balance. From 86
 to 150 km the logarithm of the published density is interpolated between the table heights below.
+That table, by Public Domain Aeronautical Software, is itself interpolated between a few heights
+of the standard. Its own pressure, temperature and molar mass give densities up to 1% away.
 Above 150 km there is no air here. Satellites that stay up for years use the table of
 ``orbit_lifetime`` instead, which starts where this one stops to matter.
 
@@ -21,7 +23,8 @@ LAYER_BASE_KM = np.array([0.0, 11, 20, 32, 47, 51, 71])  # geopotential
 LAYER_SLOPE_K_KM = np.array([-6.5, 0, 1.0, 2.8, 0, -2.8, -2.0])
 TOP_OF_LAYERS_KM = 86.0  # geometric
 TOP_OF_AIR_KM = 150.0
-# U.S. Standard Atmosphere 1976 above the layers: geometric height km, density kg/m³.
+# U.S. Standard Atmosphere 1976 above the layers, from pdas.com/bigtables.html:
+# geometric height km, density kg/m³.
 HIGH_KM = np.array([86.0, 90, 95, 100, 105, 110, 115, 120, 130, 140, 150])
 HIGH_DENSITY = np.array(
     [6.955e-6, 3.4400e-6, 1.3873e-6, 5.6044e-7, 2.3325e-7, 9.6734e-8, 4.2794e-8, 2.2199e-8,

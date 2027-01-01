@@ -188,38 +188,42 @@ def _plan(design: LifetimeDesign):
     )
     limit, rule_name = RULES[design.rule]
     compliant = years is not None and years <= limit
-    disposal = None
+    disposal = direct_deorbit = None
     if not compliant:
 
         def excess(perigee):
             life, _ = decay(perigee, design.apogee_altitude_km, beta, factor, max_years=limit * 4)
             return (life if life is not None else limit * 4) - limit
 
-        low = REENTRY_PERIGEE_KM + 1
-        target = brentq(excess, low, design.perigee_altitude_km, xtol=0.05)
-        target = max(low, target - 0.05)  # stay on the compliant side of the root
-        new_years, new_history = decay(target, design.apogee_altitude_km, beta, factor, samples=201)
-        dv = apogee_burn(design.perigee_altitude_km, design.apogee_altitude_km, target)
-        direct = apogee_burn(design.perigee_altitude_km, design.apogee_altitude_km, 50.0)
         g0 = STANDARD_GRAVITY / 1000
 
         def propellant(delta_v):
             return design.mass_kg * (1 - np.exp(-delta_v / (design.isp_s * g0)))
 
-        disposal = {
-            "target_perigee_km": round(target, 2),
-            "delta_v_m_s": round(dv * 1000, 3),
-            "propellant_kg": round(float(propellant(dv)), 4),
-            "lifetime_years": _years_or_none(new_years),
-            "history": {key: _round(value, 4) for key, value in new_history.items()},
-            "direct_deorbit_delta_v_m_s": round(direct * 1000, 2),
-            "direct_deorbit_propellant_kg": round(float(propellant(direct)), 3),
+        direct = apogee_burn(design.perigee_altitude_km, design.apogee_altitude_km, 50.0)
+        direct_deorbit = {
+            "delta_v_m_s": round(direct * 1000, 2),
+            "propellant_kg": round(float(propellant(direct)), 3),
         }
+        low = REENTRY_PERIGEE_KM + 1
+        # A heavy, compact object on a long orbit outlasts the rule even from the lowest perigee.
+        if low < design.perigee_altitude_km and excess(low) < 0:
+            target = brentq(excess, low, design.perigee_altitude_km, xtol=0.05)
+            target = max(low, target - 0.05)  # stay on the compliant side of the root
+            new_years, new_history = decay(
+                target, design.apogee_altitude_km, beta, factor, samples=201
+            )
+            dv = apogee_burn(design.perigee_altitude_km, design.apogee_altitude_km, target)
+            disposal = {
+                "target_perigee_km": round(target, 2),
+                "delta_v_m_s": round(dv * 1000, 3),
+                "propellant_kg": round(float(propellant(dv)), 4),
+                "lifetime_years": _years_or_none(new_years),
+                "history": {key: _round(value, 4) for key, value in new_history.items()},
+            }
     curves = {}
-    for name, scale in ACTIVITY.items():
-        lifetimes = [
-            decay(h, h, beta, factor * scale / ACTIVITY["mean"])[0] for h in CURVE_ALTITUDES_KM
-        ]
+    for name, scale in ACTIVITY.items():  # fixed levels, whatever level the design uses
+        lifetimes = [decay(h, h, beta, scale)[0] for h in CURVE_ALTITUDES_KM]
         curves[name] = [_years_or_none(v) for v in lifetimes]
     reentry_utc = None
     if years is not None:
@@ -244,9 +248,10 @@ def _plan(design: LifetimeDesign):
             for limit_years, name in RULES.values()
         ],
         "disposal": disposal,
+        "direct_deorbit": direct_deorbit,
         "curve": {
             "altitude_km": CURVE_ALTITUDES_KM.tolist(),
-            "factors": {name: scale * factor for name, scale in ACTIVITY.items()},
+            "factors": dict(ACTIVITY),
             "lifetime_years": curves,
         },
         "density_profile": {

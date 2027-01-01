@@ -212,7 +212,7 @@ const MODULES: Record<string, GuideStep[]> = {
     { title: "Take the challenge", text: "“Land near Shackleton” lets you choose the day and the side, and asks you to keep the Earth in view.", target: ".challenge-offer, .challenge" },
   ],
   "/tools/sun-earth-moon": [
-    { title: "See this moment", text: "The clock shows the present time in UTC. Everything on the page belongs to it.", target: ".sky-time" },
+    { title: "See this moment", text: "The large clock shows your local time, with UTC below it. Everything on the page belongs to that moment.", target: ".sky-time" },
     { title: "Travel in time", text: "Step back or forward, or choose a playback speed. “Now” brings you back.", target: ".sky-buttons" },
     { title: "Go to any date", text: "Type a day between 1972 and 2099, for example your birthday, and press “Show”.", target: ".sky-date" },
     { title: "Change the view", text: "Look at the Earth, at the Moon’s path, at the way around the Sun, or at the Moon as it looks from the Earth.", target: ".stage .choice" },

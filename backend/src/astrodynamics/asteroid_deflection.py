@@ -208,7 +208,7 @@ def _fall_time_s(radius_km: float, closest_km: float, speed_km_s: float) -> floa
 def _passage(b_vector, delay_s, v_infinity, hours, samples=401) -> dict:
     """Path around the Earth. Zero is when a straight path would be in the middle of the Earth.
 
-    Gravity speeds the asteroid up on its last ``FAR_KM``, so it hits a little before zero.
+    Gravity speeds the asteroid up on its last million kilometres, so it hits a little before zero.
     """
     speed = float(np.linalg.norm(v_infinity))
     b = max(float(np.linalg.norm(b_vector)), 1.0)  # a head-on path is drawn 1 km off centre
@@ -216,7 +216,8 @@ def _passage(b_vector, delay_s, v_infinity, hours, samples=401) -> dict:
         b_vector = target_axes(v_infinity)[1]
     closest = float(periapsis_from_b(b, speed, EARTH_MU))
     _, p, q, _ = approach_basis(v_infinity, b_vector, closest, EARTH_MU)
-    early = float(np.sqrt(FAR_KM**2 - b**2) / speed) - _fall_time_s(FAR_KM, closest, speed)
+    far = max(FAR_KM, 2 * b)  # a large push can move the path farther out than that
+    early = float(np.sqrt(far**2 - b**2) / speed) - _fall_time_s(far, closest, speed)
     clock = np.linspace(-hours, hours, samples) * 3600
     since = clock - delay_s + early
     hit = None

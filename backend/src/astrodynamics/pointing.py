@@ -181,8 +181,32 @@ def plan_turn(design: PointingDesign, start_s: float, start: float, end: float) 
 
 
 def settling_s(design: PointingDesign) -> float:
-    """Time the plan leaves for the last shaking to fade: three time constants."""
-    return 3 / (min(design.damping, 1.0) * 2 * pi * design.strength_hz)
+    """Time the plan leaves for the last shaking to fade: three time constants.
+
+    With a damping above 1 nothing shakes, but the slower of the two motions creeps back.
+    """
+    ratio = design.damping
+    slowest = ratio if ratio <= 1 else ratio - sqrt(ratio**2 - 1)
+    return 3 / (slowest * 2 * pi * design.strength_hz)
+
+
+def wheels_full_s(design: PointingDesign) -> float | None:
+    """Time until the steady outside torque has filled one of the wheels, without turns.
+
+    The body turns once per lap about y. So the momentum of the x and z wheels changes places
+    between them and the torque on those axes cancels over a lap. Only the y wheel keeps filling.
+    """
+    push, full = design.outside_torque_nm / sqrt(3), design.wheel_momentum_nms
+    if push <= 0:
+        return None
+    swing = push / design.lap_rate
+    start = design.wheel_fill_percent / 100 * full + swing
+    angle = np.linspace(0, 2 * pi, 3601)
+    x = -swing + start * np.cos(angle) + swing * np.sin(angle)
+    z = swing + start * np.sin(angle) - swing * np.cos(angle)
+    over = np.flatnonzero(np.maximum(np.abs(x), np.abs(z)) >= full)
+    first = angle[over[0]] / design.lap_rate if len(over) else float("inf")
+    return float(min(first, full / push))
 
 
 def make_plan(design: PointingDesign) -> tuple[list[dict], list[Turn]]:
@@ -435,8 +459,7 @@ def analyze_pointing(design: PointingDesign) -> dict:
         radians(design.turn_deg),
         max(design.interval_s - PICTURE_S - settle, 0.1),
     )
-    room = design.wheel_momentum_nms * (1 - design.wheel_fill_percent / 100)
-    steady = design.outside_torque_nm / sqrt(3)
+    full_s = wheels_full_s(design)
     fill = np.abs(flight["wheels"]).max(axis=1) / design.wheel_momentum_nms * 100
     taken = [item for item in pictures if item["state"] == "taken"]
     return {
@@ -458,7 +481,7 @@ def analyze_pointing(design: PointingDesign) -> dict:
             "momentum_needed_nms": round(
                 need_momentum / USED_SHARE / (1 - design.wheel_fill_percent / 100), 4
             ),
-            "wheels_full_h": round(room / steady / 3600, 2) if steady > 0 else None,
+            "wheels_full_h": None if full_s is None else round(full_s / 3600, 2),
         },
         "inertia_kg_m2": [round(value, 3) for value in inertia],
         "flight": {

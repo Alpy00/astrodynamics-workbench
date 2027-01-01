@@ -111,7 +111,7 @@ function Results({ data }: { data: Result }) {
             movers={[{ name: "Lander", points: d.position_km, color: DESCENT, ship: true, label: false }]}
             fit={data.scene.orbit_km}
             overlay={<Readout items={[["Time", `${steady(d.time_s[now] / 60, 1)} min`], ["Altitude", `${steady(d.altitude_km[now], 2)} km`], ["Throttle", `${steady(d.throttle[now] * 100, 0)} %`]]} />}
-            note="Seen from above the orbit plane. The descent hugs the surface: 15 km is under 1% of the Moon’s radius." />}
+            note="Seen from above the orbit plane. The descent hugs the surface: 15 km is under 1% of the Moon’s radius. The craters are not in their real places." />}
       {view === "profile" ? <div className="stage-readout"><Readout items={[["Time", `${steady(d.time_s[now] / 60, 1)} min`], ["Altitude", `${steady(d.altitude_km[now], 2)} km`], ["Speed", `${steady(Math.hypot(d.horizontal_speed_m_s[now], d.vertical_speed_m_s[now]), 0)} m/s`], ["Throttle", `${steady(d.throttle[now] * 100, 0)} %`], ["Mass", `${steady(d.mass_kg[now], 0)} kg`]]} /></div> : null}
       <PlaybackBar play={play} name="descent" label={`${steady(d.time_s[now] / 60, 1)} of ${steady(data.braking.duration_s / 60, 1)} min of braking`} />
     </section>

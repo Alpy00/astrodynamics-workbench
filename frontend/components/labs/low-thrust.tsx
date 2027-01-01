@@ -30,7 +30,7 @@ function Results({ data, initial }: { data: Result; initial: number }) {
   const level = data.throttle[now];
   return <>
     <Takeaway tone="good" title={`${format(data.propellant_kg, 0)} kg of propellant delivers ${format(data.final_mass_kg, 0)} kg to Mars`}>
-      The engine runs for the equivalent of {format(data.thrusting_days, 0)} full-power days and coasts the rest of the way. It arrives on {day(data.arrival_date)} moving with Mars, so no separate braking burn is needed to match its orbit around the Sun.
+      The engine runs for the equivalent of {format(data.thrusting_days, 0)} days at full power. For part of the way it only coasts. It arrives on {day(data.arrival_date)} moving with Mars, so no separate braking burn is needed to match its orbit around the Sun.
     </Takeaway>
     <section className="stage">
       <header><h2>Thrust and coast arcs</h2></header>
@@ -45,7 +45,7 @@ function Results({ data, initial }: { data: Result; initial: number }) {
     <Stats items={[
       { label: "Propellant", value: format(data.propellant_kg, 1), unit: "kg", note: `${format(data.propellant_kg / initial * 100, 1)}% of launch mass` },
       { label: "Engine Δv", value: format(data.thrust_delta_v_km_s, 2), unit: "km/s" },
-      { label: "Engine on", value: format(data.thrusting_days, 0), unit: "days", note: `${format(data.thrusting_days / total * 100, 0)}% of the flight` },
+      { label: "Engine time at full power", value: format(data.thrusting_days, 0), unit: "days", note: `${format(data.thrusting_days / total * 100, 0)}% of the flight. At part power it runs longer.` },
       { label: "Launch speed used", value: format(data.departure_v_inf_km_s, 2), unit: "km/s", note: "Relative to Earth, after escape" },
     ]} />
     <div className="chart-pair">

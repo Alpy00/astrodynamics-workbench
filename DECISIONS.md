@@ -1,5 +1,30 @@
 # Architecture decision log
 
+## 2027-01-01 — A review of every calculation, and what it changed
+
+All code, formulas and texts were read again, and the results were compared with separate calculations. 101 points were found and
+corrected. These change a convention or a structure:
+
+- **Best answers are searched from several places.** The Venus route, the lunar landing and the launch used to improve one starting
+  point and could stop in a side valley. They now improve several that lie apart. The Venus dates and costs changed.
+- **Apollo 11** now brakes before its lowest point over the Moon, as in 1969. The injection speed changes by 1.0 m/s instead of 4.9.
+- **Collision probability** is summed in strips, each of them exact. The old rings gave wrong numbers when the position errors were
+  much smaller than the satellites.
+- **A launch has four endings:** orbit, low orbit, falls back, crashed. A lowest point between 100 km and the safe height goes round
+  at least once, so it is no crash.
+- **Entry angles** name what lies beyond the steep end: too much load, a skip, or nothing that was tried.
+- **The three curves of solar activity** are fixed levels. They no longer grow with the level that the reader chose.
+- **Trials that lose the orbit** do not enter the average cost of station keeping.
+- **The near side of the Moon faces the Earth** in every drawing, also where the Earth stands on the left.
+- **Waiting below a station costs fuel.** Behind it, waiting is free.
+- **The air table above 86 km stays.** It agrees with the gas law within 1%. No independent original table could be read, and the
+  effect on an entry is too small to see.
+- **Every error gets an answer that the page can show.** An unexpected one is logged and answered with 500 and a sentence. Numbers that
+  are not finite or far too large get 422.
+- **One visitor may have six calculations waiting,** and calculations that run together share the time they are charged.
+- **Ready examples are tested.** `frontend/scripts/page-requests.cjs` collects the request of every example, they are stored in
+  `backend/tests/data/page_requests.json`, and a test sends them all. One broken example had gone unnoticed.
+
 ## 2026-12-27 — Formulas are drawn as mathematics
 
 - **Why:** Formulas typed as text, such as `√(μ(2/r − 1/a))`, are hard to read. Fractions, roots and vectors need their usual

@@ -27,9 +27,11 @@ export function readPlace(input: string): Spot | string {
   if ([numbers[1], numbers[2], numbers[parts + 1], numbers[parts + 2]].some((value, index) => parts > 1 + index % 2 && (value < 0 || value >= 60))) return "Minutes and seconds go from 0 to 59.";
   let [latitude, longitude] = [first, second];
   if (letters.length) {
+    // "-33.87 S" means the south once, not twice.
+    const signed = (value: number, sign: number) => value < 0 ? value : value * sign;
     const [a, b] = letters.map((letter) => LETTERS[letter]);
     if (a[0] === b[0]) return "One number must be north or south, the other east or west.";
-    [latitude, longitude] = a[0] === "latitude" ? [first * a[1], second * b[1]] : [second * b[1], first * a[1]];
+    [latitude, longitude] = a[0] === "latitude" ? [signed(first, a[1]), signed(second, b[1])] : [signed(second, b[1]), signed(first, a[1])];
   }
   if (Math.abs(latitude) > 90) return Math.abs(longitude) <= 90 ? "Latitude comes first. It goes from −90 to 90." : "Latitude goes from −90 to 90.";
   if (Math.abs(longitude) > 180) return "Longitude goes from −180 to 180.";

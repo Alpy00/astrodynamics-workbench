@@ -112,9 +112,16 @@ def _oriented_angle(first: Vector, second: Vector, normal: Vector) -> float:
     return _normalize_angle(atan2(float(sine), float(cosine)))
 
 
-def _orbit_type(eccentricity: float) -> OrbitType:
+def _orbit_type(eccentricity: float, energy_ratio: float) -> OrbitType:
+    """Name the conic. ``energy_ratio`` is specific energy times radius over mu.
+
+    An almost radial state has an eccentricity next to one whatever its energy is, so only the
+    energy can tell a parabola from a very thin ellipse or hyperbola.
+    """
     if eccentricity < ECCENTRICITY_TOLERANCE:
         return "circular"
+    if abs(eccentricity - 1.0) <= PARABOLIC_TOLERANCE and abs(energy_ratio) > PARABOLIC_TOLERANCE:
+        return "elliptic" if energy_ratio < 0 else "hyperbolic"
     if eccentricity < 1.0 - PARABOLIC_TOLERANCE:
         return "elliptic"
     if eccentricity > 1.0 + PARABOLIC_TOLERANCE:
@@ -135,13 +142,13 @@ def _build_elements(
     angular_momentum: Vector,
     eccentricity_vector: Vector,
     mu_km3_s2: float,
+    orbit_type: OrbitType,
     singularity_convention: str,
 ) -> ClassicalElements:
-    conic_type = _orbit_type(eccentricity)
     periapsis = semi_latus_rectum_km / (1.0 + eccentricity)
     apoapsis = (
-        semi_latus_rectum_km / (1.0 - eccentricity)
-        if conic_type in {"circular", "elliptic"}
+        semi_major_axis_km * (1.0 + eccentricity)
+        if semi_major_axis_km is not None and orbit_type in {"circular", "elliptic"}
         else None
     )
     period = (
@@ -168,7 +175,7 @@ def _build_elements(
         periapsis_radius_km=periapsis,
         apoapsis_radius_km=apoapsis,
         orbital_period_s=period,
-        orbit_type=conic_type,
+        orbit_type=orbit_type,
         singularity_convention=singularity_convention,
     )
 
@@ -211,9 +218,8 @@ def cartesian_state_to_elements(
     eccentricity = float(np.linalg.norm(eccentricity_vector))
     energy = speed_squared / 2.0 - mu_km3_s2 / radius
     semi_latus_rectum = angular_momentum_norm**2 / mu_km3_s2
-    semi_major_axis = (
-        None if _orbit_type(eccentricity) == "parabolic" else -mu_km3_s2 / (2 * energy)
-    )
+    orbit_type = _orbit_type(eccentricity, energy * radius / mu_km3_s2)
+    semi_major_axis = None if orbit_type == "parabolic" else -mu_km3_s2 / (2 * energy)
 
     inclination = atan2(node_norm, float(angular_momentum[2]))
     is_equatorial = node_norm / angular_momentum_norm < ANGLE_TOLERANCE
@@ -262,6 +268,7 @@ def cartesian_state_to_elements(
         angular_momentum=angular_momentum,
         eccentricity_vector=eccentricity_vector,
         mu_km3_s2=mu_km3_s2,
+        orbit_type=orbit_type,
         singularity_convention=convention,
     )
 
@@ -387,16 +394,18 @@ def classical_elements_degrees_to_analysis(
     )
 
 
-def _sample_true_anomalies(eccentricity: float, samples: int) -> tuple[Vector, bool]:
+def _sample_true_anomalies(elements: ClassicalElements, samples: int) -> tuple[Vector, bool]:
     count = max(60, min(samples, 721))
-    conic_type = _orbit_type(eccentricity)
-    if conic_type in {"circular", "elliptic"}:
+    if elements.orbit_type in {"circular", "elliptic"}:
         return np.linspace(0.0, 2 * pi, count), True
-    if conic_type == "hyperbolic":
-        asymptote = acos(-1.0 / eccentricity)
-        limit = max(0.2, asymptote - 0.04)
-        return np.linspace(-limit, limit, count), False
-    return np.linspace(-2.6, 2.6, count), False
+    # The drawn arc always reaches the state itself, however far out it is.
+    state = abs(_normalize_angle(elements.true_anomaly_rad + pi) - pi)
+    if elements.orbit_type == "hyperbolic":
+        asymptote = _safe_acos(-1.0 / elements.eccentricity)
+        limit = max(0.2, asymptote - 0.04, state)
+    else:
+        limit = max(2.6, state)
+    return np.linspace(-limit, limit, count), False
 
 
 def sample_osculating_orbit(
@@ -406,11 +415,11 @@ def sample_osculating_orbit(
 ) -> OrbitSample:
     """Sample the osculating conic in its inertial frame for plotting.
 
-    Closed conics cover 0..2pi. Hyperbolic samples stop just inside their
-    asymptotes; parabolic samples use a finite representative true-anomaly span.
+    Closed conics cover 0..2pi. Open conics stop inside their asymptotes and always reach the
+    true anomaly of the state.
     """
 
-    anomalies, closed = _sample_true_anomalies(elements.eccentricity, samples)
+    anomalies, closed = _sample_true_anomalies(elements, samples)
     rotation = _perifocal_to_inertial_matrix(
         elements.inclination_rad,
         elements.raan_rad,
@@ -448,7 +457,8 @@ def analyze_cartesian_state(
     )
     assumptions = [
         "Osculating two-body conic at the supplied instant.",
-        "Parabolic classification uses |e - 1| <= 1e-8; circular uses e < 1e-10.",
+        f"Parabolic classification uses |e - 1| <= {PARABOLIC_TOLERANCE:.0e} together with an "
+        f"energy next to zero; circular uses e < {ECCENTRICITY_TOLERANCE:.0e}.",
         "Position and velocity share one central-body-centered inertial Cartesian frame.",
         "No perturbations, body shape, atmosphere, or finite-duration forces are included.",
     ]

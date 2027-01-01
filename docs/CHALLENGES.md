@@ -44,11 +44,11 @@ On `/tools/landing-simulator?challenge`, with `POST /api/v1/landing-simulator/sh
 - **Fixed:** the site at 89.5° south, 137° west, and the start from orbit, 446 km away and 15 km up. The autopilot may fly
   until 500 m above the ground.
 - **Goal:** a safe touchdown within 500 m of the goal, no second without a view of the Earth, and the last 500 m by hand.
-- **The view of the Earth:** the centre of the Earth must stand at least 1° above the horizon, so that its whole disc is in
-  view. The horizon drops by `arccos(R / (R + h))`, 7.5° at 15 km. The Earth comes from the same ephemeris and the same
+- **The view of the Earth:** the centre of the Earth must stand at least 1° above the horizon, so that practically its whole
+  disc is in view. The horizon drops by `arccos(R / (R + h))`, 7.5° at 15 km. The Earth comes from the same ephemeris and the same
   Moon-fixed frame as in Sun, Earth and Moon. At the site it agrees with the Lunar landing module to 0.001°.
-- **Why it works:** in the four weeks from 1 January 2027 the Earth is high enough at the site from about day 12 to
-  day 23, 38% of the time. From the near side it is in view for the whole descent on these days. From the far side the Moon
+- **Why it works:** in the four weeks from 1 January 2027 the Earth is high enough at the site from the evening
+  of 11 January to the evening of 22 January, 39% of the time. From the near side it is in view for the whole descent on these days. From the far side the Moon
   itself hides it at the start, on every day.
 - **It can be flown:** a pilot with simple rules, coarse controls and two decisions per second lands the robot lander within
   the limits. In trials outside the test suite, pilots with half a second to a second of delay came down 35 to 170 m from the
@@ -67,9 +67,10 @@ On `/tools/rendezvous?challenge`, with `challenge: true` in `POST /api/v1/rendez
 - **One clock:** the flight comes from the Docking calculation and the battery from `store.py`, both from the start of the
   chase. The shadow uses the position of the station at every step. After docking the ship feeds the station with 9 kW.
 - **Why it works:** a lower orbit catches up sooner but costs more fuel. Starting 20 km below leaves the battery empty, 100 km
-  below burns too much. Between 56 and 73 km only 64 to 67 km meet everything, from behind and from below. At 62 km battery
+  below burns too much. Between 56 and 73 km only 64 to 67 km meet everything from behind, and 64 to
+  66 km from below, where waiting at the last stop costs fuel too. At 62 km battery
   and fuel are fine, but the ship arrives in the dark.
-- **One answer:** 65 km below with the last stop at 500 m. 12% of the battery is left, and the flight takes 163 kg of fuel.
+- **One answer:** 65 km below, from behind, with the last stop at 500 m. 12% of the battery is left, and the flight takes 163 kg of fuel.
 
 ## Limits
 

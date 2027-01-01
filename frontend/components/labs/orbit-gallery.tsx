@@ -7,7 +7,7 @@ import { OrbitFigure } from "@/components/figure";
 import { ChartPanel, Choice, plain, Readout, Stats, type LabResultBase, type Stat } from "@/components/lab";
 import { LineChart } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
-import { sampleAt, SpaceScene, type SceneMarker, type SceneMover } from "@/components/space-scene";
+import { EARTH_AT_MINUS_X, sampleAt, SpaceScene, type SceneMarker, type SceneMover } from "@/components/space-scene";
 import { SurfaceMap } from "@/components/surface-map";
 import { calculate } from "@/lib/api";
 import { FIGURES } from "@/lib/figures";
@@ -18,8 +18,10 @@ interface Tide { days: number[]; eccentricity: number[]; argument_deg: number[];
 interface Result extends LabResultBase {
   orbit: string; centre: "earth" | "moon"; days: number[]; inertial: number[][]; rotating: number[][];
   other_body: { name: string; inertial: number[][]; rotating: number[] } | null;
+  /** Direction of the Moon's near side in the fixed view, for every sample. */
+  moon_turn_deg: number[] | null;
   ground: { latitude_deg: number[]; longitude_deg: number[] } | null;
-  facts: Record<"period_days" | "lowest_altitude_km" | "highest_altitude_km" | "slowest_km_s" | "fastest_km_s", number> & Record<"closest_to_moon_km" | "inclination_deg" | "eccentricity" | "node_drift_deg_day" | "perigee_drift_deg_day" | "error_growth", number | null>;
+  facts: Record<"lowest_altitude_km" | "highest_altitude_km" | "slowest_km_s" | "fastest_km_s", number> & Record<"period_days" | "closest_to_moon_km" | "inclination_deg" | "eccentricity" | "node_drift_deg_day" | "perigee_drift_deg_day" | "error_growth", number | null>;
   drift: Secular | (Tide & { ordinary: Tide }) | null;
   model: string; reference_inclination_deg: number | null;
 }
@@ -39,7 +41,8 @@ function OrbitView({ data, card }: { data: Result; card: OrbitCard }) {
   const [view, setView] = useState(card.view);
   const play = usePlayback(data.days.length, { seconds: 16, loop: true });
   const index = play.index;
-  const three = data.facts.error_growth !== null;
+  // Only orbits around one world have a tilt. The others belong to the Earth and the Moon together.
+  const three = data.facts.inclination_deg === null;
   const moonCentred = data.centre === "moon";
   const points = data[view];
   const scene = useMemo(() => {
@@ -63,21 +66,25 @@ function OrbitView({ data, card }: { data: Result; card: OrbitCard }) {
   const now = sampleAt(points, play.frame);
   const height = Math.hypot(...now) - BODIES[data.centre].radius;
   const turning = three || (data.other_body && !moonCentred) ? "Turning with the Moon" : moonCentred ? "Turning with the Earth–Moon line" : "From the turning ground";
-  const { facts } = data;
+  const { facts } = data, lasts = data.days.at(-1)!;
+  // The Earth's turning is drawn for short flights only. During a month it would flicker.
+  const angle = (view === "rotating" ? 0 : data.moon_turn_deg ? data.moon_turn_deg[index] : lasts < 1.1 ? 360.9856 * data.days[index] : 0) * Math.PI / 180;
+  const rotation = moonCentred && view === "rotating" ? EARTH_AT_MINUS_X : [Math.cos(angle), -Math.sin(angle), 0, Math.sin(angle), Math.cos(angle), 0, 0, 0, 1];
   const stats: Stat[] = [
-    { label: "One lap", value: duration(facts.period_days) },
-    { label: "Lowest height", value: plain(facts.lowest_altitude_km, 0), unit: "km", note: `Fastest there: ${plain(facts.fastest_km_s, 2)} km/s` },
-    { label: "Highest height", value: plain(facts.highest_altitude_km, 0), unit: "km", note: `Slowest there: ${plain(facts.slowest_km_s, 2)} km/s` },
+    facts.period_days === null ? { label: "One lap", value: "—", note: `It never closes exactly. Shown: ${duration(lasts)}` } : { label: "One lap", value: duration(facts.period_days) },
+    { label: "Lowest height", value: plain(facts.lowest_altitude_km, 0), unit: "km", note: `${three ? "Fastest on the way" : "Fastest there"}: ${plain(facts.fastest_km_s, 2)} km/s` },
+    { label: "Highest height", value: plain(facts.highest_altitude_km, 0), unit: "km", note: `${three ? "Slowest on the way" : "Slowest there"}: ${plain(facts.slowest_km_s, 2)} km/s` },
     facts.error_growth !== null
       ? { label: "Error growth per lap", value: plain(facts.error_growth, facts.error_growth < 10 ? 1 : 0), unit: "×", note: facts.error_growth < 1.5 ? "Small mistakes stay small." : "A small mistake is this many times larger one lap later." }
-      : { label: "Inclination", value: plain(facts.inclination_deg ?? 0, 1), unit: "°", note: "The tilt against the equator" },
+      : three ? { label: "Closest to the Moon", value: plain(facts.closest_to_moon_km ?? 0, 0), unit: "km", note: "Height above its ground" }
+      : { label: "Inclination", value: plain(facts.inclination_deg ?? 0, 1), unit: "°", note: moonCentred || data.orbit === "lunar-resonant" ? "The tilt against the Moon’s orbit" : "The tilt against the equator" },
   ];
   return <>
     <section className="stage">
       <header><h2>{view === "inertial" ? "Seen from space, without turning" : turning}</h2>
         <Choice label="Point of view" value={view} options={[["inertial", "Fixed view"], ["rotating", "Turning view"]] as const} onChange={setView} /></header>
       <SpaceScene key={`${data.orbit}-${view}`} label={`${card.name} orbit`} frame={play.frame} tall tracks={scene.tracks} movers={scene.movers} markers={scene.markers} fit={scene.fit}
-        body={BODIES[data.centre]} centerOnBody={!three && data.orbit !== "transfer"}
+        body={{ ...BODIES[data.centre], rotation }} centerOnBody={!three && data.orbit !== "transfer"}
         azimuth={data.orbit === "near-rectilinear" ? -90 : undefined} elevation={["figure-eight", "distant-retrograde", "triangular", "lunar-resonant"].includes(data.orbit) ? 78 : data.orbit === "near-rectilinear" ? 6 : undefined}
         overlay={<Readout items={[["Height", km(height)], ["Time", duration(data.days[index])]]} />}
         note="Sizes and distances share one scale." />
@@ -95,7 +102,7 @@ function Experiment({ data, card, tilt, onTilt }: { data: Result; card: OrbitCar
   const drift = data.drift;
   if (!drift) return null;
   if ("ordinary" in drift) return (
-    <ChartPanel title="Why this one is called frozen" note={`Both orbits start with the same size and shape. Only the direction of the low point differs. The other one hits the Moon after about ${plain(drift.ordinary.impact_day ?? 0, 0)} days.`}>
+    <ChartPanel title="Why this one is called frozen" note={`Both orbits start with the same size, shape and tilt. Only the direction of the low point differs. The other one hits the Moon after about ${plain(drift.ordinary.impact_day ?? 0, 0)} days.`}>
       <LineChart title="Lowest height above the Moon" x={drift.days} xLabel="Days" unit="km" zero
         series={[{ name: "Frozen orbit", values: drift.lowest_altitude_km }, { name: "Twin, turned by 45°", values: drift.days.map((day) => { const at = drift.ordinary.days.indexOf(day); return at < 0 ? null : drift.ordinary.lowest_altitude_km[at]; }), slot: 3 }]} />
     </ChartPanel>
@@ -126,6 +133,7 @@ export function OrbitGallery() {
   const [tilt, setTilt] = useState<number | null>(null);
   const [data, setData] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const run = useRef(0);
   const stage = useRef<HTMLDivElement>(null);
   const card = ORBITS.find((orbit) => orbit.key === key)!;
@@ -139,7 +147,7 @@ export function OrbitGallery() {
       );
     }, tilt === null ? 0 : 160);
     return () => window.clearTimeout(timer);
-  }, [key, tilt]);
+  }, [key, tilt, attempt]);
 
   function pick(next: string) {
     setKey(next);
@@ -157,7 +165,7 @@ export function OrbitGallery() {
       <div className="gallery-result" ref={stage} aria-busy={!ready}>
         <section className="story"><h2>{card.name}<small>{card.nickname}</small></h2>
           <dl><div><dt>Why it is useful</dt><dd>{card.why}</dd></div><div><dt>Who uses it</dt><dd>{card.used}</dd></div><div><dt>What to look for</dt><dd>{card.look}</dd></div></dl></section>
-        {error ? <div className="error-banner lab-error" role="alert">{error}</div> : null}
+        {error ? <div className="error-banner lab-error" role="alert"><span>{error}</span> <button type="button" className="button secondary" onClick={() => { setError(null); setAttempt(attempt + 1); }}>Try again</button></div> : null}
         {ready ? <><OrbitView key={key} data={data} card={card} />
           <Experiment data={data} card={card} tilt={tilt ?? data.reference_inclination_deg ?? 0} onTilt={setTilt} />
           <details className="panel lab-model"><summary>Model limits and reference frame</summary><p>{data.frame}</p><ul>{data.notices.map((notice) => <li key={notice}>{notice}</li>)}</ul></details></>

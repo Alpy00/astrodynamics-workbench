@@ -159,6 +159,9 @@ function WorldMap({ data, frame, choose }: { data: Result; frame: number; choose
   </div>;
 }
 
+/** Rounded down near 100%, so that only full cover is called 100%. */
+const covered = (share: number) => share > 0.99 && share < 1 ? plain(Math.floor(share * 1000) / 10, 1) : plain(share * 100);
+
 function Headline({ data, tilt }: { data: Result; tilt: number }) {
   const [first] = data.levels, name = called(data.place.name), best = advised(data), quiet = first.longest_gap_s;
   const gain = best ? quiet - best.longest_gap_s : 0, same = best?.planes === data.planes;
@@ -168,7 +171,7 @@ function Headline({ data, tilt }: { data: Result; tilt: number }) {
     Where two planes cross, one satellite arrives {data.closest_km! < 1 ? "at the same moment as another" : `only ${plain(data.closest_km)} km from another`}. The shift between the planes decides that, so another shift keeps them apart.{best ? ` The same ${data.total} satellites ${change} never come closer than ${plain(best.closest_km)} km, and ${best.longest_gap_s < 1 ? "leave no silence" : `${name} waits at most ${wait(best.longest_gap_s)}`}.` : ""}
   </Takeaway>;
   if (quiet < 1) return <Takeaway tone="good" title={data.fewest === 1 ? `${opening(name)} always has a satellite in view` : `${opening(name)} always has at least ${data.fewest} satellites in view`}>
-    {data.fewest >= 4 ? "Four at once are enough to work out a position, as with satellite navigation. " : ""}{data.average >= 1.05 ? `On average there are ${plain(data.average, 1)}. ` : ""} {data.map.always_share > 0.995 ? "The same is true everywhere: no place on Earth is ever without one." : `${plain(data.map.always_share * 100)}% of the Earth is never without one.`}
+    {data.fewest >= 4 ? "Four at once are enough to work out a position, as with satellite navigation. " : ""}{data.average >= 1.05 ? `On average there are ${plain(data.average, 1)}. ` : ""} {data.map.worst_gap_s < 1 ? "The same is true everywhere: no place on Earth is ever without one." : `${covered(data.map.always_share)}% of the Earth is never without one.`}
   </Takeaway>;
   if (data.total > 1 && best && gain > Math.max(60, 0.1 * quiet)) return <Takeaway tone="warn" title={`${opening(name)} waits up to ${wait(quiet)}, but the same ${data.total} satellites could ${best.longest_gap_s < 1 ? "leave no silence" : `cut that to ${wait(best.longest_gap_s)}`}`}>
     No extra satellite is needed. Flown {change}, they take turns above {name} instead of coming all at once.
@@ -230,7 +233,7 @@ function Results({ data, values, change, before, view, setView }: { data: Result
       { label: "Longest silence", value: first.longest_gap_s < 1 ? "None" : first.longest_gap_s < 5400 ? plain(first.longest_gap_s / 60, 1) : plain(first.longest_gap_s / 3600, 1), unit: first.longest_gap_s < 1 ? undefined : first.longest_gap_s < 5400 ? "min" : "hours", note: first.longest_gap?.open ? "It touches the edge of the study, so it may last longer" : `At ${name}` },
       { label: "Satellites in view", value: data.fewest === data.most ? plain(data.most) : `${data.fewest} to ${data.most}`, note: `${plain(data.average, 1)} on average` },
       { label: "Closest two satellites", value: data.closest_km === null ? "—" : plain(data.closest_km), unit: data.closest_km === null ? undefined : "km", note: data.closest_km === null ? "There is only one" : data.meets ? "Too close: they would meet" : "They never come nearer" },
-      { label: "Earth never silent", value: plain(map.always_share * 100), unit: "%", note: map.worst_gap_s < 1 ? "A satellite is in view everywhere, always" : map.never_share > 0.001 ? `${plain(map.never_share * 100)}% never sees a satellite` : `The worst place waits ${wait(map.worst_gap_s)}` },
+      { label: "Earth never silent", value: covered(map.always_share), unit: "%", note: map.worst_gap_s < 1 ? "A satellite is in view everywhere, always" : map.never_share > 0.001 ? `${plain(map.never_share * 100)}% never sees a satellite` : `The worst place waits ${wait(map.worst_gap_s)}` },
       { label: "Height for the whole Earth", value: full === null ? "—" : plain(Number(full.toPrecision(3))), unit: full === null ? undefined : "km", note: full === null ? "This arrangement leaves a hole at any height" : data.altitude_km >= full ? "You fly higher than that" : "From there up, no place would ever be silent" },
       { label: "One lap", value: data.period_s < 10800 ? plain(data.period_s / 60, 1) : plain(data.period_s / 3600, 1), unit: data.period_s < 10800 ? "min" : "hours", note: `${plain(86400 / data.period_s, 1)} laps a day` },
     ]} />

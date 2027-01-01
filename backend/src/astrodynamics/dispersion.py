@@ -13,12 +13,14 @@ import numpy as np
 from astrodynamics.bodies import MARS
 from astrodynamics.constants import DAY_S, SUN_MU_KM3_S2
 from astrodynamics.ephemeris import date_to_utc_iso, get_heliocentric_state, tdb_elapsed_seconds
-from astrodynamics.exceptions import ValidationError
+from astrodynamics.exceptions import PropagationError, ValidationError
 from astrodynamics.kepler import propagate_universal, transition_matrices
 from astrodynamics.lambert import solve_zero_revolution_lambert
 from astrodynamics.mars_arrival import aim_point, b_plane_axes, impact_parameter, periapsis_from_b
 from astrodynamics.validation import validate_mission_epochs
 
+AIM_TOLERANCE_KM = 1e-2
+CORRECTION_STEP_KM_S = 0.5  # longest change of one solver step, so a bad guess stays on its conic
 CONFIDENCE_95 = float(np.sqrt(-2 * np.log(0.05)))  # radius of a 2D Gaussian's 95% ellipse
 
 
@@ -72,8 +74,29 @@ class DispersionStudy:
         return arrival
 
 
+def _aim(estimate, remaining_s, target, sensitivity, steps):
+    """Velocity changes (km/s) that bring every estimate to ``target``; NaN where none was found."""
+    command = np.zeros((len(estimate), 3))
+    for _ in range(steps):
+        trial = estimate.copy()
+        trial[:, 3:] += command
+        miss = propagate_universal(trial, remaining_s, SUN_MU_KM3_S2)[:, :3] - target
+        if np.abs(miss).max() < AIM_TOLERANCE_KM:
+            return command
+        inverse = np.broadcast_to(sensitivity(trial), (len(trial), 3, 3))
+        change = np.einsum("nij,nj->ni", inverse, miss)
+        size = np.linalg.norm(change, axis=1, keepdims=True)
+        command -= change * np.minimum(1, CORRECTION_STEP_KM_S / np.maximum(size, 1e-30))
+    command[np.abs(miss).max(axis=1) >= AIM_TOLERANCE_KM] = np.nan
+    return command
+
+
 def _correct(states, remaining_s, target, nominal, study, rng):
-    """Retarget from a noisy state estimate and apply execution errors. Return states, |dv|."""
+    """Retarget from a noisy state estimate and apply execution errors. Return states, |dv|.
+
+    Raises ``PropagationError`` if a sample cannot be aimed, so a failed aim is never shown as a
+    delivery result.
+    """
     n = len(states)
     estimate = states + np.hstack(
         (
@@ -83,14 +106,22 @@ def _correct(states, remaining_s, target, nominal, study, rng):
     )
     # A shared nominal sensitivity gives a quasi-Newton step for every sample.
     inverse = np.linalg.inv(transition_matrices(nominal, remaining_s, SUN_MU_KM3_S2)[0][:3, 3:])
-    command = np.zeros((n, 3))
-    for _ in range(12):
-        trial = estimate.copy()
-        trial[:, 3:] += command
-        miss = propagate_universal(trial, remaining_s, SUN_MU_KM3_S2)[:, :3] - target
-        command -= miss @ inverse.T
-        if np.abs(miss).max() < 1e-2:
-            break
+    command = _aim(estimate, remaining_s, target, lambda _states: inverse, 12)
+    # Where the remaining arc is close to half a lap the sensitivity changes quickly from sample
+    # to sample. Those samples start again and use their own sensitivity at every step.
+    lost = ~np.isfinite(command[:, 0])
+    if np.any(lost):
+
+        def own(states):
+            return np.linalg.inv(transition_matrices(states, remaining_s, SUN_MU_KM3_S2)[:, :3, 3:])
+
+        command[lost] = _aim(estimate[lost], remaining_s, target, own, 40)
+    if not np.all(np.isfinite(command)):
+        raise PropagationError(
+            "The corrections cannot aim at Mars on these dates: the rest of the flight covers "
+            "almost exactly half a lap around the Sun. Change the flight time or the correction "
+            "days."
+        )
     scale = rng.normal(0, study.execution_sigma_percent / 100, (n, 1))
     # Pointing error: a same-size perpendicular random component.
     sideways = np.cross(command, rng.normal(0, 1, (n, 3))) * study.execution_sigma_percent / 100

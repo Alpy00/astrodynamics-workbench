@@ -735,7 +735,7 @@ def design_lunar_transfer(design: TransferDesign, kind: str = "direct") -> dict:
     )
     result["notices"] = [
         "Point-mass Earth, Moon and Sun; Moon and Sun from the Astropy built-in ephemeris "
-        "(Moon within about 40 km of JPL Horizons).",
+        "(Moon typically good to 6 km, at worst to 32 km).",
         "Impulsive TLI and LOI burns. Trajectory correction manoeuvres, launch-vehicle "
         "limits and navigation errors are not modelled.",
         "Parking-orbit angles use Earth's true equator and equinox of date; lunar inclination "

@@ -43,6 +43,7 @@ SIDEREAL_TURNS = 1.00273790935  # mean sidereal days per day of UT1
 MEAN_SUN_DEG_DAY = 0.98564736
 SEARCH_STEP_S = 30.0
 WIDEST_LOOK_DEG = 60.0
+LOWEST_ELEVATION_DEG = 10.0  # closer to the horizon haze and stretching ruin a picture
 MAX_DAYS = 90
 MAX_STATIONS = 6
 SHOWN_PASSES = 40
@@ -206,11 +207,11 @@ def look(positions: np.ndarray, place: GroundStation):
 
 
 def _reach(flight: Flight, place: GroundStation, limit_deg: float):
-    """Positive while the place is above the horizon and within the side look, deg."""
+    """Positive while the satellite is well above the place's horizon and within the side look."""
 
     def value(t):
         off, elevation, _ = look(flight.positions(t), place)
-        return np.minimum(limit_deg - off, elevation)
+        return np.minimum(limit_deg - off, elevation - LOWEST_ELEVATION_DEG)
 
     return value
 
@@ -566,12 +567,16 @@ def analyze_observation(design: ObservationDesign) -> dict:
         "heights": _heights(design),
         "earth_radius_km": EARTH_RADIUS,
         "epoch_utc": _utc(flight, 0),
+        # Date of day 0. West of Greenwich the solar day can still be the day before the UTC date.
+        "first_day": _utc(flight, design.place.longitude_deg / 360 * DAY_S)[:10],
         "frame": (
             "Orbit: mean equator and equinox of date with secular J2 rates. Places: WGS84, turned "
             "by mean sidereal time with UT1 = UTC."
         ),
         "notices": [
             "Clouds are left out. In reality many of these pictures would show only clouds.",
+            f"A picture needs the satellite at least {LOWEST_ELEVATION_DEG:.0f}° above the horizon "
+            "of the place.",
             "The satellite keeps its height and its crossing time without any corrections shown.",
             "Detail is the larger of one pixel and the blur of a perfect mirror. Shaking, haze and "
             "light are left out, so a real picture is less sharp.",

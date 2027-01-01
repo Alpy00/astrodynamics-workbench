@@ -3,9 +3,11 @@
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from scipy.integrate import quad
 
 from api.main import app
 from astrodynamics.docking import (
+    APPROACH_GAIN,
     DockingDesign,
     drift_clearance,
     final_approach,
@@ -59,6 +61,23 @@ def test_final_approach_speed_is_the_derivative_of_distance():
     assert speed[0] == pytest.approx(0.6) and speed[-1] == pytest.approx(0.1)
     # Pushing off costs 0.6 m/s and slowing to contact speed another 0.5 m/s, plus steering.
     assert control > 1.1
+
+
+@pytest.mark.parametrize("side", ["behind", "below"])
+def test_final_approach_thrust_balances_the_hill_equations(side):
+    """x up, y forward: x'' = 3n²x + 2ny' + thrust and y'' = -2nx' + thrust."""
+    n, far, contact, gain = 0.0011, 1000.0, 0.1, APPROACH_GAIN
+
+    def thrust(t):
+        distance = (far + contact / gain) * np.exp(-gain * t) - contact / gain
+        speed = gain * distance + contact
+        if side == "below":
+            return np.hypot(-gain * speed + 3 * n**2 * distance, 2 * n * speed)
+        return np.hypot(-2 * n * speed, -gain * speed)
+
+    end = np.log((far * gain + contact) / contact) / gain
+    wanted = quad(thrust, 0, end, limit=200)[0] + gain * far + contact
+    assert final_approach(n, far, contact, side, 4001)[3] == pytest.approx(wanted, rel=1e-5)
 
 
 def test_pushing_straight_at_the_station_flies_over_and_falls_behind():

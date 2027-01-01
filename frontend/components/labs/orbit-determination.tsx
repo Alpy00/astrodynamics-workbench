@@ -25,7 +25,7 @@ export const STATION_OPTIONS = [
 ] as const;
 const AXES = [["1", "Along-track"], ["0", "Radial"], ["2", "Cross-track"]] as const;
 const EARTH = 6378.137;
-const metres = (value: number) => { const size = Math.abs(value); return size >= 1000 ? `${plain(value / 1000, size < 10000 ? 1 : 0)} km` : size >= 1 ? `${plain(value, size < 10 ? 1 : 0)} m` : `${plain(value * 100)} cm`; };
+const metres = (value: number) => { const size = Math.abs(value); return size >= 1000 ? `${plain(value / 1000, size < 10000 ? 1 : 0)} km` : size >= 1 ? `${plain(value, size < 10 ? 1 : 0)} m` : size >= 0.01 || size === 0 ? `${plain(value * 100)} cm` : `${plain(value * 1000, size < 0.001 ? 2 : 1)} mm`; };
 const clock = (hours: number) => `${Math.floor(hours)} h ${String(Math.floor(hours % 1 * 60)).padStart(2, "0")} min`;
 /** The bubble shows size on a logarithmic scale: one step for every factor of ten. */
 const bubble = (known: number) => 140 + 230 * Math.max(0, Math.log10(Math.max(known, 0.1)) + 1);
@@ -132,10 +132,11 @@ function Results({ data }: { data: Result }) {
   const convergence = useMemo(() => [{ name: "Weighted RMS", values: data.rms_history.map((v) => Math.max(v, 1e-3)), slot: 2 as const }], [data]);
   const known = useMemo(() => [{ name: "Position known to", values: data.scene.known_to_m, slot: 1 as const, area: true }], [data]);
   const end = data.prediction.hours.length - 1, size = (row: number[]) => Math.hypot(...row);
-  const lastIn = data.prediction.hours.findIndex((hour) => hour >= data.prediction.tracking_end_h - 1e-6);
+  // Hours arrive rounded to four decimals.
+  const found = data.prediction.hours.findIndex((hour) => hour >= data.prediction.tracking_end_h - 1e-4), lastIn = found < 0 ? end : found;
   const errors = data.prediction.error_rtn_m.map(size), atEnd = size(data.prediction.sigma_rtn_m[lastIn]);
   const consistent = data.final_rms < 1.5;
-  const predicting = data.prediction.hours[end] > data.prediction.tracking_end_h + 1e-6;
+  const predicting = data.prediction.hours[end] > data.prediction.tracking_end_h + 1e-3;
   const quiet = plain(data.prediction.hours[end] - data.prediction.tracking_end_h);
   return <>
     <Takeaway tone={consistent ? "good" : "warn"} title={consistent ? `Found: its position is known to about ${metres(atEnd)}` : `Something is missing: the best orbit is still ${metres(Math.max(...errors.slice(0, lastIn + 1)))} off`}>

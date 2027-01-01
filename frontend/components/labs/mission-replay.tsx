@@ -7,7 +7,7 @@ import { OrbitFigure } from "@/components/figure";
 import { ChartPanel, Choice, plain, Readout, Stats, type LabResultBase, type Stat } from "@/components/lab";
 import { LineChart } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
-import { sampleAt, SpaceScene, type SceneMarker, type SceneMover, type SceneTrack } from "@/components/space-scene";
+import { EARTH_AT_MINUS_X, sampleAt, SpaceScene, type SceneMarker, type SceneMover, type SceneTrack } from "@/components/space-scene";
 import { calculate } from "@/lib/api";
 import { FIGURES } from "@/lib/figures";
 import { MISSIONS, SHELVES } from "@/lib/missions";
@@ -81,7 +81,7 @@ function Replay({ data }: { data: Flight }) {
       points = data.craft_km;
       tracks.push({ name: "Moon", points: data.moon_km, color: MOON, width: 1.2, dash: [4, 6] });
       movers.push({ name: "Moon", points: data.moon_km, color: MOON, size: 7 });
-      if (data.flown_km) tracks.push({ name: "Tracked by JPL", points: data.flown_km, color: FLOWN, width: 1.6, dash: [2, 7] });
+      if (data.flown_km?.length) tracks.push({ name: "Tracked by JPL", points: data.flown_km, color: FLOWN, width: 1.6, dash: [2, 7] });
     }
     tracks.push({ name: data.kind === "tour" && data.engine ? "Tracked path" : "Our calculation", points, color: CRAFT, width: 2.4, trail: true });
     for (const event of data.events) if (event.speed_change_m_s && event.speed_change_m_s > 10) markers.push({ name: event.name, at: points[event.index], color: "#ffb35c", shape: "diamond", label: false });
@@ -109,7 +109,7 @@ function Replay({ data }: { data: Flight }) {
         <header><h2>{data.kind === "tour" ? "Seen from above the Sun" : view === "earth" ? "Seen from above the Earth" : view === "turning" ? "Turning with the Moon" : "Close to the Moon"}</h2>
           {data.kind === "moon" ? <Choice label="Point of view" value={view} options={[["turning", "Turning view"], ["earth", "Fixed view"], ["moon", "At the Moon"]] as const} onChange={setView} /> : null}</header>
         <SpaceScene key={`${data.mission}-${view}`} label={`${title(data.mission)} flight path`} frame={play.frame} tall tracks={scene.tracks} movers={scene.movers} markers={scene.markers}
-          body={data.kind === "tour" ? { name: "Sun", radius: 695700, minimum: 9, texture: "sun", glow: "#ffcc66" } : view === "moon" ? { name: "Moon", radius: 1737.4, texture: "moon", minimum: 4 } : { name: "Earth", radius: 6378.137, texture: "earth", minimum: 5 }}
+          body={data.kind === "tour" ? { name: "Sun", radius: 695700, minimum: 9, texture: "sun", glow: "#ffcc66" } : view === "moon" ? { name: "Moon", radius: 1737.4, texture: "moon", minimum: 4, rotation: EARTH_AT_MINUS_X } : { name: "Earth", radius: 6378.137, texture: "earth", minimum: 5 }}
           fit={view === "moon" && near ? near : undefined} centerOnBody={data.kind === "tour" || view === "moon"} azimuth={data.kind === "tour" ? -70 : -90} elevation={flat}
           overlay={<Readout items={readout} />}
           zoom={data.kind === "tour" ? 0.9 : undefined}
@@ -129,7 +129,7 @@ function Proof({ data }: { data: Flight }) {
   const { summary, deviation } = data;
   const years = summary.duration_days > 800;
   const flightTime: Stat = { label: "Flight time", value: plain(summary.duration_days / (years ? 365.25 : 1), 1), unit: years ? "years" : "days" };
-  const farthest: Stat = { label: "Farthest from the Earth", value: plain(summary.farthest_from_earth_km, 0), unit: "km" };
+  const farthest: Stat = { label: "Farthest from the Earth’s centre", value: plain(summary.farthest_from_earth_km, 0), unit: "km" };
   let how: string, stats: Stat[];
   if (data.kind === "tour" && data.engine) {
     how = "An ion engine pushes for months, so this path comes from the tracking data. Our part is to take out the Sun's pull. What is left is the push of the engine, and JAXA published its total.";
@@ -169,7 +169,7 @@ function Proof({ data }: { data: Flight }) {
     <Stats items={stats} />
     {deviation && data.kind === "moon" ? <ChartPanel title="Distance between our path and the real one" note="The line falls back to zero at each engine burn, because the calculation restarts from the tracked state there.">
       <LineChart title="Distance from the tracked path" x={deviation.days} xLabel="Days" unit="km" zero series={[{ name: "Distance from the tracked path", values: deviation.km }]} /></ChartPanel> : null}
-    {data.kind === "tour" && data.engine ? <ChartPanel title="How much the ion engine has pushed" note="The engine works in three long phases on the way out and once more on the way home. The flat parts are pure coasting.">
+    {data.kind === "tour" && data.engine ? <ChartPanel title="How much the ion engine has pushed" note="The engine works in three long phases on the way out and once more on the way home. Before the Earth flyby it only made short pushes, 81 m/s in all. The flat parts are pure coasting.">
       <LineChart title="Total push" x={data.engine.days.map((value) => value / 365.25)} xLabel="Years since launch" unit="m/s" zero series={[{ name: "Total push of the engine", values: data.engine.total_m_s }]} /></ChartPanel> : null}
     {data.kind === "tour" ? <ChartPanel title="Speed around the Sun" note={speedNote}>
       <LineChart title="Speed" x={data.days.map((value) => years ? value / 365.25 : value)} xLabel={years ? "Years since launch" : "Days since launch"} unit="km/s" series={[{ name: "Speed around the Sun", values: data.speed_km_s }]} /></ChartPanel> : null}

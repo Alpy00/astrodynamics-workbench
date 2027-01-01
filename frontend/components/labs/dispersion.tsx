@@ -12,7 +12,7 @@ interface Result extends LabResultBase {
   corrections_m_s: { day: number; median: number; p95: number; p99: number }[]; total_correction_p50_m_s: number; total_correction_p99_m_s: number;
   correction_histogram_m_s: { count: number[]; edges: number[] }; altitude_histogram_km: { count: number[]; edges: number[] }; funnel: { day: number[]; p50_km: number[]; p95_km: number[] };
 }
-const percent = (value: number) => `${format(value * 100, 1)}%`;
+const percent = (value: number) => value > 0 && value < 0.0005 ? "under 0.1%" : `${format(value * 100, 1)}%`;
 
 function Results({ data }: { data: Result }) {
   const [stage, setStage] = useState<keyof Result["stages"]>("two_corrections");
