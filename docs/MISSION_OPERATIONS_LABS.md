@@ -24,6 +24,9 @@ says otherwise; outputs name their units.
   by thrust and throttle and integrated with a 400-step RK4. The search over flight time and range keeps
   the solution with the most propellant left. The cost has several shallow dips, so the six best places of a coarse
   grid are each refined. A constant-speed terminal descent follows.
+- **Lowest thrust:** the engine never works below its minimum throttle. When the burning lander gets lighter than that thrust, it
+  slows down below the planned speed. A lander that would stop and climb again before the ground has no answer: the page names the
+  lowest thrust and the weight at the gate.
 - **Altitude error:** guidance sees the true altitude plus a constant bias. A −5 km bias reproduces
   the HAKUTO-R Mission 1 failure: the lander hovered until its propellant ran out, then fell.
 - **Site light:** Sun and Earth elevation over ±15 days from Astropy's ephemeris and the IAU Moon
@@ -32,7 +35,8 @@ says otherwise; outputs name their units.
   - DOI 19.5 m/s, braking 1779 m/s over 451 s and 406 km, terminal 108 m/s.
   - Total about 1.91 km/s, close to the about 2.05 km/s reconstructed for Apollo (Wilhite et al. 2008).
 - **Checks:** DOI against Hohmann, the guidance law in closed form, the rocket equation, convergence
-  with four times as many steps, the coast against `solve_ivp`, and every altitude-error outcome.
+  with four times as many steps, the coast against `solve_ivp`, every altitude-error outcome, and the last metres at the lowest
+  thrust against `solve_ivp`.
 
 ## Moon mission budget
 

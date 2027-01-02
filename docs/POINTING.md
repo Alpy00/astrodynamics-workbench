@@ -11,7 +11,8 @@
 - Every turn is planned as speeding up, coasting and braking, with 85% of the torque and of the free wheel momentum.
 - Ten times a second the controller reads the attitude, with noise, and corrects error and rate. Its answer comes one step
   later. This delay is why a control that is too strong starts to shake.
-- A steady push from outside slowly fills the wheels.
+- A steady push from outside slowly fills the wheels. No wheel takes more than its limit: the torque of each step stops exactly
+  where the wheel is full, with the delay of the controller counted in.
 
 Axes are x forward, y left and z up. The camera looks down. The local axes turn once per lap.
 
@@ -42,6 +43,7 @@ empty the wheels.
 | Turn time with and without coasting | By hand: 20 s and 25 s |
 | Inertia of body and panels | Closed formulas |
 | Steady push | Fills the wheels at the expected rate |
+| Fill level | At most 100%, also with 100 N·m wheels and with almost no storage |
 
 ## Sources
 

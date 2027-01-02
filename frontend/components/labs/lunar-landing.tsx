@@ -7,7 +7,7 @@ import { format, LineChart, steady } from "@/components/line-chart";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { SpaceScene } from "@/components/space-scene";
 
-type Outcome = "landed" | "landed-early" | "propellant" | "impact";
+type Outcome = "landed" | "landed-early" | "propellant" | "impact" | "too-strong";
 interface ErrorRow { bias_m: number; touchdown_speed_m_s: number; outcome: Outcome; propellant_left_kg: number; safe: boolean }
 interface Result extends LabResultBase {
   doi: { delta_v_m_s: number; coast_min: number };
@@ -29,6 +29,7 @@ const OUTCOME: Record<Outcome, string> = {
   "landed-early": "Touches down early",
   propellant: "Runs out of propellant and falls",
   impact: "Hits the surface while braking",
+  "too-strong": "Cannot throttle down enough: stops, climbs and falls",
 };
 const DESCENT = "#cfec92";
 const ORBIT = "#6db7ee";

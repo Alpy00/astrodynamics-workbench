@@ -3,7 +3,7 @@
 import { ArrowRight, ChevronDown, CircleCheck, CircleAlert, RotateCcw, LoaderCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
-import { ChallengeOffer, ChallengePanel, ONE_WAY } from "@/components/challenge";
+import { ChallengeOffer, ChallengePanel, leaveChallenge, ONE_WAY } from "@/components/challenge";
 import { plain } from "@/components/lab";
 import { type MissionDesign, type MissionPlan, planMission } from "@/lib/api";
 import { CHALLENGES } from "@/lib/challenges";
@@ -11,6 +11,7 @@ import { readMission } from "@/lib/mission-file";
 import { KINDS } from "@/lib/mission-kinds";
 import { CruisePanel } from "./cruise";
 import { Designer } from "./designer";
+import { useShowView } from "./open-view";
 import { MissionTimeline, displayDate } from "./timeline";
 import { useWork } from "./use-work";
 import styles from "./mission.module.css";
@@ -49,12 +50,17 @@ const TABS = [["watch", KINDS.watch.title, KINDS.watch.short], ["contact", KINDS
 type Tab = typeof TABS[number][0];
 
 export function MissionBuilder() {
-  const params = useSearchParams();
-  // A new address opens a new mission.
-  return <Missions key={params.toString()} params={params} />;
+  const params = useSearchParams(), address = params.toString();
+  // A new address opens a new mission. `own` is an address that this page wrote itself, for what is already open.
+  const [visit, setVisit] = useState<{ address: string; number: number; own?: string }>({ address, number: 0 });
+  if (address !== visit.address) setVisit({ address, number: address === visit.own ? visit.number : visit.number + 1 });
+  return <Missions key={visit.number} params={params} leave={() => {
+    const own = leaveChallenge({ mission: "mars" });
+    if (own !== null) setVisit({ ...visit, own });
+  }} />;
 }
 
-function Missions({ params }: { params: URLSearchParams }) {
+function Missions({ params, leave }: { params: URLSearchParams; leave: () => void }) {
   const departure = params.get("departure");
   const arrival = params.get("arrival");
   const imported = departure && arrival ? {
@@ -66,6 +72,10 @@ function Missions({ params }: { params: URLSearchParams }) {
   } : null;
   const wanted = TABS.find(([key]) => key === params.get("mission"))?.[0];
   const [tab, setTab] = useState<Tab>(imported || params.has("challenge") ? "mars" : wanted ?? "watch");
+  // The flight to Mars starts with the first look at it. From then on it waits in the background, with everything typed into it.
+  const [flown, setFlown] = useState(tab === "mars");
+  if (tab === "mars" && !flown) setFlown(true);
+  useShowView(tab === "mars" ? null : tab);
   // Both missions stay on the workbench while another one is on the screen.
   const benches = { watch: useWork("watch"), contact: useWork("contact") };
   const [fileError, setFileError] = useState<string | null>(null);
@@ -85,11 +95,12 @@ function Missions({ params }: { params: URLSearchParams }) {
     <div className="mission-tabs" role="group" aria-label="Mission">{TABS.map(([key, title, short]) => (
       <button type="button" key={key} data-mission={key} aria-pressed={tab === key} onClick={() => { setTab(key); setFileError(null); }}><strong>{title}</strong><span>{short}</span></button>
     ))}</div>
-    {tab === "mars" ? <Workspace initial={params.has("challenge") ? late : imported ?? rehearsal} /> : <Designer key={tab} bench={benches[tab]} openFile={(file) => void openFile(file)} fileError={fileError} />}
+    {flown ? <div hidden={tab !== "mars"}><Workspace open={tab === "mars"} initial={params.has("challenge") ? late : imported ?? rehearsal} leave={leave} /></div> : null}
+    {tab === "mars" ? null : <Designer key={tab} bench={benches[tab]} openFile={(file) => void openFile(file)} fileError={fileError} />}
   </>;
 }
 
-function Workspace({ initial }: { initial: MissionDesign }) {
+function Workspace({ initial, open, leave }: { initial: MissionDesign; open: boolean; leave: () => void }) {
   const [design, setDesign] = useState(initial);
   const [revision, setRevision] = useState(0);
   const [dirty, setDirty] = useState(false);
@@ -99,6 +110,7 @@ function Workspace({ initial }: { initial: MissionDesign }) {
   const pending = design !== result?.request;
   const plan = result?.plan;
   const challenge = Boolean(design.challenge);
+  useShowView(!open ? null : challenge ? "challenge" : "mars");
   const isScenario = !challenge && (design.departure_date === rehearsal.departure_date || design.departure_date === onTime) &&
     design.arrival_start_date === rehearsal.arrival_start_date &&
     design.arrival_end_date === rehearsal.arrival_end_date;
@@ -144,6 +156,7 @@ function Workspace({ initial }: { initial: MissionDesign }) {
   }
 
   function load(next: MissionDesign, shown = false) {
+    if (challenge && !next.challenge) leave();
     setDesign(next);
     setHelped(shown);
     setRevision(revision + 1);

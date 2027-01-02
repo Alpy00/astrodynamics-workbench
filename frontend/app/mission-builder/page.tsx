@@ -3,15 +3,16 @@ import { Suspense } from "react";
 import { CalculationWalkthrough } from "@/components/calculation-walkthrough";
 import { ModulePage } from "@/components/module-page";
 import { ScientificSources } from "@/components/scientific-sources";
-import { moduleMetadata } from "@/lib/labs";
+import { findModule, moduleMetadata } from "@/lib/labs";
 import { tex } from "@/lib/tex";
 import { MissionBuilder } from "./builder";
+import { Advice, OpenViewProvider } from "./open-view";
 
 export const metadata = moduleMetadata("/mission-builder");
 
 export default function MissionBuilderPage() {
   return (
-    <ModulePage path="/mission-builder" deeper={<>
+    <OpenViewProvider><ModulePage path="/mission-builder" tryIt={<Advice watch={findModule("/mission-builder")!.lab.tryIt} />} deeper={<>
       <p className="deeper-lead">The builder adds no physics of its own. It feeds the results of the other modules into each other and holds the end of the chain against what you asked for.</p>
       <CalculationWalkthrough
         title="Watch a city, talk to the Moon"
@@ -34,7 +35,7 @@ export default function MissionBuilderPage() {
         intro="One plan joins four calculations: a transfer between two dates, the burn that leaves the Earth, the coast around the Sun and the burn that enters orbit at Mars. The builder solves the same transfer for every arrival day in your window, then checks each one against the launcher limit and the fuel on board."
         steps={[
           { title: "Place both planets", explanation: "Read where the Earth is on the departure day and where Mars is on the arrival day. Dates are UTC midnights, converted to the even clock (TDB) that planetary tables use.", result: "Two positions and velocities relative to the Sun." },
-          { title: "Connect them", explanation: "Lambert’s problem asks for the one path that joins two points in a given time under the Sun’s gravity. The builder uses the short, forward solution with less than one lap.", equation: [tex`\text{Lambert}(\bm{r}_{\text{Earth}},\ \bm{r}_{\text{Mars}},\ \Delta t,\ \mu_{\text{Sun}}) \to (\bm{v}_1,\ \bm{v}_2)`], result: "The speed needed at both ends." },
+          { title: "Connect them", explanation: "Lambert’s problem asks for the one path that joins two points in a given time under the Sun’s gravity. The builder takes the path that goes around the Sun in the same direction as the planets, in less than one full lap. That can be more than half a circle: the ready flight covers 184 degrees.", equation: [tex`\text{Lambert}(\bm{r}_{\text{Earth}},\ \bm{r}_{\text{Mars}},\ \Delta t,\ \mu_{\text{Sun}}) \to (\bm{v}_1,\ \bm{v}_2)`], result: "The speed needed at both ends." },
           { title: "Leave the Earth", explanation: "Compare the required speed with the Earth’s own speed. The square of the difference is the launch energy, which rocket makers quote as a limit.", equation: [tex`C_3 = \left|\bm{v}_1 - \bm{v}_{\text{Earth}}\right|^2`, tex`\Delta v = \sqrt{C_3 + \frac{2\mu}{r}} - \sqrt{\frac{\mu}{r}}`], result: "Launch energy and the burn from a low circular orbit." },
           { title: "Stop at Mars", explanation: "The same relation gives the braking burn from the arrival speed into a circular orbit. The rocket equation turns it into fuel.", equation: [tex`\Delta v_{\text{available}} = g_0\,\Isp\,\ln\frac{m_{\text{full}}}{m_{\text{dry}}}`], result: "Which arrival days fit your spacecraft." },
           { title: "Check with more gravity", explanation: "The cruise comparison flies the same path again with the pull of the Earth, the Moon, Venus, Mars, Jupiter and Saturn added.", equation: [tex`\ddot{\bm{r}} = -\mu_{\text{Sun}}\frac{\bm{r}}{|\bm{r}|^3} + \sum\text{(planet terms)}`], result: "How far the simple path is from a richer model." },
@@ -50,6 +51,6 @@ export default function MissionBuilderPage() {
       <Suspense fallback={<p role="status">Loading Mission Builder…</p>}>
         <MissionBuilder />
       </Suspense>
-    </ModulePage>
+    </ModulePage></OpenViewProvider>
   );
 }

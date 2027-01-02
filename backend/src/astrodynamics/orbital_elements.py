@@ -417,6 +417,10 @@ def sample_osculating_orbit(
 
     Closed conics cover 0..2pi. Open conics stop inside their asymptotes and always reach the
     true anomaly of the state.
+
+    The radius is p / (1 + e cos(nu)). For an almost radial orbit the sum loses every digit next to
+    nu = pi, so it is written as (1 - e) + 2 e cos(nu/2)^2, with 1 - e from the energy instead of
+    from the rounded eccentricity: 1 - e^2 = -2 E p / mu. The apoapsis then comes out as a (1 + e).
     """
 
     anomalies, closed = _sample_true_anomalies(elements, samples)
@@ -425,10 +429,17 @@ def sample_osculating_orbit(
         elements.raan_rad,
         elements.argument_of_periapsis_rad,
     )
+    eccentricity, parameter = elements.eccentricity, elements.semi_latus_rectum_km
+    below_one = (
+        -2.0
+        * elements.specific_orbital_energy_km2_s2
+        * parameter
+        / (mu_km3_s2 * (1.0 + eccentricity))
+    )
     positions: list[list[float]] = []
     for anomaly in anomalies:
-        denominator = 1.0 + elements.eccentricity * cos(float(anomaly))
-        radius = elements.semi_latus_rectum_km / denominator
+        denominator = below_one + 2.0 * eccentricity * cos(float(anomaly) / 2) ** 2
+        radius = parameter / denominator
         perifocal = np.array([radius * cos(anomaly), radius * sin(anomaly), 0.0])
         positions.append((rotation @ perifocal).tolist())
     return OrbitSample(np.rad2deg(anomalies).tolist(), positions, closed)

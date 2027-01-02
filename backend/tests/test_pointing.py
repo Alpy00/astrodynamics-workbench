@@ -116,7 +116,41 @@ def test_limits_of_the_wheels_are_respected():
         _, turns = make_plan(design)
         flight = simulate(design, turns, 120)
         assert np.abs(flight["torque"]).max() <= design.wheel_torque_nm + 1e-12
-        assert np.abs(flight["wheels"]).max() <= 1.02 * design.wheel_momentum_nms
+        assert np.abs(flight["wheels"]).max() <= design.wheel_momentum_nms * (1 + 1e-12)
+
+
+@pytest.mark.parametrize(
+    "limits",
+    [
+        {},
+        {"wheel_torque_nm": 100},
+        {"wheel_momentum_nms": 1e-4},
+        {"wheel_torque_nm": 100, "wheel_fill_percent": 70, "strength_hz": 1},
+    ],
+)
+def test_wheels_never_pass_their_room_and_keep_the_total_momentum(limits):
+    """Strong motors and tiny wheels: what the body gains, the wheels lose, and never too much."""
+    design = replace(DESIGN, outside_torque_nm=0, **limits)
+    _, turns = make_plan(design)
+    flight = simulate(design, turns, 150)
+    wheels, room = flight["wheels"], design.wheel_momentum_nms
+    assert np.abs(wheels).max() <= room * (1 + 1e-12)
+    assert np.abs(flight["torque"]).max() <= design.wheel_torque_nm + 1e-12
+    # dh/dt = -u, with the command that holds during each step.
+    change = -flight["torque"][:-1] * 0.1
+    assert np.allclose(np.diff(wheels, axis=0), change, rtol=0, atol=1e-9 * max(1, room))
+    # Body and wheels together, in axes that do not turn.
+    body = flight["rate"] * np.array(design.inertia) + wheels
+    total = Rotation.from_quat(np.roll(flight["quaternion"], -1, axis=1)).apply(body)
+    largest = np.linalg.norm(body, axis=1).max()
+    assert np.abs(total - total[0]).max() < 1e-4 * largest
+
+
+def test_strong_motors_do_not_overfill_the_wheels_in_the_answer():
+    strong = analyze_pointing(replace(DESIGN, wheel_torque_nm=100))["summary"]
+    assert strong["largest_fill_percent"] <= 100
+    tiny = analyze_pointing(replace(DESIGN, wheel_momentum_nms=1e-4))["summary"]
+    assert tiny["largest_fill_percent"] <= 100 and tiny["taken"] == 0
 
 
 def test_small_satellite_makes_every_picture_and_a_large_weak_one_does_not():

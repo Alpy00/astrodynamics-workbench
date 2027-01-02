@@ -2,8 +2,9 @@
 
 import { AlertCircle, ArrowRight, ChevronDown, LoaderCircle, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
-import { ChallengeOffer, ChallengePanel, ONE_WAY } from "@/components/challenge";
+import { ChallengeOffer, ChallengePanel, leaveChallenge, ONE_WAY } from "@/components/challenge";
 import { useMeaning } from "@/components/term";
 import { calculate } from "@/lib/api";
 import type { ChallengeText, Judgement } from "@/lib/challenges";
@@ -51,7 +52,7 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [wide, setWide] = useState(false);
-  const revision = useRef(0);
+  const revision = useRef(0), form = useRef<HTMLFormElement>(null);
   const first = useRef({ path, body: payload(opening), defaults: opening });
 
   useEffect(() => {
@@ -85,6 +86,15 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
   const control = (field: LabField) => <Control key={field.key} field={field} value={values[field.key]} set={(next) => setValues({ ...values, [field.key]: next })} />;
   const rules = values.challenge && challenge ? challenge : null;
   const enter = (next: LabValues, options: { fresh?: boolean; helped?: boolean }) => { setValues(next); void run(next, options); };
+  /** A click in the results sets some inputs. What else stands in the form stays and counts, and a form with a gap is not calculated. */
+  function change(next: LabValues) {
+    const all = { ...values, ...next };
+    flushSync(() => setValues(all));
+    if (form.current?.checkValidity()) { void run(all); return; }
+    // The browser can only point at a field that is on the screen.
+    flushSync(() => { setWide(false); setError("One of the inputs is empty or outside its range. Correct it and run again."); });
+    form.current?.reportValidity();
+  }
   const visible = groups.filter((group) => !rules?.hidden.includes(group.title))
     .map((group) => ({ ...group, fields: group.fields.filter((field) => !rules?.fixed.includes(field.key) && (field.when?.(values) ?? true)) }))
     .filter((group) => group.fields.length || group.picker);
@@ -92,7 +102,7 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
   const dirty = done && JSON.stringify(done.values) !== JSON.stringify(values);
   return (
     <div className={wide ? "lab wide" : "lab"}>
-      <form className="panel lab-form" onSubmit={submit}>
+      <form ref={form} className="panel lab-form" onSubmit={submit}>
         <button type="button" className="lab-toggle" onClick={() => setWide(true)}><PanelLeftClose size={16} />Hide inputs for a wider view</button>
         {challenge && !rules ? <ChallengeOffer text={challenge.text} busy={loading} onStart={() => enter({ ...defaults, ...challenge.start, challenge: true }, { fresh: true })} /> : null}
         {presets.length && !rules ? <div className="lab-presets"><span>Try an example</span><div>{presets.map((preset) => {
@@ -112,8 +122,8 @@ export function Lab<T extends LabResultBase>({ path, defaults, groups, presets =
         {!done && loading ? <div className="panel lab-loading" role="status"><div className="orbit-loader"><i /><i /></div><h2>{waiting}</h2></div> : null}
         {done ? <div key={done.run} className={`lab-output${loading || error ? " stale" : ""}`}>
           {rules && done.result.challenge ? <ChallengePanel text={rules.text} judgement={done.result.challenge} before={done.last?.result.challenge} changes={changes} tries={done.tries} helped={done.helped && ONE_WAY} busy={loading}
-            onSolution={() => enter({ ...defaults, ...rules.start, ...rules.solution, challenge: true }, { helped: true })} onLeave={() => enter(defaults, { fresh: true })} /> : null}
-          <Output result={done.result} values={done.values} before={done.last && changes.length && !rules ? { result: done.last.result, changes } : null} change={(next) => { const all = { ...done.values, ...next }; setValues(all); void run(all); }}>{children}</Output>
+            onSolution={() => enter({ ...defaults, ...rules.start, ...rules.solution, challenge: true }, { helped: true })} onLeave={() => { leaveChallenge(); enter(defaults, { fresh: true }); }} /> : null}
+          <Output result={done.result} values={done.values} before={done.last && changes.length && !rules ? { result: done.last.result, changes } : null} change={change}>{children}</Output>
           <details className="panel lab-model"><summary>Model limits and reference frame<ChevronDown size={16} /></summary><p>{done.result.frame}</p><ul>{done.result.notices.map((notice) => <li key={notice}>{notice}</li>)}</ul></details>
         </div> : null}
       </div>

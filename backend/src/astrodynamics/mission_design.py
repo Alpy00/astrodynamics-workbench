@@ -12,7 +12,8 @@ Two missions join the calculations of other modules. No new physics is added her
 
 Every requirement ends in one of three states: ``met``, ``broken`` or ``unknown``. A number that
 could not be calculated is ``unknown`` and never ``met``. A mission works only if every requirement
-is ``met``.
+is ``met``. A wait that was still going on when the study ended is a lower bound: it can break a
+requirement, but it never confirms one.
 
 Units: km, kg, W, m, days, hours, deg; data in Gbit and Mbit/s (watch) or kbit/s (contact).
 """
@@ -26,6 +27,7 @@ import numpy as np
 
 from astrodynamics.constants import DAY_S
 from astrodynamics.earth_observation import (
+    FASTEST_DOWNLOAD_MBIT_S,
     Camera,
     ObservationDesign,
     analyze_observation,
@@ -57,6 +59,8 @@ from astrodynamics.sun_earth_moon import MOON_RADIUS_KM
 from astrodynamics.windows import overlap_windows, total_seconds
 
 WATCH_DAYS = 30.0
+# Pictures of the study that are still on board at its end are followed up to this day.
+FOLLOW_DAYS = 60.0
 WATCH_START = "2027-06-01T00:00:00Z"
 CONTACT_DAYS = 28.0
 CONTACT_START = "2027-01-01T00:00:00Z"
@@ -73,8 +77,9 @@ STATES = ("met", "broken", "unknown")
 class Requirement:
     """One line of the table.
 
-    ``never`` marks a result that has no number because it never comes. ``open`` marks one that was
-    still growing when the study ended, so the true value is at least as large.
+    ``never`` marks a result that never comes, whatever the number says. ``open`` marks one that was
+    still growing when the study ended, so the true value is at least as large. Such a number can
+    miss an upper limit, but it cannot prove that the limit holds.
     """
 
     key: str
@@ -100,6 +105,10 @@ class Requirement:
             return "broken"
         if self.margin is None:
             return "unknown"
+        # An open result only grows. It settles an upper limit that it breaks, or a lower one
+        # that it has reached.
+        if self.open and (self.margin >= 0) != self.at_least:
+            return "unknown"
         return "met" if self.margin >= 0 else "broken"
 
     @property
@@ -107,7 +116,9 @@ class Requirement:
         """Missing part as a share of the goal, for ranking. Unknown and never count as 1."""
         if self.state == "met":
             return 0.0
-        return 1.0 if self.margin is None else min(1.0, -self.margin / max(abs(self.goal), 1e-9))
+        if self.never or self.state == "unknown":
+            return 1.0
+        return min(1.0, -self.margin / max(abs(self.goal), 1e-9))
 
     def as_data(self) -> dict:
         return {
@@ -268,14 +279,19 @@ class WatchMission:
             )
 
 
-def download_mbit_s(design: WatchDesign) -> float:
-    """Speed that this antenna and transmitter reach 10 deg above the horizon."""
+def link_mbit_s(design: WatchDesign) -> float:
+    """Speed that the link alone would allow 10 deg above the horizon."""
     asked = BudgetDesign(
         altitude_km=design.altitude_km, antenna_m=design.antenna_m, data_gbit_day=1.0
     )
     # The power grows in step with the speed.
     link = transmitter_power_w(asked)
     return link["rate_mbit_s"] * design.transmitter_w / link["radio_w"]
+
+
+def download_mbit_s(design: WatchDesign) -> float:
+    """Speed that the mission sends with. Pictures, memory and mass all use this one number."""
+    return min(FASTEST_DOWNLOAD_MBIT_S, link_mbit_s(design))
 
 
 def _observation(mission: WatchMission) -> ObservationDesign:
@@ -295,16 +311,25 @@ def _observation(mission: WatchMission) -> ObservationDesign:
         ),
         other_minutes=design.other_minutes,
         memory_gbit=design.memory_gbit,
-        downlink_mbit_s=min(1e5, download_mbit_s(design)),
+        downlink_mbit_s=download_mbit_s(design),
         stations=mission.stations,
     )
 
 
-def _watch_pictures(mission: WatchMission, orbit: tuple | None = None) -> dict:
-    """What the camera and the radio achieve together."""
-    study = _observation(mission)
-    study.validate()
-    seen = observe(study, orbit)
+def _watch_pictures(mission: WatchMission, orbits: dict | None = None) -> dict:
+    """What the camera and the radio achieve together.
+
+    ``orbits`` keeps the passes of one orbit by length of the study, for a search.
+    """
+    study, orbits = _observation(mission), {} if orbits is None else orbits
+
+    def follow(design: ObservationDesign):
+        design.validate()
+        if design.days not in orbits:
+            orbits[design.days] = orbit_passes(design)
+        return observe(design, orbits[design.days])
+
+    seen = follow(study)
     end = study.duration_s
     pictures = seen.pictures(study)
     home = [item for item in pictures if item["state"] == "delivered"]
@@ -318,9 +343,21 @@ def _watch_pictures(mission: WatchMission, orbit: tuple | None = None) -> dict:
         if item["state"] == "delivered"
     ]
 
-    def longest(moments) -> float:
-        return float(np.max(np.diff(np.concatenate([[0.0], np.sort(moments), [end]])))) / DAY_S
+    def longest(moments) -> tuple[float, bool]:
+        """Days without a picture, and whether they touch the start or the end of the study."""
+        waits = np.diff(np.concatenate([[0.0], np.sort(moments), [end]]))
+        worst = int(np.argmax(waits))
+        return float(waits[worst]) / DAY_S, worst in (0, len(waits) - 1)
 
+    # The memory sends the oldest data first, so later pictures do not delay the earlier ones.
+    followed, contacts, last = pictures, seen.contact, end
+    if any(item["state"] == "taken" for item in pictures):
+        longer = replace(study, days=FOLLOW_DAYS)
+        later = follow(longer)
+        followed = [item for item in later.pictures(longer) if item["time_s"] < end]
+        contacts, last = later.contact, longer.duration_s
+    ways = [item["arrives_s"] / 3600 for item in followed if item["state"] == "delivered"]
+    wait_days, wait_open = longest(marks)
     on_minutes = total_seconds(seen.camera_on) / 60
     contact_s = total_seconds(seen.contact)
     return {
@@ -334,15 +371,17 @@ def _watch_pictures(mission: WatchMission, orbit: tuple | None = None) -> dict:
         "home": len(home),
         "lost": sum(item["state"] == "lost" for item in pictures),
         # From a picture to the next pass over a station, without any queue.
-        "next_station_h": _next_contact_h(chances, seen.contact),
-        # Pictures that were still on board at the end, and how long the oldest one had waited.
+        "next_station_h": _next_contact_h(chances, contacts),
+        # Pictures of the study that never came home while it was followed, and how long the
+        # oldest one had waited by then.
         "waiting_h": max(
-            ((end - item["time_s"]) / 3600 for item in pictures if item["state"] == "taken"),
+            ((last - item["time_s"]) / 3600 for item in followed if item["state"] == "taken"),
             default=0.0,
         ),
-        "wait_days": longest(marks),
-        "wait_without_radio_days": longest(chances),
-        "way_h": max((item["arrives_s"] / 3600 for item in home), default=None),
+        "wait_days": wait_days,
+        "wait_open": wait_open,
+        "wait_without_radio_days": longest(chances)[0],
+        "way_h": max(ways, default=None),
         "detail_m": max(detail, default=None),
         "straight_detail_m": float(study.camera.detail_m(study.altitude_km)),
     }
@@ -372,6 +411,7 @@ def _watch_budget(design: WatchDesign, seen: dict | None) -> BudgetDesign:
         camera_minutes=minutes,
         data_gbit_day=download_mbit_s(design) * contact * 60 / 1e3,
         contact_minutes_day=contact,
+        transmitter_w=design.transmitter_w,
         antenna_m=design.antenna_m,
     )
 
@@ -387,19 +427,31 @@ def _watch_table(mission: WatchMission, seen, seen_error, mass, mass_error) -> l
         )
     if goals.longest_wait_days is not None:
         goal, result, why = goals.longest_wait_days, None, seen_error
+        never = still_open = False
         if seen:
-            result = seen["wait_days"]
+            result, still_open = seen["wait_days"], seen["wait_open"]
             missing = seen["chances"] - seen["home"]
-            if result <= goal:
-                why = f"{seen['home']} of {seen['chances']} pictures reach the ground in 30 days."
-            elif not mission.stations:
-                why = "There is no ground station, so no picture arrives."
+            if not mission.stations:
+                never, why = True, "There is no ground station, so no picture arrives."
             elif not seen["chances"]:
-                why = "The satellite never passes the place in daylight and within its side look."
-            elif seen["wait_without_radio_days"] <= goal:
-                why = f"The passes come often enough, but {missing} pictures never arrive. " + (
-                    radio if behind else "They wait for a station."
+                why = (
+                    "In these 30 days the satellite never passes the place in daylight and within "
+                    "its side look."
                 )
+            elif result <= goal and not seen["home"]:
+                why = "No picture reaches the ground in 30 days. Nobody knows how long it takes."
+            elif result <= goal and still_open:
+                why = (
+                    "The longest wait touches the start or the end of the 30 days, so it may be "
+                    "longer than this."
+                )
+            elif result <= goal:
+                why = f"{seen['home']} of {seen['chances']} pictures reach the ground in 30 days."
+            elif seen["wait_without_radio_days"] <= goal:
+                why = (
+                    f"The passes come often enough, but {missing} pictures do not arrive within "
+                    "the 30 days. "
+                ) + (radio if behind else "They wait for a station.")
             else:
                 why = (
                     "The passes themselves are too rare. A wider side look or another height "
@@ -407,7 +459,14 @@ def _watch_table(mission: WatchMission, seen, seen_error, mass, mass_error) -> l
                 )
         found.append(
             Requirement(
-                "longest_wait_days", "Longest wait for a new picture", goal, result, "days", why=why
+                "longest_wait_days",
+                "Longest wait for a new picture",
+                goal,
+                result,
+                "days",
+                why=why,
+                never=never,
+                open=still_open,
             )
         )
     if goals.detail_m is not None:
@@ -443,13 +502,11 @@ def _watch_table(mission: WatchMission, seen, seen_error, mass, mass_error) -> l
                     f"The memory is full, and {seen['lost']} of {seen['chances']} pictures "
                     "are lost."
                 )
-            elif seen["waiting_h"] > goal:
+            elif seen["waiting_h"]:
                 result, still_open = max(seen["waiting_h"], result or 0.0), True
                 why = (radio + " " if behind else "") + (
-                    "A picture is still on board when the 30 days end."
+                    f"A picture of these 30 days is still on board on day {FOLLOW_DAYS:g}."
                 )
-            elif result is None:
-                why = "No picture has arrived before the 30 days end."
             elif result <= goal:
                 why = "This is the longest way of a picture from the camera to a station."
             elif behind:
@@ -546,7 +603,9 @@ def analyze_watch(mission: WatchMission) -> dict:
         "budget": budget,
         "notices": [
             "Clouds are left out. In reality many of these pictures would show only clouds.",
-            "The study covers 30 days from 1 June 2027. In winter the Sun stands lower.",
+            "The study covers 30 days from 1 June 2027. In winter the Sun stands lower. Pictures "
+            "that are still on board when they end are followed until they arrive.",
+            *_fastest_notice(design),
             "The satellite turns 60 deg in 40 s, carries 20 kg of other equipment and keeps the "
             "margins of the Spacecraft budget module.",
             "Stations have a 3.7 m dish and see the satellite from 10 deg above the horizon. The "
@@ -554,6 +613,18 @@ def analyze_watch(mission: WatchMission) -> dict:
             "Masses of the camera, wheels and frame are rules of thumb from a few real parts.",
         ],
     }
+
+
+def _fastest_notice(design: WatchDesign) -> list[str]:
+    """Says so when the link could carry more than the study counts."""
+    found, error = _attempt(lambda: {"speed": link_mbit_s(design)})
+    if error or found["speed"] <= FASTEST_DOWNLOAD_MBIT_S:
+        return []
+    return [
+        f"The link could carry {found['speed']:,.0f} Mbit/s. The mission counts "
+        f"{FASTEST_DOWNLOAD_MBIT_S:,.0f} Mbit/s, the most that this model allows. The transmitter "
+        "still draws its full power."
+    ]
 
 
 def _sum(parts: dict, *keys: str) -> float | None:
@@ -673,6 +744,11 @@ def _missing(service: dict, end: float) -> str | None:
     return max(shares, key=shares.get)
 
 
+def _still_open(service: dict) -> bool:
+    """Whether the longest silence touches the start or the end of the study."""
+    return service["longest_gap"] is not None and service["longest_gap"]["open"]
+
+
 def _contact_numbers(
     mission: ContactMission, full: dict, fewer: list[dict], highest_km: float
 ) -> dict:
@@ -684,9 +760,11 @@ def _contact_numbers(
     return {
         "contact_percent": 100 * share,
         "silence_h": full["longest_gap_s"] / 3600,
+        "silence_open": _still_open(full),
         "silence_reason": _missing(full, end),
         "lost_percent": lost,
         "broken_silence_h": worst["longest_gap_s"] / 3600,
+        "broken_open": _still_open(worst),
         "broken_reason": _missing(worst, end),
         "data_gbit_day": share * DAY_S * mission.design.speed_kbit_s / 1e6,
         "above_percent": 100 - lost["relay"],
@@ -731,7 +809,13 @@ def _contact_table(mission: ContactMission, seen: dict | None, error: str) -> li
                 why=why,
             )
         )
+    edge = (
+        " This silence touches the start or the end of the 28 days, so it may be longer than this."
+    )
     if goals.longest_silence_h is not None:
+        why = error
+        if seen:
+            why = because(seen["silence_reason"]) + (edge if seen["silence_open"] else "")
         found.append(
             Requirement(
                 "longest_silence_h",
@@ -739,13 +823,14 @@ def _contact_table(mission: ContactMission, seen: dict | None, error: str) -> li
                 goals.longest_silence_h,
                 seen["silence_h"] if seen else None,
                 "h",
-                why=because(seen["silence_reason"]) if seen else error,
+                why=why,
+                open=bool(seen and seen["silence_open"]),
             )
         )
     if goals.broken_silence_h is not None:
         why = error
         if seen:
-            why = because(seen["broken_reason"])
+            why = because(seen["broken_reason"]) + (edge if seen["broken_open"] else "")
             if mission.design.relays == 1:
                 why = "The only relay is broken, so nobody hears the team."
         found.append(
@@ -756,6 +841,8 @@ def _contact_table(mission: ContactMission, seen: dict | None, error: str) -> li
                 seen["broken_silence_h"] if seen else None,
                 "h",
                 why=why,
+                never=bool(seen and mission.design.relays == 1),
+                open=bool(seen and seen["broken_open"]),
             )
         )
     if goals.data_gbit_day is not None:
@@ -910,9 +997,8 @@ def best_watch(mission: WatchMission) -> dict:
     for height, mirror, antenna in product(*ranges.values()):
         design = replace(mission.design, altitude_km=height, mirror_m=mirror, antenna_m=antenna)
         one = replace(mission, design=design)
-        if height not in orbits:
-            orbits[height] = _attempt(lambda one=one: orbit_passes(_observation(one)))[0]
-        seen, error = _attempt(lambda one=one, height=height: _watch_pictures(one, orbits[height]))
+        passes = orbits.setdefault(height, {})
+        seen, error = _attempt(lambda one=one, passes=passes: _watch_pictures(one, passes))
         found, mass_error = _attempt(
             lambda design=design, seen=seen: solve(_watch_budget(design, seen))
         )

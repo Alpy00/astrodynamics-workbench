@@ -29,6 +29,7 @@ from astrodynamics.mission_design import (
     best_watch,
     download_mbit_s,
     judge_mission,
+    link_mbit_s,
 )
 from astrodynamics.spacecraft_budget import transmitter_power_w
 
@@ -77,7 +78,27 @@ def test_a_gap_never_passes():
     assert (found["works"], found["met"], found["unknown"]) == (False, 1, 1)
     assert judge_mission([])["works"] is False
     never = Requirement("c", "C", 5.0, 1.0, "h", never=True)
-    assert never.state == "broken"
+    assert never.state == "broken" and never.shortfall == 1
+
+
+@pytest.mark.parametrize(
+    ("result", "at_least", "state"),
+    # A result that was still growing: too long is certain, short enough is not.
+    [
+        (6.0, False, "broken"),
+        (5.0, False, "unknown"),
+        (1.0, False, "unknown"),
+        (6.0, True, "met"),
+        (5.0, True, "met"),
+        (1.0, True, "unknown"),
+    ],
+)
+def test_an_open_result_is_only_a_lower_bound(result, at_least, state):
+    line = Requirement("x", "X", 5.0, result, "h", at_least=at_least, open=True)
+    assert line.state == state
+    assert 0 <= line.shortfall <= 1
+    assert (line.shortfall == 1) == (state == "unknown")
+    assert judge_mission([line])["works"] is (state == "met")
 
 
 # Watch one place --------------------------------------------------------------------------------
@@ -112,7 +133,9 @@ def test_the_radio_uses_exactly_the_given_power():
     speed = download_mbit_s(design)
     budget = mission_design._watch_budget(design, mission_design._watch_pictures(WATCH))
     link = transmitter_power_w(budget)
-    assert link["radio_w"] == pytest.approx(design.transmitter_w, rel=1e-9)
+    assert link["radio_w"] == design.transmitter_w
+    assert link["needed_w"] == pytest.approx(design.transmitter_w, rel=1e-9)
+    assert transmitter_power_w(replace(budget, transmitter_w=None))["radio_w"] == link["needed_w"]
     assert link["rate_mbit_s"] == pytest.approx(speed, rel=1e-9)
     # Half the width has a quarter of the area, less a little: a narrow beam loses more to the
     # aiming error of 0.5 deg. Twice the power carries twice the data.
@@ -134,12 +157,104 @@ def test_a_smaller_antenna_breaks_the_way_home_and_nothing_else():
     numbers = chain(small)
     assert numbers["room"] < numbers["made"] == chain(good)["made"]
     assert "radio can send only" in lines(small)["arrival_hours"]["why"]
-    # The last picture is still on board, so its time is a lower bound.
-    assert lines(small)["arrival_hours"]["open"]
+    # The last picture is still on board on day 30. It is followed until it arrives.
+    assert not lines(small)["arrival_hours"]["open"]
+    assert lines(small)["arrival_hours"]["result"] == pytest.approx(37.7, abs=0.1)
     # An even smaller one also loses pictures, so the wait gets too long.
     tiny = lines(analyze_watch(changed(WATCH, antenna_m=0.05)))
     assert tiny["longest_wait_days"]["state"] == "broken"
-    assert "never arrive" in tiny["longest_wait_days"]["why"]
+    assert "do not arrive within the 30 days" in tiny["longest_wait_days"]["why"]
+
+
+ONLY_WAIT = {"detail_m": None, "arrival_hours": None, "mass_kg": None}
+
+
+def test_a_wait_without_any_picture_is_never_confirmed():
+    """30 days without a picture are not a wait of 30 days."""
+    goals = WatchGoals(longest_wait_days=30, **ONLY_WAIT)
+    # The satellite looks straight down and never passes the place: 0 of 0.
+    none = analyze_watch(replace(changed(WATCH, max_look_deg=1), goals=goals))
+    line = lines(none)["longest_wait_days"]
+    assert chain(none)["chances"] == chain(none)["home"] == 0
+    assert none["observation"]["summary"]["wait_open"]
+    assert (line["state"], line["open"], line["result"]) == ("unknown", True, 30)
+    assert not none["works"] and "never passes the place" in line["why"]
+    # Ten pictures and no station: 0 of 10, and none will ever come.
+    unsent = analyze_watch(replace(WATCH, goals=goals, stations=()))
+    line = lines(unsent)["longest_wait_days"]
+    assert (chain(unsent)["chances"], chain(unsent)["home"]) == (10, 0)
+    assert (line["state"], line["never"], unsent["works"]) == ("broken", True, False)
+    # A shorter goal is missed for certain.
+    strict = analyze_watch(
+        replace(changed(WATCH, max_look_deg=1), goals=WatchGoals(longest_wait_days=6, **ONLY_WAIT))
+    )
+    assert lines(strict)["longest_wait_days"]["state"] == "broken"
+    # With pictures the same goal is met, by a wait between two of them.
+    good = analyze_watch(replace(WATCH, goals=goals))
+    assert good["works"] and not lines(good)["longest_wait_days"]["open"]
+
+
+def test_pictures_on_board_at_the_end_are_followed():
+    """The last two pictures of the 30 days need more than 50 h. They may not be overlooked."""
+    slow = changed(WATCH, antenna_m=0.13, memory_gbit=5000)
+    result = analyze_watch(replace(slow, goals=WatchGoals(longest_wait_days=7, arrival_hours=40)))
+    line = lines(result)["arrival_hours"]
+    assert (chain(result)["home"], chain(result)["chances"]) == (8, 10)
+    assert (line["state"], line["open"], result["works"]) == ("broken", False, False)
+    # The same pictures in longer studies, each with its own new pictures at the end.
+    for days in (34, 42, 80):
+        study = replace(mission_design._observation(slow), days=days)
+        pictures = mission_design.observe(study).pictures(study)
+        first = [item for item in pictures if item["time_s"] < 30 * 86400]
+        assert len(first) == 10 <= len(pictures)
+        assert all(item["state"] == "delivered" for item in first)
+        assert max(item["arrives_s"] for item in first) / 3600 == pytest.approx(
+            line["result"], abs=1e-3
+        )
+        # Later pictures wait even longer. They belong to another month.
+        if days == 80:
+            late = [item["arrives_s"] or 0 for item in pictures[10:]]
+            assert max(late) / 3600 > line["result"] + 1
+    enough = analyze_watch(replace(slow, goals=WatchGoals(arrival_hours=52)))
+    assert lines(enough)["arrival_hours"]["state"] == "met"
+
+
+def test_a_station_that_never_sees_the_satellite():
+    # The orbit stays 7 deg away from the pole, so nothing ever stands 60 deg high there.
+    pole = replace(mission_design.SVALBARD, latitude_deg=90, minimum_elevation_deg=60)
+    blind = (("Pole", pole),)
+    roomy = changed(WATCH, memory_gbit=1e5)  # so that no picture is lost on the way
+    table = lines(analyze_watch(replace(roomy, stations=blind)))
+    line = table["arrival_hours"]
+    assert line["state"] == "broken" and line["open"] and line["result"] > 30 * 24
+    assert "still on board on day 60" in line["why"]
+
+
+def test_one_speed_for_pictures_data_and_mass():
+    """Above the fastest download the radio keeps its power, and all parts use the same speed."""
+    for watts in (0.5, 120, 250, 500):
+        mission = changed(WATCH, transmitter_w=watts)
+        seen = mission_design._watch_pictures(mission)
+        budget = mission_design._watch_budget(mission.design, seen)
+        link = transmitter_power_w(budget)
+        speed = download_mbit_s(mission.design)
+        assert seen["speed_mbit_s"] == speed == min(1e5, link_mbit_s(mission.design))
+        assert link["rate_mbit_s"] == pytest.approx(speed, rel=1e-9)
+        assert budget.data_gbit_day == pytest.approx(seen["room_gbit_day"], rel=1e-9)
+        assert link["radio_w"] == watts
+        result = analyze_watch(mission)
+        assert chain(result)["speed"] == pytest.approx(speed, rel=1e-5)
+        assert lines(result)["mass_kg"]["state"] in ("met", "broken")
+        assert any("The link could carry" in text for text in result["notices"]) == (watts > 100)
+    # Six stations near the pole see the satellite for hours. That is still no data limit.
+    poles = tuple(
+        (f"Pole {lon}", replace(mission_design.SVALBARD, latitude_deg=lat, longitude_deg=lon))
+        for lat in (-85, 85)
+        for lon in (-120, 0, 120)
+    )
+    busy = replace(changed(WATCH, transmitter_w=250, altitude_km=1000), stations=poles)
+    assert mission_design._watch_pictures(busy)["room_gbit_day"] > 1e6
+    assert lines(analyze_watch(busy))["mass_kg"]["result"] is not None
 
 
 def test_reasons_name_the_right_part():
@@ -375,6 +490,16 @@ def test_api_defaults_errors_and_search():
         best = client.post("/api/v1/mission-design/watch/best", json=watch_body())
         assert best.status_code == 200 and best.json()["works"]
 
+        # An open wait, a late picture and a very strong radio, as the page sends them.
+        blind = watch_body(max_look_deg=1) | {"goals": {"longest_wait_days": 30}}
+        answer = client.post("/api/v1/mission-design/watch", json=blind).json()
+        assert answer["works"] is False and answer["requirements"][0]["state"] == "unknown"
+        late = watch_body(antenna_m=0.13, memory_gbit=5000) | {"goals": {"arrival_hours": 40}}
+        answer = client.post("/api/v1/mission-design/watch", json=late).json()
+        assert answer["works"] is False and answer["requirements"][0]["state"] == "broken"
+        strong = watch_body(transmitter_w=250) | {"goals": {"mass_kg": 200}}
+        answer = client.post("/api/v1/mission-design/watch", json=strong).json()
+        assert answer["requirements"][0]["result"] is not None
         bad = client.post("/api/v1/mission-design/watch", json=watch_body(mirror_m=9))
         assert bad.status_code == 422 and "Mirror" in bad.text
         extra = watch_body() | {"surprise": 1}

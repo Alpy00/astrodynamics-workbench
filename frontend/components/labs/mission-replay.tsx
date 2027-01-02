@@ -161,7 +161,7 @@ function Proof({ data }: { data: Flight }) {
     how = "The company published dates and orbit heights, but no tracking file. So this is our own path that fits them, not a record of the real one. The numbers we did not use are the test.";
     stats = [{ ...flightTime, note: `the real flight took ${plain(summary.real_duration_days, 1)} days` }, farthest, { label: "Braking at the Moon", value: plain(summary.capture_m_s, 0), unit: "m/s" }];
   }
-  const speedNote = data.kind !== "tour" ? "" : data.flybys.length ? "Each jump is a planet sharing a little of its own motion. The planet slows down too, by far less than anyone could measure."
+  const speedNote = data.kind !== "tour" ? "" : data.flybys.length ? "Each jump is a trade with a planet. A ship that passes behind the planet gains speed and the planet loses a little. A ship that passes in front loses speed and the planet gains it. The planet is so heavy that nobody could measure its share."
     : data.engine || data.mission === "roadster" ? "Falling toward the Sun makes it faster and climbing away makes it slower, once in every lap." : "The ship climbs away from the Sun and slows down, like a ball rolling uphill.";
   return <>
     <section className="proof"><h2>How close is this to the real flight?</h2>

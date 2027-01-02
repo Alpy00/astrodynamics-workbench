@@ -9,7 +9,7 @@ import { PicturePass, type ObservationResult } from "@/components/labs/earth-obs
 import { RelayStage, type RelayResult, type RelayView } from "@/components/labs/lunar-relay";
 import { list, locate, short, StationPicker } from "@/components/stations";
 import { KINDS, type GoalField, type Requirement } from "@/lib/mission-kinds";
-import { download, fileName, writeMission } from "@/lib/mission-file";
+import { download, fileName, gapsOf, writeMission } from "@/lib/mission-file";
 import { Report } from "./report";
 import { differences, Effects, goalText, RequirementTable, resultText, type Column } from "./requirements";
 import { keyOf, type Answer, type Best, type WorkBench } from "./use-work";
@@ -46,7 +46,7 @@ function Searched({ best, kind, name, opened }: { best: Best; kind: "watch" | "c
   const fixed = kind === "watch" ? `at a height of ${plain(best.design.altitude_km)} km` : `with ${plain(best.design.relays)} relay${best.design.relays === 1 ? "" : "s"}`;
   return <section className="panel searched" aria-label="Find the best">
     <h2>{!opened ? `${name} is already the best of ${plain(best.tried)} designs` : best.works ? `Found: ${opened} is the best of ${plain(best.tried)} designs` : `None of ${plain(best.tried)} designs does everything. ${opened} comes closest`}</h2>
-    <p>{best.works ? <>{plain(best.working)} of them do everything you asked. {spec.winner}</> : <>It meets {best.met} of {best.asked} requirements, {name} meets {best.met_before}. Relax a requirement, or change an input that the search leaves alone.</>} {spec.range}</p>
+    <p>{best.works ? <>{plain(best.working)} of them do everything you asked. {spec.winner}</> : <>It meets {best.met} of {best.asked} requirements{opened ? `, ${name} meets ${best.met_before}` : ""}. Relax a requirement, or change an input that the search leaves alone.</>} {spec.range}</p>
     <div className="search-map"><table><caption>Requirements met {fixed}<small>{spec.y} ↑</small></caption>
       <tbody>{ys.map((y) => <tr key={y}><th scope="row">{plain(y, 3)}</th>{xs.map((x) => {
         const cell = cells.find((item) => item.x === x && item.y === y), met = cell?.met ?? 0;
@@ -83,7 +83,7 @@ function Reopened({ bench, columns }: { bench: WorkBench; columns: Column[] }) {
 
 export function Designer({ bench, openFile, fileError }: { bench: WorkBench; openFile: (file: File) => void; fileError: string | null }) {
   const { work, current, run } = bench, { mission, active } = work, kind = KINDS[mission.kind];
-  const [report, setReport] = useState(false);
+  const [report, setReport] = useState(false), [unsaved, setUnsaved] = useState(false);
   // The ready mission is calculated as soon as the page opens. An answered request is not sent again.
   const started = Boolean(Object.keys(work.answers).length || Object.keys(work.busy).length || Object.keys(work.errors).length);
   useEffect(() => { if (!started) run(); }, [started, run]);
@@ -97,7 +97,9 @@ export function Designer({ bench, openFile, fileError }: { bench: WorkBench; ope
   const parent = mission.drafts.find((item) => item.id === current.from), before = parent && !columns.find((item) => item.id === parent.id)!.stale ? work.answers[parent.id].data : null;
   const place = mission.kind === "watch" ? short(locate(String(mission.place.place)).name) : `${plain(Math.abs(Number(mission.place.latitude)), 1)}° ${Number(mission.place.latitude) < 0 ? "south" : "north"}`;
   const errors = columns.filter((item) => item.error);
-  const save = () => download(fileName(mission.name), writeMission(mission, columns.map((item) => item.stale ? null : item.lines)));
+  // Every design goes into the file, also the ones that are not on the screen.
+  const gaps = gapsOf(mission);
+  const save = () => { setUnsaved(gaps.length > 0); if (!gaps.length) download(fileName(mission.name), writeMission(mission, columns.map((item) => item.stale ? null : item.lines))); };
   const submit = (event: FormEvent) => { event.preventDefault(); run(); };
 
   if (report && !waiting) return <Report mission={mission} place={place} close={() => setReport(false)} designs={mission.drafts.map((draft, at) => ({ ...columns[at], values: draft.values, chain: work.answers[draft.id].data.chain, notices: work.answers[draft.id].data.notices }))} />;
@@ -110,6 +112,7 @@ export function Designer({ bench, openFile, fileError }: { bench: WorkBench; ope
         <button type="button" className="button secondary" onClick={bench.reset} title="Back to the ready mission"><RotateCcw size={17} />Start again</button></div>
     </div>
     {fileError ? <div className="error-banner lab-error" role="alert"><AlertCircle size={18} /><span>{fileError}</span></div> : null}
+    {unsaved && gaps.length ? <div className="error-banner lab-error" role="alert"><AlertCircle size={18} /><span>The mission was not saved, because an incomplete file could not be opened again. Fill in {list(gaps)} first.</span></div> : null}
     <Reopened bench={bench} columns={columns} />
     <div className="lab">
       <form className="panel lab-form mission-form" onSubmit={submit}>

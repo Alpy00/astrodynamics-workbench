@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
-import { NumberInput } from "@/components/number-input";
+import { NumberField, NumberInput } from "@/components/number-input";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { Explained } from "@/components/term";
 import { SpaceScene } from "@/components/space-scene";
@@ -240,12 +240,12 @@ export function OrbitalElementsTool() {
             </div>
           ) : (
             <div className="elements-input-grid">
-              <label><Explained>Semi-major axis</Explained><span>km</span><NumberInput value={elementInput.semi_major_axis_km} set={(next) => setElementInput({ ...elementInput, semi_major_axis_km: next })} /></label>
-              <label><Explained>Eccentricity</Explained><span>—</span><NumberInput min={0} value={elementInput.eccentricity} set={(next) => setElementInput({ ...elementInput, eccentricity: next })} /></label>
-              <label><Explained>Inclination, i</Explained><span>deg</span><NumberInput min={0} max={180} value={elementInput.inclination_deg} set={(next) => setElementInput({ ...elementInput, inclination_deg: next })} /></label>
-              <label><Explained>RAAN, Ω</Explained><span>deg</span><NumberInput min={-360} max={360} value={elementInput.raan_deg} set={(next) => setElementInput({ ...elementInput, raan_deg: next })} /></label>
-              <label><Explained>Argument of periapsis, ω</Explained><span>deg</span><NumberInput min={-360} max={360} value={elementInput.argument_of_periapsis_deg} set={(next) => setElementInput({ ...elementInput, argument_of_periapsis_deg: next })} /></label>
-              <label><Explained>True anomaly, ν</Explained><span>deg</span><NumberInput min={-360} max={360} value={elementInput.true_anomaly_deg} set={(next) => setElementInput({ ...elementInput, true_anomaly_deg: next })} /></label>
+              <NumberField label="Semi-major axis" unit="km" value={elementInput.semi_major_axis_km} set={(next) => setElementInput({ ...elementInput, semi_major_axis_km: next })} />
+              <NumberField label="Eccentricity" unit="—" min={0} value={elementInput.eccentricity} set={(next) => setElementInput({ ...elementInput, eccentricity: next })} />
+              <NumberField label="Inclination, i" unit="deg" min={0} max={180} value={elementInput.inclination_deg} set={(next) => setElementInput({ ...elementInput, inclination_deg: next })} />
+              <NumberField label="RAAN, Ω" unit="deg" min={-360} max={360} value={elementInput.raan_deg} set={(next) => setElementInput({ ...elementInput, raan_deg: next })} />
+              <NumberField label="Argument of periapsis, ω" unit="deg" min={-360} max={360} value={elementInput.argument_of_periapsis_deg} set={(next) => setElementInput({ ...elementInput, argument_of_periapsis_deg: next })} />
+              <NumberField label="True anomaly, ν" unit="deg" min={-360} max={360} value={elementInput.true_anomaly_deg} set={(next) => setElementInput({ ...elementInput, true_anomaly_deg: next })} />
             </div>
           )}
 

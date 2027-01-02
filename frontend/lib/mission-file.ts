@@ -29,6 +29,16 @@ export function requestOf(mission: Mission, draft: Draft) {
   return { goals: mission.goals, design, place: placeOf(mission), stations: split(stations).map(stationOf) };
 }
 
+/** Inputs that a file cannot hold: empty numbers in any design, and a place outside the map. */
+export function gapsOf({ kind, place, drafts }: Mission): string[] {
+  const outside = (key: string, most: number) => !(Math.abs(Number(place[key])) <= most);
+  return [
+    ...(kind === "contact" ? ([["latitude", "Latitude", 90], ["longitude", "Longitude", 180]] as const).filter(([key, , most]) => outside(key, most)).map(([, label]) => `“${label}” of the team`) : []),
+    ...drafts.flatMap(({ name, values }) => KINDS[kind].groups.flatMap((group) => group.fields).filter(({ key }) => !Number.isFinite(values[key])).map(({ label }) => `“${label}” in ${name}`)),
+  ];
+}
+
+/** Call it only without `gapsOf`. JSON has no word for an empty number, and the file could not be opened again. */
 export function writeMission(mission: Mission, results: (Requirement[] | null)[], saved = new Date()): string {
   const index = (id: number | null) => { const at = mission.drafts.findIndex((item) => item.id === id); return at < 0 ? null : at; };
   return `${JSON.stringify({

@@ -3,7 +3,7 @@
 import { Check, Pause, Play, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { ChallengeOffer, ChallengePanel, useChallengeAsked } from "@/components/challenge";
+import { ChallengeOffer, ChallengePanel, leaveChallenge, useChallengeAsked } from "@/components/challenge";
 import { Choice, plain } from "@/components/lab";
 import { LineChart, useWidth } from "@/components/line-chart";
 import { calculate } from "@/lib/api";
@@ -347,7 +347,7 @@ export function LandingSimulator() {
 
 function FreeOrChallenge({ asked }: { asked: boolean }) {
   const [challenge, setChallenge] = useState(asked);
-  return challenge ? <Shackleton onLeave={() => setChallenge(false)} /> : <><FreeFlight /><ChallengeOffer text={CHALLENGES.shackleton} onStart={() => setChallenge(true)} /></>;
+  return challenge ? <Shackleton onLeave={() => { leaveChallenge(); setChallenge(false); }} /> : <><FreeFlight /><ChallengeOffer text={CHALLENGES.shackleton} onStart={() => setChallenge(true)} /></>;
 }
 
 function FreeFlight() {

@@ -179,7 +179,7 @@ function Results({ data, values, before, view, setView }: { data: RelayResult; v
     {before ? <Compare changes={before.changes} rows={[
       { label: "Contact", was: before.result.networks[before.result.networks.length - 1].service_fraction * 100, now: network.service_fraction * 100, show: (value) => `${plain(value, 1)}%`, more: "better" },
       { label: "Longest silence", was: before.result.networks[before.result.networks.length - 1].longest_gap_s, now: network.longest_gap_s, show: span, more: "worse" },
-      { label: "Contact after one breakdown", was: before.result.one_broken.service_fraction * 100, now: data.one_broken.service_fraction * 100, show: (value) => `${plain(value, 1)}%`, more: "better" },
+      { label: "Contact after one breakdown", was: before.result.one_broken.service_fraction * 100, now: (broken?.service_fraction ?? 0) * 100, show: (value) => `${plain(value, 1)}%`, more: "better" },
     ]} /> : null}
     <RelayStage data={data} on={on} toggle={(index) => setOn(on.map((yes, item) => item === index ? !yes : yes))} south={lat < 0} view={view} setView={setView} />
     {silent > 60 && active.length ? <section className="panel silence-why"><h2>Why is it silent?</h2>

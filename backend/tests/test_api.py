@@ -1,3 +1,5 @@
+import math
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -59,6 +61,27 @@ def test_state_to_elements_api_integration() -> None:
     assert payload["frame"].startswith("User-supplied central-body-centered inertial")
     assert payload["central_body_radius_km"] == 6371.0
     assert payload["surface_intersection"] is True
+
+
+@pytest.mark.parametrize("speed", [1e-8, 1e-7])
+def test_an_almost_radial_ellipse_is_answered_and_drawn_inside_its_apoapsis(speed) -> None:
+    response = client.post(
+        "/api/v1/orbital-elements/state-to-elements",
+        json={
+            "position_km": [7000, 0, 0],
+            "velocity_km_s": [0, speed, 0],
+            "gravitational_parameter_km3_s2": 398600.436,
+            "central_body_radius_km": 6371.0084,
+            "samples": 241,
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["elements"]["orbit_type"] == "elliptic"
+    apoapsis = payload["elements"]["apoapsis_radius_km"]
+    farthest = max(math.hypot(*point) for point in payload["orbit"]["positions_km"])
+    assert apoapsis == pytest.approx(7000, rel=1e-9)
+    assert farthest == pytest.approx(apoapsis, rel=1e-9)
 
 
 def test_elements_to_state_api_integration() -> None:

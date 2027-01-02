@@ -45,6 +45,7 @@ SEARCH_STEP_S = 30.0
 WIDEST_LOOK_DEG = 60.0
 LOWEST_ELEVATION_DEG = 10.0  # closer to the horizon haze and stretching ruin a picture
 MAX_DAYS = 90
+FASTEST_DOWNLOAD_MBIT_S = 1e5
 MAX_STATIONS = 6
 SHOWN_PASSES = 40
 LOOKS_DEG = np.arange(5, 61, 2.5)
@@ -123,7 +124,7 @@ class ObservationDesign:
             ("Strip length (km)", self.strip_km, 1, 2000),
             ("Other pictures (minutes per lap)", self.other_minutes, 0, 40),
             ("Memory (Gbit)", self.memory_gbit, 0.1, 1e6),
-            ("Download speed (Mbit/s)", self.downlink_mbit_s, 0.001, 1e5),
+            ("Download speed (Mbit/s)", self.downlink_mbit_s, 0.001, FASTEST_DOWNLOAD_MBIT_S),
         ):
             if not np.isfinite(value) or not low <= value <= high:
                 raise ValidationError(f"{name} must be between {low:g} and {high:g}.")

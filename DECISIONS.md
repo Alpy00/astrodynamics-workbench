@@ -1,5 +1,23 @@
 # Architecture decision log
 
+## 2027-01-02 — What a study of limited length can prove
+
+An outside report named 20 errors. All were reproduced and corrected. These change a convention:
+
+- **A result cut off by the end of a study is a lower bound.** It can break an upper limit and reach a lower one, but it never
+  confirms an upper limit. Such a requirement "could not be evaluated", and the design does not work. This holds for the wait for a
+  picture, its way to the ground, and the silences of the Moon relays.
+- **Pictures on board at the end of the 30 days are followed up to day 60.** Leaving them out made a full memory look fast.
+- **The lunar engine never burns below its minimum throttle,** also in the last metres. A lander that is too light for it gets an
+  explanation instead of a landing.
+- **Wheel limits hold at every control step,** with the one step of delay counted in. No tolerance is needed any more.
+- **Thin ellipses are drawn from energy and angular momentum,** because one minus the eccentricity loses all its digits there.
+- **The fastest download is 100,000 Mbit/s in every part of a mission.** The mass uses the transmitter that the reader chose, and not
+  the one that the data would need.
+- **A mission file is complete or not written.** Empty inputs are named instead.
+- **Leaving a challenge takes only `challenge` out of the address.** The rest of the address and everything typed stay.
+- **Solid areas with text have their own colours** (`--solid-1` to `--solid-3`, `--on-solid`), with a contrast of at least 4.5 to 1.
+
 ## 2027-01-01 — A review of every calculation, and what it changed
 
 All code, formulas and texts were read again, and the results were compared with separate calculations. 101 points were found and

@@ -4,10 +4,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, ArrowRight, LoaderCircle, Orbit } from "lucide-react";
 import { Readout } from "@/components/lab";
 import { LineChart } from "@/components/line-chart";
-import { NumberInput } from "@/components/number-input";
+import { NumberField } from "@/components/number-input";
 import { PlaybackBar, usePlayback } from "@/components/playback";
 import { SpaceScene } from "@/components/space-scene";
-import { Explained } from "@/components/term";
 import { requestEarthLab } from "@/lib/api";
 import { defaultEarthInputs, earthPayload, type EarthLabInputs, type EarthLabKind, type EarthOrbitResult } from "@/lib/earth-labs";
 
@@ -84,7 +83,7 @@ export function EarthLab({ kind }: { kind: EarthLabKind }) {
   }
   const dirty = !!submitted && JSON.stringify(earthPayload(kind, input)) !== JSON.stringify(earthPayload(kind, submitted));
   function field(key: keyof EarthLabInputs, label: string, unit: string, min: number, max: number, step: string | number = "any") {
-    return <label key={key}><Explained>{label}</Explained><span>{unit}</span><NumberInput min={min} max={max} step={step} value={input[key] as number} set={(next) => setInput({ ...input, [key]: next })} /></label>;
+    return <NumberField key={key} label={label} unit={unit} min={min} max={max} step={step} value={input[key] as number} set={(next) => setInput({ ...input, [key]: next })} />;
   }
   function preset(name: string) {
     const defaults = defaultEarthInputs(kind);

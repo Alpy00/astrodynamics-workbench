@@ -90,6 +90,8 @@ class BudgetRequest(StrictRequest):
     camera_minutes: float = 4
     data_gbit_day: float = 1000
     contact_minutes_day: float = 60
+    # None: just enough for the data.
+    transmitter_w: float | None = None
     antenna_m: float = 0.2
     frequency_ghz: float = 8.2
     ground_dish_m: float = 3.7

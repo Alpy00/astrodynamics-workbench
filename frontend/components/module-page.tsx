@@ -6,7 +6,9 @@ import { LabArt } from "@/components/lab-art";
 import { findModule } from "@/lib/labs";
 
 /** The frame of every module: group band, plain words, the tool itself, then the optional depth. */
-export function ModulePage({ path, deeper, children, className = "" }: { path: string; deeper: ReactNode; children: ReactNode; className?: string }) {
+export function ModulePage({ path, deeper, children, className = "", tryIt }: { path: string; deeper: ReactNode; children: ReactNode; className?: string;
+  /** Advice of a page with several views. Otherwise the one from the module list. */
+  tryIt?: ReactNode }) {
   const { group, lab } = findModule(path)!;
   return (
     <div className="module" data-group={group.id}>
@@ -20,7 +22,7 @@ export function ModulePage({ path, deeper, children, className = "" }: { path: s
         <section className="plain" aria-label="In plain words">
           <div><h2>What it does</h2><p>{lab.what}</p></div>
           <div><h2>How it works</h2><p>{lab.how}</p><DeeperLink /></div>
-          <div><h2>Try this</h2><p>{lab.tryIt}</p></div>
+          <div><h2>Try this</h2><p>{tryIt ?? lab.tryIt}</p></div>
         </section>
         {children}
         <Deeper>{deeper}</Deeper>

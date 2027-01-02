@@ -22,16 +22,20 @@ const unit = (text: string) => !text ? "" : text === "%" ? "%" : ` ${text}`;
 /** “at most 6 days”. */
 export const goalText = ({ unit: name, atLeast }: Pick<GoalField, "unit" | "atLeast">, value: number) => `${atLeast ? "at least" : "at most"} ${plain(value, 4)}${unit(value === 1 && name === "days" ? "day" : name)}`;
 
+/** What never happens: the end of a silence, or else the arrival of a picture. */
+const endless = (line: Requirement) => line.key.endsWith("silence_h");
+
 export function resultText(line: Requirement): string {
-  if (line.never) return "never";
+  if (line.never) return endless(line) ? "no end" : "never";
   if (line.result === null) return "—";
   const text = amount(line.result, { limit: line.goal, unit: line.unit, at_least: line.at_least });
   return `${line.open ? "over " : ""}${text === "0" && line.result > 0 ? "under 0.1" : text}${unit(line.unit)}`;
 }
 
 function marginText(line: Requirement): string {
-  if (line.never) return "It never arrives";
+  if (line.never) return endless(line) ? "It never ends" : "It never arrives";
   if (line.margin === null) return "No result, so it does not count as met";
+  if (line.state === "unknown") return "Still going on when the study ends";
   const size = Math.abs(line.margin), digits = size >= 100 ? 0 : size >= 1 ? 1 : 2;
   const value = `${size > 0 && Number(size.toFixed(digits)) === 0 ? `under ${10 ** -digits}` : plain(size, digits)}${unit(line.unit)}`;
   if (line.margin >= 0) return size === 0 ? "Exactly at the goal" : `${value} to spare`;

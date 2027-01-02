@@ -69,6 +69,7 @@ class BudgetDesign:
     # Radio
     data_gbit_day: float = 1000.0
     contact_minutes_day: float = 60.0
+    transmitter_w: float | None = None  # None: just enough for the data
     antenna_m: float = 0.2
     frequency_ghz: float = 8.2
     ground_dish_m: float = 3.7
@@ -105,8 +106,10 @@ class BudgetDesign:
             ("Camera mass (kg)", "camera_mass_kg", 0, 10_000),
             ("Camera power (W)", "camera_power_w", 0, 20_000),
             ("Camera minutes per lap", "camera_minutes", 0, 90),
-            ("Data per day (Gbit)", "data_gbit_day", 0, 1e6),
+            # 100,000 Mbit/s for a whole day are 8.64e6 Gbit.
+            ("Data per day (Gbit)", "data_gbit_day", 0, 1e7),
             ("Contact per day (minutes)", "contact_minutes_day", 1, 1440),
+            ("Transmitter (W)", "transmitter_w", 0, 20_000),
             ("Antenna (m)", "antenna_m", 0.05, 5),
             ("Frequency (GHz)", "frequency_ghz", 1, 50),
             ("Dish on the ground (m)", "ground_dish_m", 0.5, 40),
@@ -162,7 +165,11 @@ def slant_range_km(altitude_km: float, elevation_deg: float) -> float:
 
 
 def transmitter_power_w(design: BudgetDesign) -> dict:
-    """Radio power for the wanted rate, from the link budget with a 1 W transmitter."""
+    """Radio power for the wanted rate, from the link budget with a 1 W transmitter.
+
+    ``needed_w`` is that power. ``radio_w`` is what the radio really sends with: the same, or the
+    transmitter that the design names.
+    """
     rate = design.data_gbit_day * 1e9 / (design.contact_minutes_day * 60)
     wavelength = 0.299792458 / design.frequency_ghz
     gain = 10 * np.log10(0.55 * (pi * design.antenna_m / wavelength) ** 2)
@@ -178,9 +185,11 @@ def transmitter_power_w(design: BudgetDesign) -> dict:
     ).validate()
     distance = slant_range_km(design.altitude_km, LOWEST_ELEVATION_DEG)
     short_db = 10 * np.log10(max(rate, 1.0)) - link.rate_limit_db(distance, LOWEST_ELEVATION_DEG)
+    needed = float(10 ** (short_db / 10)) if rate > 0 else 0.0
     return {
         "rate_mbit_s": rate / 1e6,
-        "radio_w": float(10 ** (short_db / 10)) if rate > 0 else 0.0,
+        "needed_w": needed,
+        "radio_w": needed if design.transmitter_w is None else design.transmitter_w,
         "gain_dbi": float(gain),
         "distance_km": distance,
         "half_beam_deg": 35 * wavelength / design.antenna_m,

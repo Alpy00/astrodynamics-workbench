@@ -557,9 +557,9 @@ html[data-guide] .stage:not([data-expanded]) { container-type: inline-size; }
 .day-grid button { cursor: pointer; }
 .day-grid button:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
 .day-grid button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 1px; }
-:is(.day-grid, .day-key) [data-state="delivered"] { background: var(--s1); color: #fff; }
-:is(.day-grid, .day-key) [data-state="taken"] { background: var(--s2); color: #fff; }
-:is(.day-grid, .day-key) [data-state="lost"] { background: var(--s3); color: #fff; }
+:is(.day-grid, .day-key) [data-state="delivered"] { background: var(--solid-1); color: var(--on-solid); }
+:is(.day-grid, .day-key) [data-state="taken"] { background: var(--solid-2); color: var(--on-solid); }
+:is(.day-grid, .day-key) [data-state="lost"] { background: var(--solid-3); color: var(--on-solid); }
 :is(.day-grid, .day-key) [data-state="night"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 .day-key [data-state="none"] { background: color-mix(in srgb, var(--ink), transparent 90%); }
 .day-key { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0; padding: 0; list-style: none; }
@@ -691,7 +691,7 @@ html[data-guide] .stage:not([data-expanded]) { container-type: inline-size; }
 .search-map tfoot th { text-align: center; }
 .search-map tfoot td:first-child { width: auto; height: auto; background: none; }
 .search-map td { width: 58px; height: 38px; border-radius: 6px; background: color-mix(in srgb, var(--s1) calc(var(--share) * 46%), var(--surface-raised)); color: var(--ink); font-weight: 620; text-align: center; }
-.search-map td[data-all] { background: var(--s1); color: #fff; }
+.search-map td[data-all] { background: var(--solid-1); color: var(--on-solid); }
 .search-map td svg { vertical-align: -3px; }
 .search-map td[data-best] { outline: 3px solid var(--ink); outline-offset: 0; }
 .search-map > p { margin: 2px 0 0; color: var(--muted); font-size: .92rem; }

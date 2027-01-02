@@ -22,6 +22,8 @@ Plan and control
   of the free wheel momentum. The rest is left for control.
 * Ten times a second the controller reads the attitude, with noise, and corrects error and rate.
   Its command takes effect one step later.
+* A command is cut so that no wheel goes past its room before the next one arrives. Since
+  ``dh/dt = -u``, a wheel that holds ``h`` allows ``(h - room) / step <= u <= (h + room) / step``.
 
 Units: kg, m, N m, N m s, rad and s inside; degrees where a name says so.
 """
@@ -340,11 +342,11 @@ def simulate(design: PointingDesign, turns: list[Turn], duration_s: float) -> di
             # Cancel the turning of the wheels' own momentum, which the wheels report.
             j, k = (axis + 1) % 3, (axis + 2) % 3
             value += omega[j] * state[7 + k] - omega[k] * state[7 + j]
-            value = max(-limit, min(limit, value))
-            stored = state[7 + axis]
-            if (stored >= full and value < 0) or (stored <= -full and value > 0):
-                value = 0.0
-            wanted.append(value)
+            # What the wheel will hold when this command starts, and the room that is left then.
+            stored = state[7 + axis] - command[axis] * CONTROL_STEP_S
+            lowest = max(-limit, (stored - full) / CONTROL_STEP_S)
+            highest = min(limit, (stored + full) / CONTROL_STEP_S)
+            wanted.append(max(lowest, min(highest, value)))
         for _ in range(STEPS_PER_CONTROL):
             state = advance(state, true, command, (push, push, push), step)
         command = tuple(wanted)

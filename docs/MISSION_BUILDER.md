@@ -18,7 +18,12 @@ Every requirement has a goal, a result, a margin and a state. The margin is coun
 
 - **Met:** there is a result, and it reaches the goal.
 - **Not met:** there is a result, and it misses the goal. A picture that never arrives is also "not met".
-- **Could not be evaluated:** the calculation gave no result. This never counts as met, and the design does not work.
+- **Could not be evaluated:** the calculation gave no result, or the study ends before the answer is known. This never counts as
+  met, and the design does not work.
+
+A wait or a silence that touches the edge of the 30 days is only a lower bound. It can prove that a goal is missed, but not that
+it is reached. Pictures still on board after 30 days are followed for another 30 days. One that is still there on day 60 makes
+the arrival a lower bound too. Without any picture in 30 days, or without a station, the wait is never over: "not met".
 
 A failed calculation takes only its own requirements with it. A relay that falls onto the Moon leaves the four contact
 requirements open, while the number of relays is still judged. An empty goal is left out of the table.
@@ -36,7 +41,9 @@ The goals are examples for learning. They are not requirements of a real mission
 ## Radio
 
 - **Watch:** the satellite sends at the speed that closes the link at the lowest usable elevation, with a loss for imperfect
-  aiming of the antenna. Half the antenna gives a quarter of the speed.
+  aiming of the antenna. Half the antenna gives a quarter of the speed. Above 100,000 Mbit/s the model stops: the satellite sends
+  at that speed everywhere, in the pictures, the memory and the mass, and the page says so. The power of the transmitter that the
+  reader chose always counts in full.
 - **Contact:** antenna, transmitter and speed of the team give a longest distance. A relay farther away does not hear the team.
 
 ## Changing one thing
@@ -46,7 +53,7 @@ calculated again. **What the change does** compares a design with the one it was
 from the input to the requirement.
 
 Halving the antenna of the ready satellite lowers the speed from 485 to 122 Mbit/s. The camera makes 945 Gbit a day, the radio
-can send only 525, and the last picture is still on board when the study ends. Wait, detail and mass stay as they were.
+can send only 525, so pictures queue up and the slowest one needs 37.7 hours. Wait, detail and mass stay as they were.
 
 ## Find the best
 
@@ -58,7 +65,8 @@ The search tries every combination in a small, fixed range and opens the best on
 | Contact | 120 designs: 1 to 4 relays, antennas 0.1 to 0.5 m, 100 to 1,000 kbit/s | Most requirements met, then fewest relays and smallest antenna |
 
 With the ready goals 32 and 14 of them do everything. The best satellite weighs 136 kg instead of 164. For the Moon two relays
-are enough. If nothing meets all goals, the page says so and opens the closest design. "Best" always means the best one tried.
+are enough. An answer belongs to the goals it was searched for: when a goal, the place or the design it started from changes, it
+goes away. If nothing meets all goals, the page says so and opens the closest design. "Best" always means the best one tried.
 
 ## The file
 
@@ -72,6 +80,9 @@ are enough. If nothing meets all goals, the page says so and opens the closest d
 Units are part of the names, as in the API. When a file is opened, every design is calculated again and compared with the saved
 results. The page says whether all numbers are the same. A file of another kind, a newer version or a broken file is refused with
 a reason, and the mission on the screen stays as it is.
+
+An empty number has no word in JSON. So a mission with an empty input in any design, or without a place, is not saved. The page
+names every gap, also in the designs that are not open.
 
 **Report** is a page with the table, the reasons, all inputs and the limits of the model. The browser prints it or saves it as PDF.
 
@@ -94,5 +105,7 @@ a reason, and the mission on the screen stays as it is.
 | Watch and contact | The same numbers as the modules behind them |
 | Half the antenna | A quarter of the speed, and only the way home breaks |
 | Failed calculation | Only its own requirements stay open |
+| Goals at the edge: 0 pictures, no station, a picture still on board on day 60 | Never "met" |
+| A very strong transmitter | One speed in pictures, memory and mass |
 | Search | The design it opens, calculated on its own, has the same results. For the satellite, no lighter neighbour in the range works |
 | No internet | The same numbers in a process that may not open a connection |

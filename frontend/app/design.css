@@ -8,6 +8,8 @@
   --navy: var(--accent); --blue: var(--accent); --blue-bright: var(--accent);
   --orange: #a8431c; --green: #1f6e4a; --warn: #a8431c; --plot-grid: #dde1ec; --shadow: none;
   --s1: #5d8a1f; --s2: #2272ad; --s3: #b8531f; --s4: #7558c4;
+  /* Solid areas that carry text. The text keeps a contrast of at least 4.5 to 1 on all of them. */
+  --solid-1: #52791b; --solid-2: var(--s2); --solid-3: var(--s3); --on-solid: #ffffff;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -16,6 +18,7 @@
   --accent: #dfe5f7; --fill: #f1f3fa; --on-fill: #0f121c;
   --orange: #f3a27a; --green: #7fd6a6; --warn: #f3a27a; --plot-grid: #262c41;
   --s1: #7fae3a; --s2: #3f95c9; --s3: #d9774a; --s4: #9b7fe0;
+  --solid-1: var(--s1); --on-solid: #0f121c;
   color-scheme: dark;
 }
 [data-group="basics"] { --fill: #f5b335; --on-fill: #211700; --light: #855600; --dark: #f7bd4b; }
@@ -71,7 +74,7 @@ h4 { margin: 0; font-size: 1.05rem; }
 .bar-panel header p { margin: 0; }
 .bar-panel ul { display: grid; margin: 0; padding: 0; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 20px; list-style: none; }
 .bar-panel li a { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px; height: 100%; padding: 10px; border-radius: 10px; }
-.bar-panel li a:is(:hover, [aria-current]) { background: color-mix(in srgb, var(--on-fill), transparent 86%); }
+.bar-panel li a:is(:hover, [aria-current]) { background: color-mix(in srgb, #000000, transparent 86%); }
 .bar-panel li .lab-art { width: 104px; }
 .bar-panel li strong, .bar-panel li small { display: block; line-height: 1.3; }
 .bar-panel li small { font-size: .9rem; }
@@ -135,7 +138,7 @@ svg .drawn-globe .globe-crater { fill: none; stroke: currentColor; stroke-opacit
 .group-figure .wedge.alt { fill: color-mix(in srgb, currentColor, transparent 88%); }
 .group-figure figcaption { max-width: 44ch; margin-top: 18px; font-size: .95rem; }
 .band-modules { display: grid; margin: 0; padding: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; list-style: none; }
-.band-modules a { display: grid; position: relative; height: 100%; padding: 18px 20px 20px; grid-template-columns: 1fr auto; grid-template-rows: auto auto 1fr; border-radius: 12px; background: color-mix(in srgb, var(--on-fill), var(--fill) 88%); transition: background .2s, color .2s; }
+.band-modules a { display: grid; position: relative; height: 100%; padding: 18px 20px 20px; grid-template-columns: 1fr auto; grid-template-rows: auto auto 1fr; border-radius: 12px; background: color-mix(in srgb, #000000, var(--fill) 88%); transition: background .2s, color .2s; }
 .band-modules a:is(:hover, :focus-visible) { background: var(--on-fill); color: var(--fill); }
 [data-group="moon"] .band-modules a:is(:hover, :focus-visible), [data-group="basics"] .band-modules a:is(:hover, :focus-visible) { --fill: #211700; }
 [data-group="basics"] .band-modules a:is(:hover, :focus-visible) { color: #f5b335; }
@@ -340,6 +343,14 @@ svg .drawn-globe .globe-crater { fill: none; stroke: currentColor; stroke-opacit
   .ruler nav span + span { display: inline; }
   .ruler nav [data-group="planets"] { position: relative; }
   .ruler nav [data-group="planets"] span { position: absolute; right: 100%; color: #f1f3fa; }
+}
+
+/* Very narrow phones: name, help, theme and menu still fit beside each other, and the buttons keep their size. */
+@media (max-width: 380px) {
+  .bar-inner { gap: 4px; }
+  .bar-links { gap: 4px; }
+  .brand { gap: 6px; font-size: 1.05rem; }
+  .brand small { font-size: .68rem; }
 }
 
 /* The question mark in the top bar: a guide beside the page that frames what it talks about. */

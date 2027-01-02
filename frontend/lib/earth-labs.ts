@@ -22,8 +22,9 @@ export function earthPayload(kind: EarthLabKind, input: EarthLabInputs) {
   const base = { perigee_altitude_km, apogee_altitude_km, inclination_deg, raan_deg,
     argument_of_periapsis_deg, true_anomaly_deg, duration_hours, samples, epoch_utc };
   if (kind === "propagation") return { ...base, relative_tolerance: input.relative_tolerance };
-  return { ...base, j2: input.j2, drag: input.drag, moon: input.moon,
-    sun: input.sun, cd_area_mass_m2_kg: input.cd_area_mass_m2_kg,
+  const forces = { ...base, j2: input.j2, drag: input.drag, moon: input.moon, sun: input.sun };
+  // Without drag its inputs are not on the screen, so an empty one may not stop the calculation.
+  return !input.drag ? forces : { ...forces, cd_area_mass_m2_kg: input.cd_area_mass_m2_kg,
     density_at_400_kg_m3: input.density_at_400_kg_m3, scale_height_km: input.scale_height_km };
 }
 export interface EarthHistory {

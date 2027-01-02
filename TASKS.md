@@ -13,6 +13,13 @@
 - Rename the GitHub repository to match the new name, Trajectarium. Then update `DOWNLOADS` in `frontend/lib/brand.ts` and the
   links in `README.md`.
 
+## Completed — 2027-01-02 (not released)
+
+- The 20 points of an outside error report, each reproduced first: six in the calculations (open results counted as met, pictures
+  lost at the end of a study, lowest thrust of a lander, overfilled wheels, drawings of thin orbits, radio speed), nine in the pages
+  (files with empty numbers, old search answers, lost Mars inputs, a hidden field that stopped a calculation, leaving a challenge
+  and others) and five for reading and reaching everything (320 pixels, labels, contrast, search status, wording).
+
 ## Completed — 2027-01-01 (not released)
 
 - A review of all code, physics, formulas and texts. 101 points corrected, with new tests for the calculations. The conventions that changed

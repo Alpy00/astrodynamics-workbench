@@ -17,10 +17,12 @@ from astrodynamics.lunar_landing import (
     _braking,
     _pdi_state,
     _search,
+    _terminal,
     descent_orbit,
     guidance_acceleration,
     plan_lunar_landing,
     site_light,
+    surface_gravity_km_s2,
 )
 from astrodynamics.sun_earth_moon import body_to_frame, geocentric_state, moon_orientation
 
@@ -109,6 +111,62 @@ def test_altitude_error_outcomes(plan):
     assert rows[1000]["outcome"] == "impact" and not rows[1000]["safe"]
     # A small low estimate only costs propellant.
     assert rows[-100]["safe"] and rows[-100]["propellant_left_kg"] < rows[0]["propellant_left_kg"]
+
+
+@pytest.mark.parametrize("throttle", [0.4, 0.5, 0.6])
+def test_an_engine_stronger_than_the_weight_cannot_land(throttle):
+    """A constant speed needs 885 to 916 N. An engine that cannot go that low climbs again."""
+    design = replace(DESIGN, min_throttle=throttle)
+    with pytest.raises(TransferNotFoundError, match="cannot throttle down enough"):
+        plan_lunar_landing(design)
+    response = TestClient(app).post("/api/v1/lunar-landing/plan", json={"min_throttle": throttle})
+    assert response.status_code == 422
+    assert f"{3000 * throttle:,.0f} N" in response.json()["detail"]
+
+
+def test_the_ready_engine_covers_the_whole_terminal_descent(plan):
+    gravity = surface_gravity_km_s2() * 1000
+    gate, end = plan["braking"]["gate_mass_kg"] * gravity, plan["final_mass_kg"] * gravity
+    assert DESIGN.min_throttle * DESIGN.max_thrust_n < end < gate < DESIGN.max_thrust_n
+    assert end == pytest.approx(885, abs=1) and gate == pytest.approx(916, abs=1)
+
+
+@pytest.mark.parametrize(
+    ("throttle", "altitude", "outcome"),
+    [
+        (0.1, 100, "landed"),
+        (0.3, 100, "landed"),
+        (0.29, 5000, "too-strong"),
+        (0.6, 100, "too-strong"),
+        (0.1, 5000, "propellant"),
+        (0.6, 0.5, "landed"),
+    ],
+)
+def test_terminal_descent_against_an_independent_integration(throttle, altitude, outcome):
+    """Thrust is the weight or the lowest thrust, whichever is larger, until the tank is empty."""
+    design, mass = replace(DESIGN, min_throttle=throttle), 564.0
+    gravity = surface_gravity_km_s2() * 1000
+    exhaust = design.isp_s * STANDARD_GRAVITY_KM_S2 * 1000
+    lowest = throttle * design.max_thrust_n
+
+    def motion(_t, y):
+        thrust = max(lowest, y[2] * gravity) if y[2] > design.dry_mass_kg else 0.0
+        return [-y[1], gravity - thrust / y[2], -thrust / exhaust]
+
+    def ground(_t, y):
+        return y[0]
+
+    ground.terminal = True
+    flown = solve_ivp(
+        motion, (0, 20000), [altitude, 1.5, mass], events=ground, max_step=0.5, rtol=1e-8
+    )
+    speed, _, used, seconds, found = _terminal(design, mass, altitude)
+    assert found == outcome
+    assert seconds == pytest.approx(flown.t[-1], rel=2e-3)
+    assert speed == pytest.approx(flown.y[1, -1], rel=5e-3)
+    assert used == pytest.approx(mass - flown.y[2, -1], rel=5e-3)
+    # An engine that is a little too strong near the ground only makes the landing softer.
+    assert speed <= 1.5 or outcome != "landed"
 
 
 def test_site_light_at_subsolar_and_sub_earth_points():

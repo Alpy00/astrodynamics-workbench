@@ -18,6 +18,8 @@ interface Work {
   answers: Record<number, { key: string; data: Answer }>;
   busy: Record<number, boolean>; errors: Record<number, string>;
   best: { data: Best; name: string; opened: string | null } | null; searching: boolean; searchError: string | null;
+  /** The design that the last search started from. */
+  searched: number | null;
   /** The numbers in the file, to compare with the new ones, and the mission as it was opened. */
   opened: { results: Record<number, SavedResult[] | null>; saved: string; mission: string } | null;
 }
@@ -26,7 +28,7 @@ export const keyOf = (mission: Mission, draft: Draft) => JSON.stringify(requestO
 
 function fresh(kind: Kind): Work {
   const spec = KINDS[kind];
-  return { mission: { kind, name: spec.name, goals: spec.start, place: spec.place, drafts: [{ id: 1, name: "Design A", from: null, values: spec.design }] }, active: 1, answers: {}, busy: {}, errors: {}, best: null, searching: false, searchError: null, opened: null };
+  return { mission: { kind, name: spec.name, goals: spec.start, place: spec.place, drafts: [{ id: 1, name: "Design A", from: null, values: spec.design }] }, active: 1, answers: {}, busy: {}, errors: {}, best: null, searching: false, searchError: null, searched: null, opened: null };
 }
 const nextName = (drafts: Draft[]) => [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((letter) => `Design ${letter}`).find((name) => !drafts.some((item) => item.name === name)) ?? "Another design";
 const without = <T,>(record: Record<number, T>, id: number) => Object.fromEntries(Object.entries(record).filter(([key]) => Number(key) !== id)) as Record<number, T>;
@@ -59,7 +61,9 @@ export function useWork(kind: Kind) {
   }, []);
 
   const forget = () => { asked.current = {}; known.current = {}; search.current += 1; };
-  const change = (mission: Partial<Mission>) => setWork({ ...work, mission: { ...work.mission, ...mission } });
+  /** A search answers one question. When the question changes, its answer goes, and one still on its way is not waited for. */
+  const unsearch = (): Partial<Work> => { search.current += 1; return { best: null, searching: false, searchError: null, searched: null }; };
+  const change = (mission: Partial<Mission>) => setWork({ ...work, ...(mission.goals || mission.place ? unsearch() : {}), mission: { ...work.mission, ...mission } });
   const { mission, active } = work, current = mission.drafts.find((item) => item.id === active)!;
 
   /** Puts a new design beside the others. It takes the newest state, because a search takes a while. */
@@ -75,18 +79,18 @@ export function useWork(kind: Kind) {
 
   return {
     work, current, run: () => run(mission), full: mission.drafts.length >= MOST_DESIGNS,
-    edit: (values: LabValues) => change({ drafts: mission.drafts.map((item) => item.id === active ? { ...item, values: { ...item.values, ...values } } : item) }),
+    edit: (values: LabValues) => setWork({ ...work, ...(work.searched === active ? unsearch() : {}), mission: { ...mission, drafts: mission.drafts.map((item) => item.id === active ? { ...item, values: { ...item.values, ...values } } : item) } }),
     change,
     choose: (id: number) => setWork({ ...work, active: id }),
     copy: (values: LabValues = {}) => { add({ ...current.values, ...values }, current); },
     remove: (id: number) => {
       const drafts = mission.drafts.filter((item) => item.id !== id).map((item) => item.from === id ? { ...item, from: null } : item);
       delete asked.current[id]; delete known.current[id];
-      setWork({ ...work, mission: { ...mission, drafts }, active: active === id ? drafts[drafts.length - 1].id : active, answers: without(work.answers, id), errors: without(work.errors, id), busy: without(work.busy, id) });
+      setWork({ ...work, ...(work.searched === id ? unsearch() : {}), mission: { ...mission, drafts }, active: active === id ? drafts[drafts.length - 1].id : active, answers: without(work.answers, id), errors: without(work.errors, id), busy: without(work.busy, id) });
     },
     async best() {
       const turn = ++search.current, from = current;
-      setWork({ ...work, searching: true, searchError: null, best: null });
+      setWork({ ...work, searching: true, searchError: null, best: null, searched: from.id });
       try {
         const data = await calculate<Best>(`mission-design/${mission.kind}/best`, requestOf(mission, from));
         if (turn !== search.current) return;

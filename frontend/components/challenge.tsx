@@ -8,6 +8,19 @@ import type { ChallengeText, Condition, Judgement } from "@/lib/challenges";
 /** Whether the address asks to open the page with its challenge. */
 export const useChallengeAsked = () => useSearchParams().has("challenge");
 
+/**
+ * Takes the challenge out of the address, so that a reload shows the page as it is now. Everything else in the address stays.
+ * `view` names what is open instead, where the page needs to know. Returns the new search text, or null if nothing had to change.
+ */
+export function leaveChallenge(view: Record<string, string> = {}): string | null {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("challenge")) return null;
+  url.searchParams.delete("challenge");
+  for (const [key, value] of Object.entries(view)) url.searchParams.set(key, value);
+  window.history.replaceState(null, "", url);
+  return url.searchParams.toString();
+}
+
 const DIGITS: Record<string, number> = { "%": 1, hours: 1, "km²/s²": 2, s: 1, days: 1, h: 1, m: 2, Gbit: 1 };
 /** Rounded, but never so far that a number seems to be on the other side of its limit, or that 99.99% becomes 100%. */
 export function amount(value: number | null, { limit, unit, at_least: least }: Pick<Condition, "limit" | "unit" | "at_least">): string {

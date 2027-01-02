@@ -14,7 +14,11 @@ Model
   3. Braking: a closed-loop energy-optimal guidance law with a linear acceleration profile
      (D'Souza 1997), recomputed every guidance step and limited to the engine's throttle range.
      It reaches the terminal gate above the site moving straight down at the touchdown speed.
-  4. Terminal descent at constant vertical speed, with thrust equal to the local weight.
+  4. Terminal descent at constant vertical speed, with thrust equal to the local weight. The
+     weight falls as propellant burns. If it falls below the lowest thrust of the engine, the
+     engine stays at that lowest thrust and the lander slows down. It then either touches down
+     more softly, or stops above the ground and climbs away, which is not a landing. The engine
+     burns without pulses, and there is no second, smaller engine.
 * Propellant: constant specific impulse; mass flow = thrust / (Isp g0).
 
 Altitude errors: guidance and the terminal phase can use an altitude estimate offset by a
@@ -31,6 +35,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 import numpy as np
+from scipy.optimize import brentq
 
 from astrodynamics.constants import STANDARD_GRAVITY_KM_S2
 from astrodynamics.earth_labs import MOON_MU, parse_epoch
@@ -289,28 +294,71 @@ def _terminal(design, mass_kg, true_altitude_m):
     """Constant-speed vertical descent below the gate (analytic, uniform surface gravity).
 
     The lander descends at the touchdown speed until it touches down. If its propellant runs
-    out first, it falls freely. Returns touchdown speed (m/s), Δv (m/s), propellant (kg),
-    time (s) and the outcome.
+    out first, it falls freely. If it gets lighter than the lowest thrust, ``_lowest_thrust``
+    takes over. Returns touchdown speed (m/s), Δv (m/s), propellant (kg), time (s) and the outcome.
     """
     g = surface_gravity_km_s2() * 1000
     speed = design.touchdown_speed_m_s
     exhaust = design.isp_s * STANDARD_GRAVITY_KM_S2 * 1000
-    hover_s = exhaust / g * np.log(mass_kg / design.dry_mass_kg)
+    lightest = max(design.dry_mass_kg, design.min_throttle * design.max_thrust_n / g)
+    hover_s = max(0.0, exhaust / g * np.log(mass_kg / lightest))
     needed_s = max(true_altitude_m, 0.0) / speed
     if needed_s <= hover_s:
         used = mass_kg * (1 - np.exp(-g * needed_s / exhaust))
         return speed, g * needed_s, used, needed_s, "landed"
     drop = true_altitude_m - speed * hover_s
+    if lightest > design.dry_mass_kg and mass_kg > design.dry_mass_kg:
+        mass = min(mass_kg, lightest)
+        touch, dv, used, seconds, outcome = _lowest_thrust(design, mass, drop)
+        return touch, g * hover_s + dv, mass_kg - mass + used, hover_s + seconds, outcome
     impact = np.sqrt(speed**2 + 2 * g * drop)
     fall_s = (impact - speed) / g
     return impact, g * hover_s, mass_kg - design.dry_mass_kg, hover_s + fall_s, "propellant"
+
+
+def _lowest_thrust(design, mass_kg, altitude_m):
+    """The rest of the descent with the engine at its lowest thrust T, which exceeds the weight.
+
+    Downward speed and altitude with u = exhaust speed, m = m0 - T t / u and L = ln(m0 / m):
+    v = v0 + g t - u L, h = h0 - v0 t - g t^2 / 2 + u (t - m u L / T). The speed only falls. Returns
+    the same as ``_terminal``. ``too-strong``: the lander stopped above the ground, climbed until
+    its propellant ran out and fell.
+    """
+    g = surface_gravity_km_s2() * 1000
+    exhaust = design.isp_s * STANDARD_GRAVITY_KM_S2 * 1000
+    flow = design.min_throttle * design.max_thrust_n / exhaust
+    empty_s = (mass_kg - design.dry_mass_kg) / flow
+
+    def speed(t):
+        return design.touchdown_speed_m_s + g * t - exhaust * np.log(mass_kg / (mass_kg - flow * t))
+
+    def altitude(t):
+        mass = mass_kg - flow * t
+        gained = exhaust * (t - mass / flow * np.log(mass_kg / mass))
+        return altitude_m - design.touchdown_speed_m_s * t - g * t**2 / 2 + gained
+
+    stops = speed(empty_s) < 0
+    lowest_s = brentq(speed, 0.0, empty_s) if stops else empty_s
+    if altitude(lowest_s) <= 0:
+        t = brentq(altitude, 0.0, lowest_s)
+        used = flow * t
+        return speed(t), exhaust * np.log(mass_kg / (mass_kg - used)), used, t, "landed"
+    impact = np.sqrt(speed(empty_s) ** 2 + 2 * g * altitude(empty_s))
+    return (
+        impact,
+        exhaust * np.log(mass_kg / design.dry_mass_kg),
+        mass_kg - design.dry_mass_kg,
+        empty_s + (impact - speed(empty_s)) / g,
+        "too-strong" if stops else "propellant",
+    )
 
 
 def _outcome(design, braking, bias_m):
     """Touchdown speed (m/s), outcome and propellant left (kg) for one biased braking run.
 
     Outcomes: ``landed``, ``landed-early`` (touched down above the sensed surface),
-    ``propellant`` (fell after the propellant ran out) and ``impact`` (hit during braking).
+    ``propellant`` (fell after the propellant ran out), ``too-strong`` (could not throttle down
+    enough to descend) and ``impact`` (hit during braking).
     """
     if braking["impacted"]:
         speed = float(braking["impact_speed_km_s"] * 1000)
@@ -378,6 +426,14 @@ def _plan(design: LandingDesign):
     touch, terminal_dv, terminal_prop, terminal_s, outcome = _terminal(
         design, m_gate, design.gate_altitude_m
     )
+    if outcome == "too-strong":
+        gravity = surface_gravity_km_s2() * 1000
+        raise TransferNotFoundError(
+            f"The engine cannot throttle down enough to land. Its lowest thrust is "
+            f"{design.min_throttle * design.max_thrust_n:,.0f} N, but at the terminal gate the "
+            f"lander weighs only {m_gate * gravity:,.0f} N on the Moon. It would stop above the "
+            "ground and climb. Lower the minimum throttle or choose a smaller engine."
+        )
     if outcome != "landed":
         raise TransferNotFoundError(
             "The propellant runs out during the terminal descent. Load more propellant or lower "
@@ -515,6 +571,8 @@ def plan_lunar_landing(design: LandingDesign | None = None) -> dict:
         "The Moon is a uniform sphere: mascons, terrain and the Moon's rotation are left out.",
         "DOI is impulsive. Braking uses closed-loop energy-optimal guidance with a "
         f"{GUIDANCE_STEPS}-step fixed RK4 integration; the terminal descent is analytic.",
+        "The engine burns steadily and never below its minimum throttle. A lander that weighs less "
+        "than this lowest thrust cannot keep its speed: it slows down, or stops and climbs.",
         "The altitude error is constant. Real landers also correct their estimate with radar or "
         "laser altimeters; HAKUTO-R Mission 1 rejected those readings as faulty.",
         "Elevations are for the centres of the Sun and Earth over a smooth sphere; local terrain "

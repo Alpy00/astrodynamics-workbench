@@ -138,6 +138,37 @@ def test_parabolic_state_has_no_finite_semi_major_axis() -> None:
     assert analysis.orbit.closed is False
 
 
+@pytest.mark.parametrize("speed", [1e-10, 1e-8, 1e-7, 1e-6, 1e-4, 0.01, 1.0, 7.5])
+@pytest.mark.parametrize("samples", [241, 240])
+def test_a_drawn_ellipse_never_leaves_its_apsides(speed: float, samples: int) -> None:
+    """Thrown sideways almost without speed, the state is the apoapsis of a needle."""
+    analysis = analyze_cartesian_state([7000, 0, 0], [0, speed, 0], 398600.436, samples=samples)
+    elements = analysis.elements
+    radius = np.linalg.norm(analysis.orbit.positions_km, axis=1)
+    assert elements.orbit_type == "elliptic"
+    assert radius.max() <= elements.apoapsis_radius_km * (1 + 1e-12)
+    assert radius.min() >= elements.periapsis_radius_km * (1 - 1e-9)
+    if samples == 241:
+        # Rounding pi moves the last point of the thinnest needle by a fraction of a micrometre.
+        assert radius.max() == pytest.approx(7000, rel=1e-9)
+
+
+def test_the_drawn_radius_is_the_textbook_one_for_an_ordinary_orbit() -> None:
+    analysis = analyze_cartesian_state([7000, -1210, 1300], [1.1, 7.2, 1.0], 398600.4418)
+    elements, anomalies = analysis.elements, np.deg2rad(analysis.orbit.true_anomaly_deg)
+    expected = elements.semi_latus_rectum_km / (1 + elements.eccentricity * np.cos(anomalies))
+    radius = np.linalg.norm(analysis.orbit.positions_km, axis=1)
+    assert np.allclose(radius, expected, rtol=1e-12)
+
+
+def test_an_almost_radial_escape_is_drawn_through_its_state() -> None:
+    """The same loss of digits threatened open orbits, next to their asymptote."""
+    analysis = analyze_cartesian_state([7000, 0, 0], [20, 1e-7, 0], 398600.436)
+    points = np.array(analysis.orbit.positions_km)
+    assert analysis.elements.orbit_type == "hyperbolic" and np.all(np.isfinite(points))
+    assert np.allclose(points[-1], [7000, 0, 0], rtol=0, atol=1)
+
+
 def test_radial_state_is_rejected() -> None:
     with pytest.raises(ValidationError, match="Radial states"):
         cartesian_state_to_elements([7_000.0, 0.0, 0.0], [1.0, 0.0, 0.0], EARTH_MU_KM3_S2)
